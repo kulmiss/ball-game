@@ -32,3 +32,17 @@ google-services.json
 google-services.json.meta
 google-services-desktop.json
 Assets/Plugins/Android/FirebaseApp.androidlib/
+
+# Firebase. Import FirebaseAnalytics_14.3.0.unitypackage from dl.google.com again on a new computer.
+/Assets/Firebase/
+/Assets/Firebase.meta
+/Assets/Editor Default Resources/
+/Assets/Editor Default Resources.meta
+/Assets/Plugins/iOS/
+/Assets/Plugins/iOS.meta
+/Assets/Plugins/tvOS/
+/Assets/Plugins/tvOS.meta
+/Assets/Plugins/Android/FirebaseApp.androidlib.meta
+/Assets/GeneratedLocalRepo/
+/Assets/GeneratedLocalRepo.meta
+/Assets/StreamingAssets/google-services-desktop.json.meta
