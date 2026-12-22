@@ -319,10 +319,16 @@ namespace BallGame.Core
         /// <summary>Two animals on small wooden towers beside the start, who wave at the player.</summary>
         void Greeters(Beast[] crowd)
         {
-            var perch = Props.Perch(); for (int q = -1; q <= 1; q += 2)
+            var perch = Props.Perch(); var ahead = lv.At(10).P - lv.At(1).P; ahead.Y = 0; ahead = M.Norm(ahead); var right = Vector3.Cross(Vector3.UnitY, ahead); var eye = lv.At(2).P - ahead * 6.1f; // where the camera waits at the start
+            for (int q = -1; q <= 1; q += 2)
             {
                 // So far ahead that a narrow phone screen shows them whole.
-                float s = M.Clamp((lv.At(28).W + (q < 0 ? 4.7f : 4f)) / .24f - 5, 22, 40); var f = lv.At(s); if (M.Abs(f.F.Y) > .4f) continue; bool big = q < 0; var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
+                bool big = q < 0; float half = big ? 3f : 2.1f, s = -1, best = -9; for (float t = 20; t <= 64; t += 2)
+                {
+                    var g = lv.At(t); if (M.Abs(g.F.Y) > .4f) continue; var d = g.At(q * (g.W + 2.5f), 0) - eye; float deep = Vector3.Dot(d, ahead), room = .238f * deep - M.Abs(Vector3.Dot(d, right)) - half; if (room > best) { best = room; s = t; } if (room > 0) break;
+                }
+                // Where even the best place is too narrow for a big animal, a second monkey waves, or nobody.
+                if (s < 0 || best < (big ? -.9f : -.4f)) continue; var f = lv.At(s); var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; if (big && best < 0 && k != Beast.Flamingo) k = Beast.Monkey; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
                 Animals.Add(new Critter { Kind = k, Habit = Habit.Cheer, Home = at, Yaw = (float)Math.Atan2(-f.R.X * q - f.F.X * 1.6f, -f.R.Z * q - f.F.Z * 1.6f), Scale = k == Beast.Monkey ? 1.7f : k == Beast.Gorilla ? 1.5f : k == Beast.Flamingo ? 1.4f : .9f, Phase = .3f + q * .2f, Started = 1 });
             }
         }
