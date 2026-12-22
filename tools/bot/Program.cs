@@ -4,6 +4,12 @@ using BallGame.Core;
 
 // Plays levels without a screen. Usage: bot [from] [to] [noise] [tries]
 if (args.Length > 0 && args[0] == "find") { Find.Run(); return; }
+// "weight" shows how many triangles each level draws at once, about 200 metres of it. Our own aim for cheap phones is under 150,000.
+if (args.Length > 0 && args[0] == "weight")
+{
+    var all = Enumerable.Range(1, 100).AsParallel().Select(n => { var lv = LevelBuilder.Build(n); var w = new WorldMesh(lv); int track = w.Track.Sum(m => m.T.Count / 3), most = 0; for (int i = 0; i < w.Scenery.Count; i++) most = Math.Max(most, w.Scenery.Skip(i).Take(5).Sum(m => m.T.Count / 3)); return (n, track, most, sum: track + most, parts: w.Track.Count + w.Scenery.Count); }).OrderByDescending(x => x.sum).ToList();
+    foreach (var x in all.Take(3).Append(all[^1])) Console.WriteLine($"level {x.n}: track {x.track}, scenery {x.most}, together {x.sum}, pieces {x.parts}"); Console.WriteLine($"middle level: {all[50].sum}"); return;
+}
 // "seeds 22 58" tries other layouts for hard levels: the robot must win, and the sloppy player should win 8 of 8.
 if (args.Length > 1 && args[0] == "seeds")
 {
