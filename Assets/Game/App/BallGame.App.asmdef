@@ -1,0 +1,6 @@
+{
+    "name": "BallGame.App",
+    "rootNamespace": "BallGame",
+    "references": ["BallGame.Core", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+    "autoReferenced": true
+}

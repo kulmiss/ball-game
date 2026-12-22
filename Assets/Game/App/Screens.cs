@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+using BallGame.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static BallGame.UiKit;
+
+namespace BallGame
+{
+    /// <summary>All menus and the display during play.</summary>
+    public sealed class Screens : MonoBehaviour
+    {
+        const float NA = float.NaN;
+        Game _g; UIDocument _doc; PanelSettings _panel; VisualElement _root, _toastBox; Action _back; Vector2Int _size; Rect _safe; Action _again;
+        Label _coins, _time, _hudCoins; VisualElement _bar, _hint, _powers, _drag; int _finger = -1; Vector2 _last; float _barW; int _shopTab, _shopBall, _shownCoins = -1, _shownTime = -1, _shownPower = -1;
+        SaveData D => _g.Data;
+
+        public void Setup(Game g)
+        {
+            _g = g; _panel = Instantiate(Resources.Load<PanelSettings>("Ui/Panel")); _doc = gameObject.AddComponent<UIDocument>(); _doc.panelSettings = _panel; Fit(); _root = _doc.rootVisualElement; _root.Fill();
+        }
+        /// <summary>Screens are drawn for a width of 390. Wide tablets get a smaller scale so that everything fits in height.</summary>
+        void Fit()
+        {
+            _size = new Vector2Int(Screen.width, Screen.height); _safe = Screen.safeArea; _panel.scaleMode = PanelScaleMode.ConstantPixelSize; _panel.scale = Mathf.Max(0.5f, Mathf.Min(_safe.width / 390f, _safe.height / 700f));
+        }
+        void Update() { if (_size.x == Screen.width && _size.y == Screen.height && _safe == Screen.safeArea) return; Fit(); _again?.Invoke(); }
+        public void Back() => _back?.Invoke();
+
+        /// <summary>Clears the screen and returns the area inside the safe edges, at most 430 wide.</summary>
+        VisualElement Page(Action again, Action back, Color bg, bool dim = false)
+        {
+            _again = again; _back = back; _root.Clear(); _finger = -1; _hint = _powers = null; var full = new VisualElement().Fill().Bg(dim ? new Color(.16f, .05f, .08f, .55f) : bg); if (bg.a == 0 && !dim) full.pickingMode = PickingMode.Ignore; _root.Add(full);
+            float s = _panel.scale; var area = new VisualElement { pickingMode = PickingMode.Ignore }.At(_safe.x / s, (Screen.height - _safe.yMax) / s, (Screen.width - _safe.xMax) / s, _safe.y / s); area.style.alignItems = Align.Center; _root.Add(area);
+            var page = new VisualElement { pickingMode = PickingMode.Ignore }.Size(Mathf.Min(430, _safe.width / s), -1); page.style.flexGrow = 1; area.Add(page);
+            _toastBox = new VisualElement { pickingMode = PickingMode.Ignore }.At(0, _safe.height / s * .24f, 0, NA); page.Add(_toastBox); return page;
+        }
+        VisualElement Column(VisualElement p, bool middle = true) { var c = new VisualElement { pickingMode = PickingMode.Ignore }.Fill().Pad(20, 24); if (middle) c.style.justifyContent = Justify.Center; p.Add(c); return c; }
+        VisualElement Head(VisualElement p, string title, Action back, bool coins = false)
+        {
+            var h = Box(p, true); h.style.justifyContent = Justify.SpaceBetween; h.style.alignItems = Align.Center; Square(h, "back", back); Title(h, title, 32); if (coins) _coins = CoinPill(h, D.Coins); else Box(h).Size(50, 50); return h;
+        }
+        public void Toast(string s)
+        {
+            if (_toastBox == null) return; _toastBox.Clear(); var t = Title(_toastBox, s, 44); t.style.opacity = 1; t.schedule.Execute(() => { t.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("opacity") }; t.style.transitionDuration = new List<TimeValue> { new TimeValue(400, TimeUnit.Millisecond) }; t.style.opacity = 0; }).StartingIn(900);
+        }
+        static void PopIn(VisualElement e) { float t = 0; e.style.scale = new Scale(new Vector3(.8f, .8f, 1)); e.schedule.Execute(x => { t = Mathf.Min(1, t + x.deltaTime / 260f); float k = 1 + 2.2f * Mathf.Pow(t - 1, 3) + 1.2f * Mathf.Pow(t - 1, 2); e.style.scale = new Scale(new Vector3(.8f + .2f * k, .8f + .2f * k, 1)); }).Every(16).Until(() => t >= 1); }
+
+        // ---------- menu ----------
+        public void Loading()
+        {
+            var c = Column(Page(Loading, null, Teal)); Title(c, GameInfo.Title, 48); Text(c, "Rolling in...", 20, Cream).Gap(24);
+        }
+        public void Menu()
+        {
+            var p = Page(Menu, () => Application.Quit(), Clear); var top = Box(p, true).Pad(20, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; Square(top, "gear", () => Settings(Menu)); var pill = CoinPill(top, D.Coins).parent; pill.RegisterCallback<ClickEvent>(_ => Shop(2));
+            Title(p, GameInfo.Title, 50).Pad(10, 24); var b = Box(p).At(24, NA, 24, 30); int n = D.Unlocked; Btn(b, Gold, 84, "Play", 36, () => _g.Play(n), "play", "Level " + n);
+            var r = Box(b, true).Gap(14); Tile(r, "map", "Map", Teal, Map); Tile(r, "shop", "Shop", Red, () => Shop(0)).style.marginLeft = 10; var d = Tile(r, "reward", "Reward", Blue, Daily); d.style.marginLeft = 10; if (_g.DailyReady) d.Add(new VisualElement().Size(16, 16).Round(8).Bg(Gold).Border(2, Ink).At(NA, 5, 5, NA));
+        }
+        static VisualElement Tile(VisualElement p, string icon, string text, Color c, Action click) { var b = Btn(p, c, 78, click, 20).Grow().Pad(6, 4); b.style.paddingBottom = 11; b.style.flexDirection = FlexDirection.Column; Icon(b, icon, 26, Color.white).style.marginBottom = 4; Text(b, text, 18, Color.white, true); return b; }
+
+        void Map()
+        {
+            var p = Page(Map, _g.ShowMenu, Hex(0x7CCBE8)); Head(p, "Journey map", _g.ShowMenu).Pad(20, 16); var s = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped }.Grow(); p.Add(s);
+            for (int w = 4; w >= 0; w--)
+            {
+                int k = w; bool open = _g.Rules.WorldOpen(w), here = LevelBuilder.WorldOf(D.Unlocked) == w; var row = Box(s).Size(300, 270); row.style.alignSelf = w % 2 == 0 ? Align.FlexStart : Align.FlexEnd; row.style.marginBottom = 6; row.style.alignItems = Align.Center;
+                Pic(row, "map" + w, 250, 218, open ? Color.white : new Color(.62f, .62f, .7f, 1)); var b = Btn(row, here ? Gold : Cream, 56, () => { if (open) Levels(k); else Toast("Beat " + Theme.All[k - 1].BossName); }).Gap(-14); Icon(b, open ? here ? "play" : "check" : "lock", 24, Ink).style.marginRight = 8;
+                var v = Box(b); Text(v, Theme.All[w].Name, 18, Ink, true).style.unityTextAlign = TextAnchor.MiddleLeft; Text(v, here ? "Level " + LevelBuilder.IndexOf(D.Unlocked) + " of 20" : "Levels " + (w * 20 + 1) + "-" + (w * 20 + 20), 14, Ink).style.unityTextAlign = TextAnchor.MiddleLeft;
+                if (here) s.schedule.Execute(() => s.ScrollTo(row)).StartingIn(50);
+            }
+        }
+        void Levels(int w)
+        {
+            var th = Theme.All[w]; var p = Page(() => Levels(w), Map, Hex(th.SkyMid)); Head(p, th.Name, Map).Pad(20, 16); Text(p, _g.Rules.WorldStars(w) + " of " + Progress.MaxWorldStars + " stars", 18, Ink);
+            var s = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped }.Grow(); s.contentContainer.style.flexDirection = FlexDirection.Row; s.contentContainer.style.flexWrap = Wrap.Wrap; s.contentContainer.Pad(10, 11); p.Add(s);
+            for (int i = 1; i <= 20; i++)
+            {
+                int n = w * 20 + i; var kind = LevelBuilder.KindOf(n); bool open = _g.Rules.CanPlay(n), now = n == D.Unlocked; var c = now ? Gold : open ? Cream : Hex(0xD8C3A0); var b = Btn(s, c, 82, () => { if (open) _g.Play(n); }, 18).Pad(4, 2); b.style.paddingBottom = 10; b.style.flexDirection = FlexDirection.Column; b.style.width = Length.Percent(kind == LevelKind.Boss ? 47 : 22); b.style.marginLeft = b.style.marginRight = Length.Percent(1.5f); b.style.marginBottom = 10;
+                if (kind != LevelKind.Normal) Text(b, kind == LevelKind.Boss ? "Boss" : "Bonus", 14, Ink); else Text(b, i.ToString(), 24, Ink, true);
+                if (!open) Icon(b, "lock", 20, Ink); else if (kind == LevelKind.Bonus) Pic(b, "coin", 26); else if (now && D.Stars[n] == 0) Text(b, "Play", 15, Ink); else Stars(b, D.Stars[n], 16);
+            }
+            Text(p, w == 4 ? "Beat the boss to light the great lantern" : _g.Rules.WorldOpen(w + 1) ? "Boss beaten!" : "Beat the boss to open " + Theme.All[w + 1].Name, 16, Ink).Pad(12, 20);
+        }
+
+        // ---------- playing ----------
+        public void Hud()
+        {
+            var p = Page(Hud, _g.Pause, Clear); _shownCoins = _shownTime = _shownPower = -1; _drag = new VisualElement().Fill(); _root.Insert(0, _drag);
+            _drag.RegisterCallback<PointerDownEvent>(e => { if (_finger >= 0) return; _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); }); _drag.RegisterCallback<PointerMoveEvent>(e => { if (e.pointerId != _finger) return; Vector2 q = e.position, d = q - _last; _last = q; float w = _root.resolvedStyle.width; if (w > 0) _g.Swipe(new Vector2(d.x, -d.y) / w); });
+            _drag.RegisterCallback<PointerUpEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCancelEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.pointerId == _finger) _finger = -1; });
+            var lv = _g.View.Sim.Level; var top = Box(p, true).Pad(16, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.FlexStart; Square(top, "pause", _g.Pause);
+            var mid = Box(top); mid.pickingMode = PickingMode.Ignore; mid.style.alignItems = Align.Center; Title(mid, lv.Kind == LevelKind.Boss ? Theme.All[lv.World].BossName : lv.Kind == LevelKind.Bonus ? "Bonus level" : "Level " + _g.Level, 22); _barW = 150; Bar(mid, _barW, out _bar).Gap(5); _time = lv.TimeLimit > 0 ? Title(mid, "", 34) : null; _hudCoins = CoinPill(top, 0);
+            _powers = Box(p, true); _powers.pickingMode = PickingMode.Ignore; _powers.style.justifyContent = Justify.Center;
+            if (_g.View.Sim.State == SimState.Ready) { _hint = Box(p).At(0, NA, 0, 110); _hint.pickingMode = PickingMode.Ignore; _hint.style.alignItems = Align.Center; Icon(_hint, "hand", 60, Cream); Title(_hint, lv.Kind == LevelKind.Bonus ? "Grab all you can" : _g.Level <= 2 ? "Swipe up to roll" : "Swipe to start", 28); float t = 0; var h = _hint[0]; h.schedule.Execute(x => { t += x.deltaTime / 1000f; h.style.translate = new Translate(0, -30 * Mathf.Repeat(t, 1.2f), 0); }).Every(16); }
+        }
+        void Lift(int id) { if (id != _finger) return; if (_drag.HasPointerCapture(id)) _drag.ReleasePointer(id); _finger = -1; }
+        public void TickHud(Sim s)
+        {
+            if (_hint != null && s.State != SimState.Ready) { _hint.RemoveFromHierarchy(); _hint = null; if (_g.Level == 1) Toast("Steer with swipes"); }
+            _bar.style.width = (_barW - 6) * s.Progress; if (s.CoinsTaken != _shownCoins) { _shownCoins = s.CoinsTaken; _hudCoins.text = _shownCoins.ToString(); }
+            if (_time != null) { int t = Mathf.CeilToInt(s.TimeLeft); if (t != _shownTime) { _shownTime = t; _time.text = "0:" + t.ToString("00"); } }
+            int m = (s.MagnetT > 0 ? 1 : 0) | (s.Shield ? 2 : 0) | (s.BoostT > 0 ? 4 : 0); if (m == _shownPower) return; _shownPower = m; _powers.Clear(); string[] n = { "magnet", "shield", "boost" }; Color[] c = { Red, Blue, Gold };
+            for (int i = 0; i < 3; i++) if ((m >> i & 1) == 1) { var b = Box(_powers).Size(44, 44).Round(22).Bg(c[i]).Border(3, Ink).Center(); b.style.marginLeft = b.style.marginRight = 4; Icon(b, n[i], 24, i == 2 ? Ink : Color.white); }
+        }
+        public void Pause()
+        {
+            var c = Column(Page(Pause, _g.Resume, Clear, true)); Title(c, "Paused", 44); int n = _g.Level; Text(c, "Level " + n + ", " + Theme.All[LevelBuilder.WorldOf(n)].Name, 18, Cream).Gap(4); PopIn(Card(c, out var b).Gap(16));
+            Btn(b, Gold, 64, "Resume", 28, _g.Resume, "play"); Btn(b, Cream, 56, "Restart", 22, _g.Restart, "restart").Gap(12); Btn(b, Cream, 56, "Settings", 22, () => Settings(Pause), "gear").Gap(12); Btn(b, Cream, 56, "Quit to menu", 22, _g.ShowMenu, "home").Gap(12);
+        }
+        static string FallWord(Sim s) => s.Chase && s.Ball.S < s.BossS + 4 ? "Caught!" : s.Level.World == 1 ? "Splash!" : "Oops!";
+        public void Fall(Sim s)
+        {
+            var c = Column(Page(() => Fall(s), _g.ShowMenu, Clear, true)); Title(c, FallWord(s), 50); Text(c, "You got " + Mathf.RoundToInt(s.Progress * 100) + "% of the way", 20, Cream).Gap(4); PopIn(Card(c, out var b).Gap(18));
+            bool ad = !s.UsedContinue && _g.Ads.RewardReady && s.Progress > .08f; if (ad) Btn(b, Green, 68, "Continue here", 24, _g.ContinueAfterAd, "video", "Watch an ad. Once per level."); Btn(b, Gold, 62, ad ? "Restart for free" : "Try again", 25, _g.Restart, "restart").Gap(ad ? 12 : 0); Btn(b, Cream, 54, "Quit to menu", 20, _g.ShowMenu, "home").Gap(12);
+        }
+        public void Skip(Sim s)
+        {
+            var c = Column(Page(() => Skip(s), _g.ShowMenu, Clear, true)); Title(c, "Tough level?", 42); PopIn(Card(c, out var b).Gap(18)); bool ad = _g.Ads.RewardReady;
+            Text(b, "You have tried this one " + D.Fails[_g.Level] + " times. Keep going" + (ad ? ", or skip it and come back later." : ". You are getting closer."), 17, Ink); if (ad && !s.UsedContinue && s.Progress > .08f) Btn(b, Green, 64, "Continue here", 22, _g.ContinueAfterAd, "video", "Watch an ad. Once per level.").Gap(14);
+            Btn(b, Gold, 62, "Try again", 25, _g.Restart, "restart").Gap(12); if (ad) Btn(b, Cream, 64, "Skip this level", 20, _g.SkipAfterAd, "video", "Watch an ad. No stars earned.").Gap(12); Btn(b, Cream, 54, "Quit to menu", 20, _g.ShowMenu, "home").Gap(12);
+        }
+        public void Win(Sim s) => Win(s, false);
+        void Win(Sim s, bool doubled)
+        {
+            var r = _g.Reward; var lv = s.Level; bool bonus = lv.Kind == LevelKind.Bonus; var p = Page(() => Win(s, doubled), _g.ShowMenu, Clear, false); Title(p, bonus ? "Bonus done!" : lv.Kind == LevelKind.Boss ? "Boss beaten!" : "Level " + lv.Number + " done!", 42).Pad(44, 10); if (!bonus) Stars(p, r.Stars, 74);
+            var card = Card(p, out var b).At(24, NA, 24, 26); PopIn(card);
+            if (!bonus) { var f = Box(b, true); Fact(f, "Finished", "Yes", true); Fact(f, "Coins", s.CoinsTaken + " / " + lv.Coins.Count, s.CoinsTaken >= lv.Coins.Count * .8f); Fact(f, "Falls", s.Falls.ToString(), s.Falls == 0); }
+            int total = r.Coins * (doubled ? 2 : 1) + r.WorldBonus; var c = Box(b, true).Center(); c.Gap(12); Pic(c, "coin", 40).style.marginRight = 8; Text(c, "+" + total.ToString("N0"), 32, Ink, true); string how = bonus ? "2 for every coin" : s.CoinsTaken + " coins" + (s.Mult > 1 ? ", jump x" + s.Mult : "") + (lv.Kind == LevelKind.Boss ? ", boss " + Progress.BossBonus : ""); if (r.WorldBonus > 0) how += ", world " + r.WorldBonus; Text(b, how, 15, Ink);
+            if (!doubled && r.Coins > 0 && _g.Ads.RewardReady) Btn(b, Green, 58, "Double to " + (r.Coins * 2 + r.WorldBonus), 22, () => _g.DoubleCoins(ok => { if (ok) Win(s, true); else Toast("No reward this time"); }), "video").Gap(12);
+            var row = Box(b, true).Gap(12); var sh = Btn(row, Cream, 64, () => Device.Share("I rolled through level " + lv.Number + " of " + GameInfo.Title + "! " + GameInfo.StoreUrl)).Size(64, -1); sh.style.marginRight = 10; Icon(sh, "share", 26, Ink); var n = Btn(row, Gold, 64, "Next", 28, _g.Next).Grow(); Icon(n, "next", 26, Ink).style.marginLeft = 6; if (r.Stars < 3 && !bonus) Btn(b, Cream, 48, "Play again for 3 stars", 17, () => _g.Play(lv.Number), "restart").Gap(10);
+        }
+        static void Fact(VisualElement p, string name, string v, bool star) { var f = Box(p).Grow().Bg(Sand).Round(14).Pad(6, 2); f.style.alignItems = Align.Center; f.style.marginLeft = f.style.marginRight = 4; Icon(f, "star", 26, star ? Hex(0xFFB31A) : Tan); Text(f, name, 15, Ink); Text(f, v, 19, Ink, true); }
+        public void BossIntro()
+        {
+            var th = Theme.All[LevelBuilder.WorldOf(_g.Level)]; var c = Column(Page(BossIntro, _g.ShowMenu, Clear, true)); Text(c, "Boss level", 22, Gold, true); Title(c, th.BossName, 48); PopIn(Card(c, out var b).Gap(18));
+            string[] say = { "Reach the finish before Rumble catches you", "Cross the busy harbour in one piece", "Slip between the rolling carts", "Outrun the Night Matatu", "Stay ahead of the Giant Snowball" }; Text(b, say[LevelBuilder.WorldOf(_g.Level)], 19, Ink); Btn(b, Gold, 66, "Start", 30, _g.Begin, "play").Gap(14);
+        }
+        public void WorldOpen(Action done)
+        {
+            int w = LevelBuilder.WorldOf(_g.Level) + 1; var th = Theme.All[w]; var p = Page(() => WorldOpen(done), _g.ShowMenu, Hex(th.SkyMid)); var c = Column(p); c.style.alignItems = Align.Center; Text(c, "New world", 24, Ink, true); Title(c, th.Name, 46); Pic(c, "map" + w, 330, 288); Text(c, th.Story, 18, Ink);
+            var b = Box(c).Size(330, -1).Gap(18); Btn(b, Gold, 66, "Play level " + (w * 20 + 1), 25, done, "play"); Btn(b, Cream, 54, "See the map", 20, Map, "map").Gap(12);
+        }
+        public void GameFinished(Action done)
+        {
+            var p = Page(() => GameFinished(done), _g.ShowMenu, Hex(0x2A1450)); var c = Column(p); c.style.alignItems = Align.Center; Title(c, "The lantern is lit!", 44); Pic(c, "map4", 330, 288); Text(c, "You carried the spark from the savanna to the summit. Go back for every star and lantern piece.", 18, Cream); Btn(c, Gold, 64, "Hooray!", 28, done).Size(300, -1).Gap(18);
+        }
+        public void NewBall(string id, Action done)
+        {
+            var d = Balls.All[Balls.IndexOf(id)]; var p = Page(() => NewBall(id, done), done, Purple); var c = Column(p); c.style.alignItems = Align.Center; Title(c, "New ball!", 46); var pic = Pic(c, "Balls/" + id, 220); PopIn(pic); Title(c, d.Name, 34); Text(c, d.How, 17, Cream).Gap(4);
+            var b = Box(c).Size(300, -1).Gap(20); Btn(b, Gold, 64, "Use it now", 26, () => { _g.Rules.UseBall(Balls.IndexOf(id)); _g.Save(); done(); }); Btn(b, Cream, 54, "Keep my ball", 20, done).Gap(12);
+        }
+
+        // ---------- daily reward, shop, settings ----------
+        void Daily()
+        {
+            var c = Column(Page(Daily, _g.ShowMenu, Clear, true)); Title(c, "Daily reward", 40); var card = Card(c, out var b).Gap(14); Text(b, "Come back each day. Rewards get bigger.", 16, Ink); bool ready = _g.DailyReady; int now = D.DailyIndex; if (!ready && now == 0) now = 7; var grid = Box(b, true).Gap(10); grid.style.flexWrap = Wrap.Wrap;
+            for (int i = 0; i < 7; i++)
+            {
+                bool got = i < now, today = i == now && ready; var e = Box(grid).Bg(got ? Hex(0xD9ECD2) : today ? Gold : Sand).Round(18).Border(3, today ? Ink : Hex(0xE3C594)).Pad(6, 2); e.style.alignItems = Align.Center; e.style.marginLeft = e.style.marginRight = Length.Percent(1); e.style.marginBottom = 8;
+                e.style.width = Length.Percent(i == 6 ? 98 : 31.3f); Text(e, today ? "Today" : "Day " + (i + 1), 15, Ink); if (got) Icon(e, "check", 34, Green); else if (i == 6 && !D.Balls.Contains("goldlion")) { var r = Box(e, true).Center(); Pic(r, "Balls/goldlion", 50); Text(r, "Golden Lion ball", 17, Ink, true).style.marginLeft = 8; } else Pic(e, "coin", 34); Text(e, Progress.Daily[i].ToString(), 19, Ink, true);
+            }
+            if (ready) Btn(b, Gold, 62, "Collect " + Progress.Daily[D.DailyIndex], 26, () => { var fresh = new List<string>(); _g.Rules.ClaimDaily(_g.Today, fresh); _g.Save(); _g.Sound.Play("coins"); if (fresh.Count > 0) NewBall(fresh[0], _g.ShowMenu); else Daily(); }).Gap(6); else { Text(b, "Come back tomorrow for the next one.", 16, Ink); Btn(b, Cream, 54, "Back", 22, _g.ShowMenu).Gap(8); }
+        }
+        void Shop(int tab)
+        {
+            _shopTab = tab; if (tab == 0 && _shopBall == 0) _shopBall = Balls.IndexOf(D.Ball); var p = Page(() => Shop(_shopTab), _g.ShowMenu, Teal); Head(p, "Shop", _g.ShowMenu, true).Pad(20, 16); var t = Box(p, true).Pad(0, 13); string[] names = { "Balls", "Trails", "Coins" };
+            for (int i = 0; i < 3; i++) { int k = i; var b = Btn(t, i == tab ? Gold : Cream, 46, names[i], 20, () => Shop(k)).Grow(); b.style.marginLeft = b.style.marginRight = 3; }
+            var body = Box(p).Grow().Pad(10, 16); if (tab == 0) ShopBalls(body); else if (tab == 1) ShopTrails(body); else ShopCoins(body);
+        }
+        static ScrollView Scroll(VisualElement p) { var s = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped }.Grow(); s.contentContainer.style.flexDirection = FlexDirection.Row; s.contentContainer.style.flexWrap = Wrap.Wrap; p.Add(s); return s; }
+        void ShopBalls(VisualElement p)
+        {
+            var b = Balls.All[_shopBall]; bool own = _g.Rules.Owns(b), used = D.Ball == b.Id; var top = Box(p, true); top.style.alignItems = Align.Center; Pic(top, "Balls/" + b.Id, 126); var r = Box(top).Grow(); r.style.marginLeft = 12; Text(r, b.Name, 26, Color.white, true).style.unityTextAlign = TextAnchor.MiddleLeft;
+            if (!own && b.Price <= 0) Text(r, b.How, 16, Cream).Gap(6).style.unityTextAlign = TextAnchor.MiddleLeft; else Btn(r, used ? Cream : Gold, 54, used ? "In use" : own ? "Use it" : "Buy for " + b.Price.ToString("N0"), 20, () => { if (own) _g.Rules.UseBall(_shopBall); else if (_g.Rules.BuyBall(_shopBall) == Buy.NotEnoughCoins) { Toast("Not enough coins"); return; } else _g.Sound.Play("coins"); _g.Save(); Shop(0); }).Gap(8);
+            var s = Scroll(p); var last = (BallGroup)(-1); string[] g = { "Starter", "Common", "Rare", "Legendary", "Earned with stars and rewards", "Lantern pieces" };
+            for (int i = 0; i < Balls.All.Length; i++)
+            {
+                int k = i; var d = Balls.All[i]; if (d.Group != last) { last = d.Group; if (i > 0) { var h = Text(s, g[(int)last], 18, Cream, true).Gap(8); h.style.width = Length.Percent(100); h.style.unityTextAlign = TextAnchor.MiddleLeft; } }
+                bool o = _g.Rules.Owns(d); var e = Btn(s, k == _shopBall ? Gold : Cream, 112, () => { _shopBall = k; Shop(0); }).Pad(4, 2); e.style.paddingBottom = 9; e.style.flexDirection = FlexDirection.Column; e.style.width = Length.Percent(31.3f); e.style.marginLeft = e.style.marginRight = Length.Percent(1); e.style.marginTop = 7; Pic(e, "Balls/" + d.Id, 58); Text(e, d.Name, 14, Ink); Text(e, D.Ball == d.Id ? "In use" : o ? "Owned" : d.Price > 0 ? d.Price.ToString("N0") : "Locked", 14, D.Ball == d.Id ? Green : Ink);
+                if (k == _shopBall && k > 8) s.schedule.Execute(() => s.ScrollTo(e)).StartingIn(40);
+            }
+        }
+        void ShopTrails(VisualElement p)
+        {
+            var s = Scroll(p);
+            for (int i = 0; i < Progress.Trails.Length; i++)
+            {
+                int k = i; var d = Progress.Trails[i]; bool own = D.Trails.Contains(d.Id), used = D.Trail == d.Id; var e = Btn(s, used ? Gold : Cream, 118, () => { if (own) _g.Rules.UseTrail(k); else if (_g.Rules.BuyTrail(k) == Buy.NotEnoughCoins) { Toast("Not enough coins"); return; } else _g.Sound.Play("coins"); _g.Save(); Shop(1); }).Pad(8, 4); e.style.paddingBottom = 12; e.style.flexDirection = FlexDirection.Column; e.style.width = Length.Percent(48); e.style.marginLeft = e.style.marginRight = Length.Percent(1); e.style.marginTop = 8;
+                var dots = Box(e, true).Size(-1, 44); dots.style.alignItems = Align.Center; for (int j = 0; j < 6 && d.Price > 0; j++) { float z = 10 + j * 4; var c = d.Id == "rainbow" ? Color.HSVToRGB(j / 6f, .7f, 1) : Color.Lerp(Hex(d.ColorB), Hex(d.ColorA), j / 5f); dots.Add(new VisualElement { pickingMode = PickingMode.Ignore }.Size(z, z).Round(z / 2).Bg(c).Border(1.5f, Ink)); }
+                Text(e, d.Name, 18, Ink, true); Text(e, used ? "In use" : own ? "Owned" : d.Price.ToString("N0") + " coins", 15, Ink);
+            }
+        }
+        void ShopCoins(VisualElement p)
+        {
+            if (!_g.Store.Ready) { Pic(p, "coin", 90).Gap(40).style.alignSelf = Align.Center; Text(p, "The coin shop needs the internet and Google Play. Everything else works offline.", 18, Cream).Gap(14); return; }
+            var s = Scroll(p); void Row(string id, string name, string sub) { var b = Btn(s, Cream, 92, () => _g.Store.Buy(id, ok => { _g.Save(); if (ok) { _g.Sound.Play("coins"); Shop(2); } else Toast("Not bought"); })).Gap(10); b.style.width = Length.Percent(100); if (id != Progress.RemoveAdsId) Pic(b, "coin", 46); else Icon(b, "shield", 42, Green); var v = Box(b).Grow(); v.style.marginLeft = 12; Text(v, name, 21, Ink, true).style.unityTextAlign = TextAnchor.MiddleLeft; Text(v, sub, 14, Ink).style.unityTextAlign = TextAnchor.MiddleLeft; Text(b, _g.Store.Price(id) ?? "", 20, Ink, true); }
+            if (!D.NoAds) Row(Progress.RemoveAdsId, "Remove Ads", "No ads between levels. Pay once, keep it forever."); string[] sub_ = { "Handful of coins", "Bag of coins", "Cart of coins" }; for (int i = 0; i < Progress.Packs.Length; i++) Row(Progress.Packs[i].Id, Progress.Packs[i].Coins.ToString("N0"), sub_[i]);
+        }
+        void Settings(Action back)
+        {
+            var c = Column(Page(() => Settings(back), back, Clear, true)); Title(c, "Settings", 40); Card(c, out var b).Gap(14); void Row(string n, bool on, Action<bool> set) { var r = Box(b, true); r.style.justifyContent = Justify.SpaceBetween; r.style.alignItems = Align.Center; r.style.marginBottom = 10; Text(r, n, 20, Ink); Switch(r, on, v => { set(v); _g.Save(); }); }
+            Row("Sound", D.Sound, v => D.Sound = v); Row("Music", D.Music, v => D.Music = v); Row("Vibration", D.Vibration, v => { D.Vibration = v; if (v) Device.Buzz(40); });
+            Text(b, "Graphics quality", 18, Ink).style.unityTextAlign = TextAnchor.MiddleLeft; var q = Box(b, true).Gap(4); string[] n3 = { "Low", "Medium", "High" }; for (int i = 0; i < 3; i++) { int k = i; var e = Btn(q, D.Quality == i ? Teal : Sand, 46, () => { D.Quality = k; _g.ApplyQuality(); _g.Save(); Settings(back); }).Grow(); e.style.marginLeft = e.style.marginRight = 3; Text(e, n3[i], 17, D.Quality == i ? Color.white : Ink); }
+            Text(b, "Swipe sensitivity", 18, Ink).Gap(12).style.unityTextAlign = TextAnchor.MiddleLeft; var w = Box(b, true).Gap(4); string[] ns = { "Slow", "Normal", "Fast" }; float[] vs = { .75f, 1f, 1.3f }; for (int i = 0; i < 3; i++) { float v = vs[i]; bool on = Mathf.Abs(D.Swipe - v) < .05f; var e = Btn(w, on ? Teal : Sand, 46, () => { D.Swipe = v; _g.Save(); Settings(back); }).Grow(); e.style.marginLeft = e.style.marginRight = 3; Text(e, ns[i], 17, on ? Color.white : Ink); }
+            if (_g.Store.Ready) Btn(b, Cream, 50, "Restore purchases", 18, () => _g.Store.Restore(ok => { _g.Save(); Toast(ok ? "Restored" : "Nothing to restore"); })).Gap(14); if (GameInfo.PrivacyUrl != "") Btn(b, Cream, 50, "Privacy policy", 18, () => Application.OpenURL(GameInfo.PrivacyUrl)).Gap(10);
+            Btn(b, Gold, 58, "Done", 24, () => back(), "check").Gap(14); Text(b, "Version " + Application.version, 13, Ink).Gap(8);
+        }
+    }
+}

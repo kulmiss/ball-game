@@ -18,8 +18,8 @@ export function make(canvas, hi) {
   const blob = new THREE.Mesh(new THREE.CircleGeometry(.55, 24), new THREE.MeshBasicMaterial({ color: 0x2a0c14, transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); if (!hi) root.add(blob);
   const named = k => geo(api.NamedMesh(k)), coinG = named('coin'), pw = ['p0', 'p1', 'p2'].map(named), lanG = named('lantern'), cache = new Map(), used = new Map(); let info, coins = [], powers = [], lantern, skyW = -1;
   const S = { r, scene, cam, root, ball, info: null };
-  S.ball = i => {
-    const W = 512, H = 256, t = api.BallTexture(i, W, H), d = new Uint8Array(W * H * 4); for (let k = 0; k < W * H; k++) { d[k * 4] = t[k * 3]; d[k * 4 + 1] = t[k * 3 + 1]; d[k * 4 + 2] = t[k * 3 + 2]; d[k * 4 + 3] = 255; }
+  S.ball = (i, hd) => {
+    const W = hd ? 2048 : 512, H = W / 2, t = api.BallTexture(i, W, H), d = new Uint8Array(W * H * 4); for (let k = 0; k < W * H; k++) { d[k * 4] = t[k * 3]; d[k * 4 + 1] = t[k * 3 + 1]; d[k * 4 + 2] = t[k * 3 + 2]; d[k * 4 + 3] = 255; }
     const tx = new THREE.DataTexture(d, W, H); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.generateMipmaps = true; tx.wrapS = THREE.RepeatWrapping; tx.needsUpdate = true;
     const g = ballMesh.geometry, p = g.attributes.position, uv = g.attributes.uv; // own mapping so that +Z is the middle
     for (let k = 0; k < p.count; k++) { const seg = 41, col = k % seg, u = col / 40; const a = (u - .5) * 2 * Math.PI, y = p.getY(k) / .5, c = Math.sqrt(Math.max(0, 1 - y * y)); p.setXYZ(k, .5 * c * Math.sin(a), y * .5, .5 * c * Math.cos(a)); g.attributes.normal.setXYZ(k, c * Math.sin(a), y, c * Math.cos(a)); uv.setXY(k, u, Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI + .5); }

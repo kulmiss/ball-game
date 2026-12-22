@@ -1,0 +1,68 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UIElements;
+
+namespace BallGame.EditorTools
+{
+    /// <summary>Creates the settings files that Unity has to write itself. Safe to run again. Menu: Ball Game > Set up project.</summary>
+    public static class ProjectSetup
+    {
+        public const string Scene = "Assets/Game/Main.unity"; const string Cfg = "Assets/Game/Settings";
+
+        [MenuItem("Ball Game/Set up project")]
+        public static void Run()
+        {
+            Directory.CreateDirectory(Cfg); AssetDatabase.Refresh(); Graphics(); Panel(); Textures(); Player(); MainScene(); AssetDatabase.SaveAssets(); Debug.Log("[Setup] Done");
+        }
+
+        static void Graphics()
+        {
+            string rp = Cfg + "/Renderer.asset", pp = Cfg + "/Pipeline.asset"; var r = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rp);
+            if (r == null) { r = ScriptableObject.CreateInstance<UniversalRendererData>(); AssetDatabase.CreateAsset(r, rp); }
+            var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(pp); if (a == null) { a = UniversalRenderPipelineAsset.Create(r); AssetDatabase.CreateAsset(a, pp); }
+            a.supportsHDR = false; a.shadowDistance = 45; a.shadowCascadeCount = 1; a.msaaSampleCount = 2; a.supportsCameraDepthTexture = false; a.supportsCameraOpaqueTexture = false; Set(a, "m_SoftShadowsSupported", true); Set(a, "m_AdditionalLightsRenderingMode", 0); EditorUtility.SetDirty(a);
+            GraphicsSettings.defaultRenderPipeline = a; int now = QualitySettings.GetQualityLevel(); for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = a; } QualitySettings.SetQualityLevel(now, false);
+        }
+        static void Set(Object o, string field, object v)
+        {
+            var s = new SerializedObject(o); var p = s.FindProperty(field); if (p == null) { Debug.LogWarning("[Setup] No field " + field); return; }
+            if (v is bool b) p.boolValue = b; else p.intValue = (int)v; s.ApplyModifiedPropertiesWithoutUndo();
+        }
+        static void Panel()
+        {
+            const string path = "Assets/Game/Resources/Ui/Panel.asset"; var p = AssetDatabase.LoadAssetAtPath<PanelSettings>(path); if (p == null) { p = ScriptableObject.CreateInstance<PanelSettings>(); AssetDatabase.CreateAsset(p, path); }
+            p.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>("Assets/Game/Resources/Ui/Theme.tss"); if (p.themeStyleSheet == null) throw new System.Exception("Theme.tss did not load"); EditorUtility.SetDirty(p);
+        }
+        static void Textures()
+        {
+            foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Game/Resources/Art", "Assets/Game/Art" }))
+            {
+                if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is TextureImporter t)) continue; bool app = t.assetPath.StartsWith("Assets/Game/Art/");
+                if (t.npotScale == TextureImporterNPOTScale.None && t.alphaIsTransparency && t.wrapMode == TextureWrapMode.Clamp && t.mipmapEnabled != app) continue;
+                t.alphaIsTransparency = true; t.npotScale = TextureImporterNPOTScale.None; t.wrapMode = TextureWrapMode.Clamp; t.mipmapEnabled = !app; t.textureCompression = app ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ; t.SaveAndReimport();
+            }
+        }
+        static void Player()
+        {
+            var and = NamedBuildTarget.Android; PlayerSettings.companyName = "MyAPK"; PlayerSettings.productName = GameInfo.Title; PlayerSettings.SetApplicationIdentifier(and, GameInfo.PackageId); if (PlayerSettings.bundleVersion == "1.0" || PlayerSettings.bundleVersion == "0.1") PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.SetScriptingBackend(and, ScriptingImplementation.IL2CPP); PlayerSettings.SetManagedStrippingLevel(and, ManagedStrippingLevel.Low);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64; PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26; PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+            PlayerSettings.SplashScreen.backgroundColor = new Color32(10, 122, 117, 255);
+            // 1 = the Input System package only. Unity has no public setting for this.
+            var all = Unsupported(); if (all != null) { var s = new SerializedObject(all); var p = s.FindProperty("activeInputHandler"); if (p != null && p.intValue != 1) { p.intValue = 1; s.ApplyModifiedPropertiesWithoutUndo(); Debug.Log("[Setup] Input changed. Restart Unity once."); } }
+            var fg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon_fg.png"); var bg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon_bg.png"); PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon.png") }, IconKind.Any);
+            foreach (var k in PlayerSettings.GetSupportedIconKinds(and)) { if (!k.ToString().Contains("Adaptive")) continue; var icons = PlayerSettings.GetPlatformIcons(and, k); foreach (var i in icons) i.SetTextures(bg, fg); PlayerSettings.SetPlatformIcons(and, k, icons); }
+        }
+        static Object Unsupported() { var a = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset"); return a.Length > 0 ? a[0] : null; }
+        static void MainScene()
+        {
+            if (!File.Exists(Scene)) { var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); EditorSceneManager.SaveScene(s, Scene); }
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) };
+        }
+    }
+}

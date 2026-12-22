@@ -1,0 +1,7 @@
+{
+    "name": "BallGame.Editor",
+    "rootNamespace": "BallGame.EditorTools",
+    "references": ["BallGame.Core", "BallGame.App", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

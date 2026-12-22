@@ -1,0 +1,25 @@
+// See-through shader for particles, the ball's shadow and the shield.
+Shader "BallGame/Fx"
+{
+    Properties { _MainTex ("Shape", 2D) = "white" {} _Color ("Colour", Color) = (1,1,1,1) }
+    SubShader
+    {
+        Tags { "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" }
+        Pass
+        {
+            Blend SrcAlpha OneMinusSrcAlpha ZWrite Off Cull Off Offset -1, -1
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            CBUFFER_START(UnityPerMaterial)
+            float4 _MainTex_ST; half4 _Color;
+            CBUFFER_END
+            struct A { float4 p : POSITION; half4 c : COLOR; float2 uv : TEXCOORD0; }; struct V { float4 p : SV_POSITION; half4 c : COLOR0; float2 uv : TEXCOORD0; };
+            V vert (A i) { V o; o.p = TransformObjectToHClip(i.p.xyz); o.c = i.c * _Color; o.uv = i.uv; return o; }
+            half4 frag (V i) : SV_Target { return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv) * i.c; }
+            ENDHLSL
+        }
+    }
+}

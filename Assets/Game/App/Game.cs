@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using BallGame.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace BallGame
+{
+    /// <summary>Starts everything and moves the player between menus and levels.</summary>
+    public sealed class Game : MonoBehaviour
+    {
+        public enum Mode { Menu, Playing, Paused, Over }
+        public SaveData Data { get; private set; }
+        public Progress Rules { get; private set; }
+        public Sound Sound { get; private set; }
+        public GameView View { get; private set; }
+        public IAds Ads = new NoAds();
+        public IStore Store = new NoStore();
+        public Mode Now { get; private set; }
+        public int Level { get; private set; }
+        public LevelReward Reward { get; private set; }
+
+        /// <summary>Test use only: plays instead of the finger.</summary>
+        public Func<System.Numerics.Vector2> Robot;
+
+        Screens _ui; UniversalRenderPipelineAsset _pipe; Vector2 _swipe; float _endT; bool _ending; int _loadedFor = -1; float _menuT;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot() { new GameObject("Game").AddComponent<Game>(); }
+
+        void Awake()
+        {
+            Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null);
+            if (Debug.isDebugBuild) Ads = new PretendAds();
+            var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane = 0.2f;
+            var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional;
+            RenderSettings.sun = sun;
+            Sound = new GameObject("Sound").AddComponent<Sound>(); Sound.Data = Data;
+            View = new GameObject("View").AddComponent<GameView>(); View.Cam = cam; View.Sun = sun; View.Setup();
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { _pipe = Instantiate(a); QualitySettings.renderPipeline = _pipe; }
+            ApplyQuality(); UiKit.Click = () => Sound.Play("click", 0.7f);
+            _ui = new GameObject("Screens").AddComponent<Screens>(); _ui.Setup(this); _ui.Loading();
+        }
+        void Start() => StartCoroutine(FirstScreen());
+        System.Collections.IEnumerator FirstScreen() { yield return null; yield return null; ShowMenu(); }
+
+        public void Save() => SaveStore.Write(Data);
+        void OnApplicationPause(bool away) { if (!away || Data == null) return; Save(); if (Now == Mode.Playing && !_ending) Pause(); }
+        void OnApplicationQuit() { if (Data != null) Save(); }
+
+        /// <summary>0 = weak phones, 1 = normal, 2 = strong phones.</summary>
+        public void ApplyQuality()
+        {
+            int q = Data.Quality; View.Sun.shadows = q == 0 ? LightShadows.None : q == 1 ? LightShadows.Hard : LightShadows.Soft; if (_pipe == null) return;
+            _pipe.renderScale = q == 0 ? 0.75f : q == 1 ? 0.9f : 1f; _pipe.msaaSampleCount = q == 2 ? 4 : q == 1 ? 2 : 1; _pipe.shadowDistance = q == 2 ? 55 : 38;
+        }
+        public int Today => Progress.DayOf(DateTime.Now);
+        public bool DailyReady => Rules.DailyReady(Today);
+
+        // ---------- moving between screens ----------
+        public void ShowMenu()
+        {
+            Now = Mode.Menu; Prepare(Data.Unlocked); View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+        }
+        void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(); return; } View.Load(level); _loadedFor = level; }
+        public void Play(int level)
+        {
+            if (!Rules.CanPlay(level)) return; Level = level; _ui.Loading(); StartCoroutine(LoadThenPlay());
+        }
+        System.Collections.IEnumerator LoadThenPlay()
+        {
+            Now = Mode.Over; yield return null; yield return null;     // lets the loading screen appear first
+            Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
+            if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else Begin();
+        }
+        public void Begin() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; _ui.Hud(); }
+        public void Restart() { View.Sim.Restart(); View.Rig.Snap(); Begin(); }
+        public void Pause() { if (Now != Mode.Playing || _ending) return; Now = Mode.Paused; _ui.Pause(); }
+        public void Resume() { _swipe = Vector2.zero; Now = Mode.Playing; _ui.Hud(); }
+        public void ContinueAfterAd() => Ads.ShowReward(ok => { if (!ok) { _ui.Toast("No reward this time"); return; } View.Sim.Continue(); View.Rig.Snap(); Begin(); });
+        public void SkipAfterAd() => Ads.ShowReward(ok => { if (ok && Rules.Skip(Level)) { Save(); Play(Level + 1); } else _ui.Toast("No reward this time"); });
+        public void DoubleCoins(Action<bool> done) => Ads.ShowReward(ok => { if (ok) { Rules.AddCoins(Reward.Coins); Save(); } done(ok); });
+        /// <summary>From the score screen: maybe an ad, then a new world, new balls, and the next level.</summary>
+        public void Next()
+        {
+            void After()
+            {
+                var steps = new Queue<Action<Action>>(); var r = Reward;
+                if (r.FinishedGame) steps.Enqueue(_ui.GameFinished); else if (r.OpenedWorld) steps.Enqueue(_ui.WorldOpen);
+                foreach (var id in r.NewBalls) { var b = id; steps.Enqueue(d => _ui.NewBall(b, d)); }
+                void Run() { if (steps.Count > 0) steps.Dequeue()(Run); else if (Level < LevelBuilder.LevelCount) Play(Level + 1); else ShowMenu(); }
+                Run();
+            }
+            if (Rules.AdDue(Level)) { Rules.AdShown(); Save(); Ads.ShowBetweenLevels(After); } else After();
+        }
+
+        // ---------- every frame ----------
+        /// <summary>Finger movement in screen widths, right and up are positive.</summary>
+        public void Swipe(Vector2 v) => _swipe += v;
+
+        void Update()
+        {
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) _ui.Back();
+            var sim = View.Sim; if (sim == null) return; float dt = Time.deltaTime;
+            if (Now == Mode.Menu) { View.Draw(1, dt, false); _menuT += dt; View.MenuCamera(_menuT); Sound.Roll(0, false); return; }
+            if (Now == Mode.Paused || (Now == Mode.Over && !_ending)) { Sound.Roll(0, false); return; }
+            var s = _swipe * Data.Swipe; _swipe = Vector2.zero; float k = 1;
+            if (Robot == null) k = sim.Advance(dt, new System.Numerics.Vector2(s.x, s.y)); else for (int i = 0; i < 3; i++) sim.Step(Robot());
+            foreach (var e in sim.Events) On(e); sim.Events.Clear();
+            View.Draw(k, dt, true); if (Now == Mode.Playing) _ui.TickHud(sim); Sound.Roll(sim.Ball.V.Length(), sim.Ball.Grounded && sim.State == SimState.Rolling);
+            if (_ending && (_endT -= dt) <= 0) { _ending = false; End(); }
+        }
+        void Buzz(int ms) { if (Data.Vibration) Device.Buzz(ms); }
+        void Finishing(float wait) { if (_ending) return; _ending = true; _endT = wait; }
+        void On(in SimEvent e)
+        {
+            var p = e.P.U();
+            switch (e.Kind)
+            {
+                case Ev.Coin: Sound.Coin(); View.Burst(p, 0xFFD23A, 5); break;
+                case Ev.Hit: Sound.Play("hit"); Buzz(35); View.Burst(p, 0xFFF6E0, 12); View.Rig.Shake = 1; break;
+                case Ev.Bump: Sound.Play("bump", 0.5f); break;
+                case Ev.Land: if (e.Amount > 4) { Sound.Play("land", Mathf.Clamp01(e.Amount / 14)); View.Burst(p, 0xF3D9A0, 7); } break;
+                case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.1f); break;
+                case Ev.Caught: Sound.Play("caught"); Buzz(90); View.Rig.Shake = 1.6f; _ui.Toast("Caught!"); Finishing(1.2f); break;
+                case Ev.Checkpoint: Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
+                case Ev.Power: Sound.Play("power"); View.Burst(p, 0x5AC0F0, 16); break;
+                case Ev.ShieldBreak: Sound.Play("shield"); Buzz(30); View.Burst(p, 0x7AC8FF, 20); break;
+                case Ev.TileCrack: Sound.Play("crack", 0.7f); break;
+                case Ev.Lantern: Sound.Play("lantern"); Buzz(40); View.Burst(p, 0xFFB31A, 30); _ui.Toast("Lantern piece!"); break;
+                case Ev.Finish: Sound.Play("jump"); View.Cheer(p); _ui.Toast("Swipe!"); break;
+                case Ev.PadLand: Sound.Play("win"); Buzz(50); View.Cheer(p); _ui.Toast("x" + (int)e.Amount + "!"); Finishing(1.7f); break;
+                case Ev.TimeUp: Sound.Play("win"); _ui.Toast("Time up!"); Finishing(1.4f); break;
+            }
+            if (View.Sim.State == SimState.Won) Finishing(1.7f);
+        }
+        void End()
+        {
+            Now = Mode.Over; var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus;
+            if (sim.State == SimState.Won || bonus)
+            {
+                Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern); Save(); _ui.Win(sim);
+            }
+            else { Rules.Fell(Level); Save(); if (Rules.CanSkip(Level)) _ui.Skip(sim); else _ui.Fall(sim); }
+        }
+    }
+}

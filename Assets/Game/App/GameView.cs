@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using BallGame.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace BallGame
+{
+    /// <summary>Draws one level: track, scenery, obstacles, coins and the ball.</summary>
+    public sealed class GameView : MonoBehaviour
+    {
+        public Camera Cam; public Light Sun; public Transform Ball { get; private set; }
+        public Sim Sim { get; private set; } public readonly CameraRig Rig = new CameraRig();
+        Material _world, _glow, _sky, _ball, _fx, _shield; Transform _level, _pool, _skyT, _blob, _bubble; MeshRenderer _ballR; MeshFilter _extra; Mesh _coin; readonly Mesh[] _power = new Mesh[3]; Mesh _lanternM;
+        readonly List<Mesh> _levelMeshes = new List<Mesh>(); readonly List<Transform> _coins = new List<Transform>(), _powers = new List<Transform>(); Transform _lantern; readonly List<Part> _parts = new List<Part>();
+        sealed class Group { public Mesh Mesh; public readonly List<Transform> Items = new List<Transform>(); public int Used; }
+        readonly Dictionary<int, Group> _groups = new Dictionary<int, Group>(); readonly List<Mesh> _backs = new List<Mesh> { null, null, null, null, null }; Texture2D _paint; int _ballId = -1; ParticleSystem _spark, _trail, _confetti; TrailDef _trailDef;
+
+        public void Setup()
+        {
+            Material Mat(string n) => new Material(Resources.Load<Shader>("Shaders/" + n)) { enableInstancing = n == "World" };
+            _world = Mat("World"); _glow = Mat("World"); _glow.SetFloat("_Glow", 0.35f); _sky = Mat("Sky"); _ball = Mat("Ball"); _fx = Mat("Fx"); _fx.mainTexture = UnityBridge.Dot; _shield = Mat("Fx"); _shield.color = new Color(0.45f, 0.75f, 1f, 0.3f);
+            _coin = UnityBridge.ToMesh(Props.CoinMesh(), "Coin"); for (int i = 0; i < 3; i++) _power[i] = UnityBridge.ToMesh(Props.PowerMesh((PowerKind)i), "Power"); _lanternM = UnityBridge.ToMesh(Props.LanternPiece(), "Lantern");
+            _pool = New("Obstacles", transform); _skyT = Make("Sky", null, _sky, transform, false).transform;
+            Ball = Make("Ball", UnityBridge.BallMesh(36, 20, 0.5f), _ball, transform, true).transform; _ballR = Ball.GetComponent<MeshRenderer>(); _extra = Make("Extra", null, _world, Ball, true).GetComponent<MeshFilter>(); _extra.transform.localScale = Vector3.one * 0.5f;
+            var q = new Mesh(); q.SetVertices(new List<Vector3> { new Vector3(-.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f), new Vector3(.5f, 0, -.5f) }); q.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }); q.SetColors(new List<Color32> { new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90) }); q.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); q.RecalculateBounds();
+            _blob = Make("Shadow", q, _fx, transform, false).transform; _blob.localScale = Vector3.one * 1.35f; var bm = UnityBridge.BallMesh(20, 12, 0.72f); var cs = new Color32[bm.vertexCount]; for (int i = 0; i < cs.Length; i++) cs[i] = Color.white; bm.colors32 = cs; _bubble = Make("Shield", bm, _shield, transform, false).transform;
+            _spark = Particles("Sparks", 0.18f, 0.5f, 5f, 0.6f); _confetti = Particles("Confetti", 0.22f, 2.2f, 9f, 0.9f); _trail = Particles("Trail", 0.35f, 0.7f, 0.4f, -0.05f);
+        }
+        static Transform New(string n, Transform p) { var t = new GameObject(n).transform; t.SetParent(p, false); return t; }
+        static GameObject Make(string n, Mesh m, Material mat, Transform p, bool shadow)
+        { var g = New(n, p).gameObject; g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; return g; }
+        ParticleSystem Particles(string n, float size, float life, float speed, float gravity)
+        {
+            var g = New(n, transform).gameObject; var p = g.AddComponent<ParticleSystem>(); p.Stop(); var m = p.main; m.playOnAwake = false; m.loop = false; m.simulationSpace = ParticleSystemSimulationSpace.World; m.startSize = new ParticleSystem.MinMaxCurve(size * .6f, size); m.startLifetime = new ParticleSystem.MinMaxCurve(life * .6f, life); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * .4f, speed); m.gravityModifier = gravity; m.maxParticles = 160;
+            var e = p.emission; e.enabled = false; var s = p.shape; s.shapeType = ParticleSystemShapeType.Sphere; s.radius = 0.2f; var z = p.sizeOverLifetime; z.enabled = true; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0)); var r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = _fx; r.shadowCastingMode = ShadowCastingMode.Off; return p;
+        }
+        public void Burst(Vector3 p, int color, int n) { _spark.transform.position = p; var e = new ParticleSystem.EmitParams { startColor = UnityBridge.Rgb(color), applyShapeToPosition = true }; _spark.Emit(e, n); }
+        public void Cheer(Vector3 p) { _confetti.transform.position = p + Vector3.up; int[] c = { 0xFFC421, 0xD8303A, 0x1F9A50, 0x1766C2, 0xF0458A }; foreach (int k in c) _confetti.Emit(new ParticleSystem.EmitParams { startColor = UnityBridge.Rgb(k), applyShapeToPosition = true }, 16); }
+
+        public void SetBall(int id)
+        {
+            if (id == _ballId) return; _ballId = id; if (_paint != null) Destroy(_paint); _paint = UnityBridge.BallTexture(id, 512); var b = Balls.All[id]; _ball.mainTexture = _paint; _ball.SetFloat("_Shine", b.Shine); _ball.SetFloat("_Glow", b.Glow * 0.8f);
+            if (_extra.sharedMesh != null) Destroy(_extra.sharedMesh); _extra.sharedMesh = null; if (b.Extra != null) { var m = new MeshData(); b.Extra(m); _extra.sharedMesh = UnityBridge.ToMesh(m, "Extra"); }
+        }
+        public void SetTrail(string id) { _trailDef = null; foreach (var t in Progress.Trails) if (t.Id == id && t.Price > 0) _trailDef = t; }
+
+        public void Load(int number)
+        {
+            if (_level != null) Destroy(_level.gameObject); foreach (var m in _levelMeshes) Destroy(m); _levelMeshes.Clear(); _coins.Clear(); _powers.Clear(); _lantern = null;
+            var lv = LevelBuilder.Build(number); Sim = new Sim(lv); var w = new WorldMesh(lv); _level = New("Level " + number, transform); var th = Theme.All[lv.World];
+            void Add(string n, MeshData d, bool shadow) { if (d.V.Count == 0) return; var m = UnityBridge.ToMesh(d, n); _levelMeshes.Add(m); Make(n, m, _world, _level, shadow); }
+            foreach (var d in w.Track) Add("Track", d, true); foreach (var d in w.Scenery) Add("Scenery", d, false);
+            foreach (var c in lv.Coins) { var t = Make("Coin", _coin, _glow, _level, false).transform; t.position = c.P.U(); _coins.Add(t); }
+            foreach (var c in lv.Powers) { var t = Make("Power", _power[(int)c.Kind], _glow, _level, false).transform; t.position = c.P.U(); t.localScale = Vector3.one * 1.25f; _powers.Add(t); }
+            if (lv.Lantern is System.Numerics.Vector3 l) { _lantern = Make("Lantern", _lanternM, _glow, _level, false).transform; _lantern.position = l.U(); }
+            if (_backs[lv.World] == null) _backs[lv.World] = UnityBridge.ToMesh(WorldMesh.Backdrop(lv.World), "Backdrop"); _skyT.GetComponent<MeshFilter>().sharedMesh = _backs[lv.World];
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = UnityBridge.Rgb(th.Fog); RenderSettings.fogStartDistance = th.FogStart; RenderSettings.fogEndDistance = th.FogEnd; RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Trilight; Color amb = UnityBridge.Rgb(th.Ambient); RenderSettings.ambientSkyColor = Color.Lerp(Color.white, amb, .45f) * .62f; RenderSettings.ambientEquatorColor = Color.Lerp(Color.white, amb, .75f) * .52f; RenderSettings.ambientGroundColor = amb * .42f;
+            Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.85f; Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.SkyLow); Cam.farClipPlane = 520; Rig.Snap();
+        }
+
+        /// <summary>Shows the current state. k is how far we are between two physics steps.</summary>
+        public void Draw(float k, float dt, bool followCamera)
+        {
+            var p = System.Numerics.Vector3.Lerp(Sim.PrevP, Sim.Ball.P, k); Ball.SetPositionAndRotation(p.U(), Sim.Spin.U());
+            if (followCamera) { Rig.Update(Sim, p, dt); Cam.transform.position = Rig.Pos.U(); Cam.transform.rotation = Quaternion.LookRotation(Rig.Look.U() - Rig.Pos.U()); Cam.fieldOfView = Rig.Fov; }
+            _skyT.position = Cam.transform.position - Vector3.up * 4; var f = Sim.Level.At(Sim.Ball.S);
+            _blob.gameObject.SetActive(Sim.Ball.Grounded); _blob.SetPositionAndRotation(p.U() - f.U.U() * 0.475f, f.Rot.U()); _bubble.gameObject.SetActive(Sim.Shield || Sim.GhostT > 0.4f); _bubble.position = p.U();
+            for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.Time * 170 + i * 17); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.Time * 110);
+            if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.Time * 85);
+            foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); foreach (var o in Sim.Level.Obstacles) if (o.S > Sim.Ball.S - 25 && o.S < Sim.Ball.S + 130) o.Parts(Sim.Time, _parts); Sim.BossParts(_parts);
+            foreach (var q in _parts) Place(q); foreach (var g in _groups.Values) for (int i = g.Used; i < g.Items.Count; i++) if (g.Items[i].gameObject.activeSelf) g.Items[i].gameObject.SetActive(false);
+            float speed = Sim.Ball.V.Length(); if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
+        }
+        void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
+        void Place(in Part q)
+        {
+            int key = (int)q.Mesh * 16 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
+            if (g.Used == g.Items.Count) g.Items.Add(Make(q.Mesh.ToString(), g.Mesh, _world, _pool, true).transform); var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
+        }
+        /// <summary>The slow camera behind the main menu.</summary>
+        public void MenuCamera(float t)
+        {
+            var f = Sim.Level.At(Sim.Ball.S); float a = Mathf.Sin(t * .25f) * .5f; var dir = (f.F.U() * Mathf.Cos(a) + f.R.U() * Mathf.Sin(a)).normalized; var b = Ball.position;
+            Cam.transform.position = b - dir * 4.6f + Vector3.up * 1.7f; Cam.transform.rotation = Quaternion.LookRotation(b + dir * 2f + Vector3.up * 0.75f - Cam.transform.position); Cam.fieldOfView = 55; Ball.rotation = Quaternion.Euler(0, 180 + Mathf.Sin(t * .8f) * 28 + Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 0);
+        }
+    }
+}
