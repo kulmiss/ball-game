@@ -42,7 +42,7 @@ namespace BallGame.EditorTools
             string f = Path.Combine(path, "src/main/AndroidManifest.xml"); var d = new XmlDocument(); d.Load(f); var root = d.DocumentElement;
             Add(d, root, "uses-permission", "android.permission.VIBRATE"); Add(d, root, "uses-permission", "android.permission.POST_NOTIFICATIONS");
             var app = root["application"]; if (app == null) { app = d.CreateElement("application"); root.AppendChild(app); }
-            Add(d, app, "receiver", "com.myapk.ballgame.DailyReminder")?.SetAttribute("exported", Ns, "false");
+            Add(d, app, "receiver", "com.kulmis.safariroll.DailyReminder")?.SetAttribute("exported", Ns, "false");
             // Counting levels stays off until the privacy question is settled, never uses the advertising ID and never serves ads.
             foreach (var k in new[] { "firebase_analytics_collection_enabled", "google_analytics_adid_collection_enabled", "google_analytics_default_allow_analytics_storage", "google_analytics_default_allow_ad_storage", "google_analytics_default_allow_ad_user_data", "google_analytics_default_allow_ad_personalization_signals" }) Add(d, app, "meta-data", k)?.SetAttribute("value", Ns, "false");
             d.Save(f);
