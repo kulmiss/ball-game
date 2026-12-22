@@ -431,9 +431,9 @@ namespace BallGame.Core
                     case 2:
                         if (v < 32) { int k = v % 4; place(get("st" + k, () => Props.Stall(k)), 2.2f, near, z, r.Range(1.25f, 1.5f), true); } else if (v < 42) { int k = v % 4; place(get("pa" + k, () => Props.Parasol(k)), 1.5f, near, z, r.Range(1.4f, 1.9f)); }
                         else if (v < 70) { int k = v % 5; place(get("ho" + k, () => Props.House(k)), 3.4f, mid, z, r.Range(1.1f, 1.7f)); } else if (v < 80) place(B("palm" + v % 2), 1.5f, near, z, r.Range(1.2f, 1.7f)); else if (v < 88) place(B("acacia" + v % 3), 2.7f, mid, z, r.Range(1.1f, 1.5f)); else if (v < 95) place(get("drm", () => Props.For(MeshId.Drum, 0)), 1.4f, near, z, r.Range(1.3f, 1.9f), false, 0); else place(get("crt", () => Props.For(MeshId.Cart, 0)), 1.7f, near, z, 1.4f, true);
-                        if (step % 3 == 0) { int k = step / 3 % 5; place(get("ho" + k, () => Props.House(k)), 4.4f, far, z, r.Range(1.8f, 2.8f)); } break;
+                        if (step % 3 == 0) { int k = step / 3 % 5; place(get("hf" + k, () => Props.House(k, true)), 4.4f, far, z, r.Range(1.8f, 2.8f)); } break;
                     case 3:
-                        { int k = v % 8; place(get("tw" + k, () => Props.Tower(k)), 3.4f, side * r.Range(12.5f, 18f), z, r.Range(1.0f, 1.3f), false, 0); int j = (v / 3) % 8; place(get("tw" + j, () => Props.Tower(j)), 4.6f, side * r.Range(36f, 60f), z, r.Range(1.6f, 2.4f), false, 0); } break;
+                        { int k = v % 8; place(get("tw" + k, () => Props.Tower(k)), 3.4f, side * r.Range(12.5f, 18f), z, r.Range(1.0f, 1.3f), false, 0); int j = (v / 3) % 8; place(get("tf" + j, () => Props.Tower(j, true)), 4.6f, side * r.Range(36f, 60f), z, r.Range(1.6f, 2.4f), false, 0); } break;
                     default:
                         if (v < 56) place(B("pine" + v % 2), 1.7f, v % 3 == 0 ? near : mid, z, r.Range(1.2f, 2.1f)); else if (v < 68) { int k = v % 3; place(get("ice" + k, () => Props.Ice(k)), 1.3f, near, z, r.Range(1.2f, 2.2f)); } else if (v < 88) place(B("snowrock"), 1.3f, near, z, r.Range(1f, 2.4f)); else place(get("cab", Props.Cabin), 3f, mid, z, r.Range(1.2f, 1.5f), true);
                         if (step % 2 == 0) place(B("pine" + step / 2 % 2), 2.6f, far, z, r.Range(1.9f, 3f)); break;

@@ -31,7 +31,7 @@ public static partial class Api
     [JSExport] public static byte[] TrackMesh(int i) => Pack(wm.Track[i]);
     [JSExport] public static byte[] SceneryMesh(int i) => Pack(wm.Scenery[i]);
     [JSExport] public static byte[] PartMesh(int id, int v) => Pack(Props.For((MeshId)id, v));
-    [JSExport] public static byte[] NamedMesh(string k) => Pack(k switch { "coin" => Props.CoinMesh(), "p0" => Props.PowerMesh(PowerKind.Magnet), "p1" => Props.PowerMesh(PowerKind.Shield), "p2" => Props.PowerMesh(PowerKind.Boost), "lantern" => Props.LanternPiece(), _ when k.StartsWith("map") => MapArt.Island(int.Parse(k[3..])), _ => WorldMesh.Backdrop(int.Parse(k)) });
+    [JSExport] public static byte[] NamedMesh(string k) => Pack(k switch { "coin" => Props.CoinMesh(), "p0" => Props.PowerMesh(PowerKind.Magnet), "p1" => Props.PowerMesh(PowerKind.Shield), "p2" => Props.PowerMesh(PowerKind.Boost), "lantern" => Props.LanternPiece(), _ when k.StartsWith("house") => Props.House(int.Parse(k[5..])), _ when k.StartsWith("tower") => Props.Tower(int.Parse(k[5..])), _ when k.StartsWith("map") => MapArt.Island(int.Parse(k[3..])), _ => WorldMesh.Backdrop(int.Parse(k)) });
     [JSExport] public static byte[] BallTexture(int b, int w, int h) => Balls.Texture(b, w, h);
     [JSExport] public static byte[] BallExtra(int b) { var m = new MeshData(); Balls.All[b].Extra?.Invoke(m); return Pack(m); }
     [JSExport] public static string BallInfo() => string.Join(";", Balls.All.Select(b => b.Name + "," + b.Shine.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + b.Glow.ToString(System.Globalization.CultureInfo.InvariantCulture)));
