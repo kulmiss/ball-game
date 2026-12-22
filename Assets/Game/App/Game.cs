@@ -125,7 +125,7 @@ namespace BallGame
             if (_ending && (_endT -= dt) <= 0) { _ending = false; End(); }
         }
         /// <summary>Shows a ball of the shop in the 3D world behind the menu.</summary>
-        public void LookAtShop(bool on, int ball = 0) { if (View == null) return; View.ShopLook = on && Now == Mode.Menu; if (View.ShopLook && _shopShown != ball) { _shopShown = ball; View.SetBall(ball); } }
+        public void LookAtShop(bool on, int ball = 0) { if (View == null) return; View.ShopLook = Critters.HideGreeters = on && Now == Mode.Menu; if (View.ShopLook && _shopShown != ball) { _shopShown = ball; View.SetBall(ball); } }
         int _shopShown = -1;
         void Buzz(int ms) { if (Data.Vibration) Device.Buzz(ms); }
         void Finishing(float wait) { if (_ending) return; _ending = true; _endT = wait; }

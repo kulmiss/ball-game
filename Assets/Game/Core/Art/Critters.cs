@@ -20,6 +20,8 @@ namespace BallGame.Core
     {
         /// <summary>How far away animals are still drawn. Slow phones use less than 1.</summary>
         public static float Reach = 1;
+        /// <summary>True in the shop, where a waving animal would stand behind the buttons.</summary>
+        public static bool HideGreeters;
         /// <summary>From this distance on, animals use their light models.</summary>
         public const float FarAt = 38; static Vector3 _eye;
         struct Bone { public int Mesh, Parent; public Vector3 Pivot; public char Job; public float Beat; }
@@ -108,7 +110,7 @@ namespace BallGame.Core
                     if (dz < -20 || dz > 110) continue; float q = M.Frac(time / 3.4f + c.Phase); if (q > .55f) continue; float u = q / .55f, dir = c.Side; var at = c.Home + new Vector3(0, -1.6f + 5.4f * 4 * u * (1 - u) * .8f, (u - .5f) * 11 * dir);
                     Pose(c.Kind, at, M.Then(M.AxisAngle(Vector3.UnitX, -(1 - 2 * u) * 1.0f), M.AxisAngle(Vector3.UnitY, dir > 0 ? 0 : M.PI)), c.Scale, time, 0, 0, 0, 0, o); continue;
                 }
-                if (c.Habit == Habit.Cheer && dz > 72 * Reach) continue;
+                if (c.Habit == Habit.Cheer && (dz > 72 * Reach || (HideGreeters && c.Started > 0))) continue;
                 if (c.Habit != Habit.Herd && (dz < -30 || dz > 105 * Reach)) continue; float t = time + c.Phase * 7;
                 if (c.Habit == Habit.Graze)
                 {
