@@ -20,3 +20,4 @@ secrets*
 google-services.json
 # Assets that may not be shared
 /Assets/ThirdPartyLocal/
+tools/web/wwwroot/audio/

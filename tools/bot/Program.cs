@@ -4,6 +4,22 @@ using BallGame.Core;
 
 // Plays levels without a screen. Usage: bot [from] [to] [noise] [tries]
 if (args.Length > 0 && args[0] == "find") { Find.Run(); return; }
+// "seeds 22 58" tries other layouts for hard levels: the robot must win, and the sloppy player should win 8 of 8.
+if (args.Length > 1 && args[0] == "seeds")
+{
+    foreach (var a in args.Skip(1))
+    {
+        int n = int.Parse(a); var found = new ConcurrentBag<(uint Seed, int Wins, float Time, int Hits, string What)>();
+        Parallel.For(1, 13, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, q =>
+        {
+            var r = Play.Run(n, 0, 60, (uint)q); if (r.State != SimState.Won || r.Time < 20 || r.Time > 38) return; int w = 0;
+            for (uint t = 0; t < 8 && w + 8 - t >= 7; t++) if (Play.Run(n, 1.1f, 90, (uint)q, t + 5).State == SimState.Won) w++;
+            found.Add(((uint)q, w, r.Time, r.Hits, string.Join(",", r.Level.Sections)));
+        });
+        foreach (var f in found.OrderByDescending(x => x.Wins).ThenBy(x => x.Seed).Take(3)) Console.WriteLine($"{n,3} seed {f.Seed} wins {f.Wins}/8 {f.Time:0.0}s {f.What}");
+    }
+    return;
+}
 int from = args.Length > 0 ? int.Parse(args[0]) : 1, to = args.Length > 1 ? int.Parse(args[1]) : from;
 float noise = args.Length > 2 ? float.Parse(args[2]) : 0; int tries = args.Length > 3 ? int.Parse(args[3]) : 1;
 var rows = new ConcurrentDictionary<int, string>(); int ok = 0; var sw = Stopwatch.StartNew();
