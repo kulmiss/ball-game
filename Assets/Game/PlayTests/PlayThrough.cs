@@ -39,7 +39,8 @@ namespace BallGame.PlayTests
 #if UNITY_EDITOR
                 UnityEditor.EditorUtility.audioMasterMute = false;
 #endif
-                if (File.Exists(keep)) { File.Copy(keep, save, true); File.Delete(keep); } else if (File.Exists(save)) File.Delete(save);
+                if (Find() is Game left) Object.DestroyImmediate(left.gameObject); // otherwise it saves the test progress when Unity stops
+                if (File.Exists(keep)) { File.Copy(keep, save, true); File.Delete(keep); } else { File.Delete(save); File.Delete(save + ".bak"); }
             }
         }
     }
