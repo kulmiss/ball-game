@@ -85,10 +85,10 @@ namespace BallGame
         const float NAN = float.NaN;
         /// <summary>A number that counts up.</summary>
         public static void CountUp(Label l, int to, string before = "+", float time = .8f, float wait = .3f) { float t = -wait; l.text = before + "0"; l.schedule.Execute(x => { t += Mathf.Min(50, x.deltaTime) / 1000f; float q = Mathf.Clamp01(t / time); l.text = before + Mathf.RoundToInt(to * (1 - (1 - q) * (1 - q))).ToString("N0"); }).Every(16).Until(() => t >= time); }
-        /// <summary>A title in two colours, one word white and the next gold.</summary>
+        /// <summary>A title in two colours: the last word is gold.</summary>
         public static VisualElement Logo(VisualElement p, string s, float size)
         {
-            var r = Box(p, true); r.pickingMode = PickingMode.Ignore; r.style.flexWrap = Wrap.Wrap; r.style.justifyContent = Justify.Center; var w = s.Split(' '); for (int i = 0; i < w.Length; i++) { bool small = w[i].Length < 3; var l = Title(r, w[i], small ? size * .62f : size); l.style.marginLeft = l.style.marginRight = size * .11f; if (small) l.style.alignSelf = Align.Center; if (i % 3 == 2) l.style.color = Gold; l.style.unityTextOutlineWidth = Mathf.Max(1, size * .05f); l.Arrive(0, -90, .08f * i); } return r;
+            var r = Box(p, true); r.pickingMode = PickingMode.Ignore; r.style.flexWrap = Wrap.Wrap; r.style.justifyContent = Justify.Center; var w = s.Split(' '); for (int i = 0; i < w.Length; i++) { bool small = w[i].Length < 3; var l = Title(r, w[i], small ? size * .62f : size); l.style.marginLeft = l.style.marginRight = size * .11f; if (small) l.style.alignSelf = Align.Center; if (i > 0 && i == w.Length - 1) l.style.color = Gold; l.style.unityTextOutlineWidth = Mathf.Max(1, size * .05f); l.Arrive(0, -90, .08f * i); } return r;
         }
         public static void Stars(VisualElement p, int n, float s) { var r = Box(p, true); r.style.justifyContent = Justify.Center; for (int i = 0; i < 3; i++) Icon(r, "star", s, i < n ? Hex(0xFFB31A) : Tan); }
         public static VisualElement Bar(VisualElement p, float w, out VisualElement fill) { var b = Box(p).Size(w, 16).Bg(Cream).Border(3, Ink).Round(9); b.style.overflow = Overflow.Hidden; fill = Box(b).Bg(Gold).Size(0, 10); return b; }

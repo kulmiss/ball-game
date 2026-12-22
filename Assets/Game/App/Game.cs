@@ -35,7 +35,7 @@ namespace BallGame
             Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null); Remind(false);
             // In the editor ads are only pretended, so that the play test never waits for one.
-            var ads = Application.isEditor ? null : Services.MakeAds?.Invoke(); Ads = ads ?? (Debug.isDebugBuild ? new PretendAds() : (IAds)new NoAds()); if (!Application.isEditor) Store = Services.MakeStore?.Invoke(GiveOrder) ?? Store;
+            var ads = Application.isEditor ? null : Services.MakeAds?.Invoke(); Ads = ads ?? (Debug.isDebugBuild ? new PretendAds() : (IAds)new NoAds()); if (!Application.isEditor) Store = Services.MakeStore?.Invoke(GiveOrder) ?? Store; Services.Counts = (Application.isEditor ? null : Services.MakeCounts?.Invoke()) ?? new NoCounts();
             var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane = 0.2f;
             var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional;
             RenderSettings.sun = sun;
@@ -85,12 +85,13 @@ namespace BallGame
             _guard?.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
             if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else if (Level == 1 && !Data.SeenIntro) { Data.SeenIntro = true; Save(); _ui.Intro(Begin); } else Begin();
         }
-        public void Begin() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; _ui.Hud(); }
+        public void Begin() { Services.Counts.LevelStart(Level); Roll(); }
+        void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; _ui.Hud(); }
         public void Restart() { View.Sim.Restart(); View.Rig.Snap(); Begin(); }
         public void Pause() { if (Now != Mode.Playing || _ending) return; Now = Mode.Paused; _ui.Pause(); }
         public void Resume() { _swipe = Vector2.zero; Now = Mode.Playing; _ui.Hud(); }
-        public void ContinueAfterAd() => Ads.ShowReward(ok => { if (!ok) { _ui.Toast("No reward this time"); return; } View.Sim.Continue(); View.Rig.Snap(); Begin(); });
-        public void SkipAfterAd() => Ads.ShowReward(ok => { if (ok && Rules.Skip(Level)) { Save(); Play(Level + 1); } else _ui.Toast("No reward this time"); });
+        public void ContinueAfterAd() => Ads.ShowReward(ok => { if (!ok) { _ui.Toast("No reward this time"); return; } View.Sim.Continue(); View.Rig.Snap(); Roll(); });
+        public void SkipAfterAd() => Ads.ShowReward(ok => { if (ok && Rules.Skip(Level)) { Services.Counts.LevelSkip(Level); Save(); Play(Level + 1); } else _ui.Toast("No reward this time"); });
         public void DoubleCoins(Action<bool> done) => Ads.ShowReward(ok => { if (ok) { Rules.AddCoins(Reward.Coins); Save(); } done(ok); });
         /// <summary>From the score screen: maybe an ad, then a new world, new balls, and the next level.</summary>
         public void Next()
@@ -152,7 +153,7 @@ namespace BallGame
         }
         void End()
         {
-            Now = Mode.Over; var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus;
+            Now = Mode.Over; var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus; { bool won = sim.State == SimState.Won || bonus; Services.Counts.LevelEnd(Level, won, won ? sim.Stars : 0, Mathf.RoundToInt(sim.Progress * 100)); }
             if (sim.State == SimState.Won || bonus)
             {
                 Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern); Save(); _ui.Win(sim);

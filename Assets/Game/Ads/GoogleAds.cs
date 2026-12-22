@@ -31,8 +31,13 @@ namespace BallGame
             ConsentInformation.Update(new ConsentRequestParameters(), error =>
             {
                 if (error != null) { _asking = false; Debug.Log("[Ads] consent: " + error.Message); Begin(); return; }
-                ConsentForm.LoadAndShowConsentFormIfRequired(problem => { _asking = false; if (problem != null) Debug.Log("[Ads] consent form: " + problem.Message); Begin(); });
+                ConsentForm.LoadAndShowConsentFormIfRequired(problem => { _asking = false; if (problem != null) Debug.Log("[Ads] consent form: " + problem.Message); TellCounts(); Begin(); });
             });
+        }
+        /// <summary>Counting levels is fine where the law asks nothing. Elsewhere it needs a yes to the first purpose, keeping data on the phone.</summary>
+        static void TellCounts()
+        {
+            bool free = ConsentInformation.ConsentStatus == ConsentStatus.NotRequired, yes = free || (ConsentInformation.ConsentStatus == ConsentStatus.Obtained && (ApplicationPreferences.GetString("IABTCF_PurposeConsents") ?? "").StartsWith("1", StringComparison.Ordinal)); Services.Counts.Allow(yes, !free);
         }
         void Begin()
         {
@@ -73,6 +78,6 @@ namespace BallGame
 
         // ---------- privacy ----------
         public bool PrivacyChoice => ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
-        public void ShowPrivacy() => ConsentForm.ShowPrivacyOptionsForm(e => { if (e != null) Debug.Log("[Ads] privacy form: " + e.Message); });
+        public void ShowPrivacy() => ConsentForm.ShowPrivacyOptionsForm(e => { if (e != null) Debug.Log("[Ads] privacy form: " + e.Message); TellCounts(); });
     }
 }

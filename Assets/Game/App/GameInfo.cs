@@ -1,10 +1,10 @@
 namespace BallGame
 {
-    /// <summary>Names and links in one place. The game's name is not final yet.</summary>
+    /// <summary>Names and links in one place. The package ID must never change after the first upload.</summary>
     public static class GameInfo
     {
-        public const string Title = "Savanna to Summit";
-        public const string PackageId = "com.myapk.ballgame";
+        public const string Title = "Safari Roll";
+        public const string PackageId = "com.kulmis.safariroll";
         public const string StoreUrl = "https://play.google.com/store/apps/details?id=" + PackageId;
         /// <summary>Set to true for the first store release. Only then the game asks for a rating.</summary>
         public static readonly bool InStore = false;

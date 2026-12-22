@@ -6,9 +6,20 @@ namespace BallGame
     public static class Services
     {
         public static Func<IAds> MakeAds;
+        public static Func<ICounts> MakeCounts;
+        /// <summary>The one that is in use. The ads part tells it the answer to the privacy question.</summary>
+        public static ICounts Counts = new NoCounts();
         /// <summary>Gets a function that hands out a product for an order number and saves the game. It returns true once that is done.</summary>
         public static Func<Func<string, string, bool>, IStore> MakeStore;
     }
+    /// <summary>Counts which levels people start, finish and skip. Off until Allow(true).</summary>
+    public interface ICounts
+    {
+        /// <summary>lawAsks is true where the privacy form was needed.</summary>
+        void Allow(bool yes, bool lawAsks);
+        void LevelStart(int level); void LevelEnd(int level, bool won, int stars, int percent); void LevelSkip(int level);
+    }
+    public sealed class NoCounts : ICounts { public void Allow(bool y, bool l) { } public void LevelStart(int l) { } public void LevelEnd(int l, bool w, int s, int p) { } public void LevelSkip(int l) { } }
     /// <summary>Ads.</summary>
     public interface IAds
     {

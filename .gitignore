@@ -26,3 +26,9 @@ tools/web/wwwroot/look/
 /.utmp/
 /build/
 *.whl
+
+# The Firebase settings of the owner
+google-services.json
+google-services.json.meta
+google-services-desktop.json
+Assets/Plugins/Android/FirebaseApp.androidlib/

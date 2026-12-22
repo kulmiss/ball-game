@@ -1,4 +1,4 @@
-package com.myapk.ballgame;
+package com.kulmis.safariroll;
 
 import android.app.AlarmManager;
 import android.app.Notification;

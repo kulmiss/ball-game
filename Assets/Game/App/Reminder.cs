@@ -18,7 +18,7 @@ namespace BallGame
         }
         public static void Plan(DateTime at, string title, string text) => Call(c => c.CallStatic("plan", UnityEngine.Android.AndroidApplication.currentActivity, new DateTimeOffset(at).ToUnixTimeMilliseconds(), title, text, "Daily reward"));
         public static void Cancel() => Call(c => c.CallStatic("cancel", UnityEngine.Android.AndroidApplication.currentActivity));
-        static void Call(Action<AndroidJavaClass> use) { try { using (var c = new AndroidJavaClass("com.myapk.ballgame.DailyReminder")) use(c); } catch (Exception e) { Debug.LogWarning("Reminder: " + e.Message); } }
+        static void Call(Action<AndroidJavaClass> use) { try { using (var c = new AndroidJavaClass("com.kulmis.safariroll.DailyReminder")) use(c); } catch (Exception e) { Debug.LogWarning("Reminder: " + e.Message); } }
 #else
         public static bool Possible => Application.isEditor;
         public static void Ask(Action<bool> done) => done(true);
