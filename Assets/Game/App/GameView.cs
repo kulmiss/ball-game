@@ -49,7 +49,7 @@ namespace BallGame
             if (_level != null) Destroy(_level.gameObject); foreach (var m in _levelMeshes) Destroy(m); _levelMeshes.Clear(); _coins.Clear(); _powers.Clear(); _lantern = null;
             var lv = LevelBuilder.Build(number); Sim = new Sim(lv); var w = new WorldMesh(lv); _level = New("Level " + number, transform); var th = Theme.All[lv.World];
             void Add(string n, MeshData d, bool shadow) { if (d.V.Count == 0) return; var m = UnityBridge.ToMesh(d, n); _levelMeshes.Add(m); Make(n, m, _world, _level, shadow); }
-            foreach (var d in w.Track) Add("Track", d, true); foreach (var d in w.Scenery) Add("Scenery", d, false);
+            foreach (var d in w.Track) Add("Track", d, true); foreach (var d in w.Scenery) Add("Scenery", d, true);
             foreach (var c in lv.Coins) { var t = Make("Coin", _coin, _glow, _level, false).transform; t.position = c.P.U(); _coins.Add(t); }
             foreach (var c in lv.Powers) { var t = Make("Power", _power[(int)c.Kind], _glow, _level, false).transform; t.position = c.P.U(); t.localScale = Vector3.one * 1.25f; _powers.Add(t); }
             if (lv.Lantern is System.Numerics.Vector3 l) { _lantern = Make("Lantern", _lanternM, _glow, _level, false).transform; _lantern.position = l.U(); }

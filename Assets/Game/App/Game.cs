@@ -54,8 +54,8 @@ namespace BallGame
         /// <summary>0 = weak phones, 1 = normal, 2 = strong phones.</summary>
         public void ApplyQuality()
         {
-            int q = Data.Quality; View.Sun.shadows = q == 0 ? LightShadows.None : q == 1 ? LightShadows.Hard : LightShadows.Soft; if (_pipe == null) return;
-            _pipe.renderScale = q == 0 ? 0.75f : q == 1 ? 0.9f : 1f; _pipe.msaaSampleCount = q == 2 ? 4 : q == 1 ? 2 : 1; _pipe.shadowDistance = q == 2 ? 55 : 38;
+            int q = Data.Quality; View.Sun.shadows = q == 0 ? LightShadows.None : LightShadows.Soft; if (_pipe == null) return;
+            _pipe.renderScale = q == 0 ? 0.75f : q == 1 ? 0.9f : 1f; _pipe.msaaSampleCount = q == 0 ? 1 : 4; _pipe.shadowDistance = q == 2 ? 55 : 38;
         }
         public int Today => Progress.DayOf(DateTime.Now);
         public bool DailyReady => Rules.DailyReady(Today);
