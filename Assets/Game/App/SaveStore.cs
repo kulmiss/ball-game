@@ -16,15 +16,17 @@ namespace BallGame
             try { if (!File.Exists(p)) return null; var d = JsonUtility.FromJson<SaveData>(File.ReadAllText(p)); return d == null || d.Version < 1 ? null : d.Fix(); }
             catch (Exception e) { Debug.LogWarning("Could not read save: " + e.Message); return null; }
         }
-        public static void Write(SaveData d)
+        /// <summary>Returns false if the phone could not store it, for example because it is full.</summary>
+        public static bool Write(SaveData d)
         {
             try
             {
-                string tmp = File_ + ".tmp"; File.WriteAllText(tmp, JsonUtility.ToJson(d));
+                string tmp = File_ + ".tmp"; var bytes = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(d));
+                using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write)) { f.Write(bytes, 0, bytes.Length); f.Flush(true); }   // really on the disk before the old one goes
                 if (File.Exists(File_)) { if (File.Exists(Backup)) File.Delete(Backup); File.Move(File_, Backup); }
-                File.Move(tmp, File_);
+                File.Move(tmp, File_); return true;
             }
-            catch (Exception e) { Debug.LogError("Could not save: " + e.Message); }
+            catch (Exception e) { Debug.LogError("Could not save: " + e.Message); return false; }
         }
     }
 }

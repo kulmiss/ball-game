@@ -12,21 +12,23 @@ namespace BallGame
     /// </summary>
     public sealed class FirebaseCounts : ICounts
     {
-        bool _on, _starting;
+        const string Was = "counts_on"; bool _on, _starting, _want, _lawAsks;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register() => Services.MakeCounts = () => new FirebaseCounts();
 
         public void Allow(bool yes, bool lawAsks)
         {
-            if (!yes) { if (_on) { _on = false; FirebaseAnalytics.SetAnalyticsCollectionEnabled(false); } return; }
-            if (_on || _starting) return; _starting = true;
+            // Firebase remembers a yes between plays, so a no must reach it even if it has not started yet.
+            _want = yes; _lawAsks = lawAsks; if (_on == yes && (yes || PlayerPrefs.GetInt(Was) == 0) || _starting) return; _starting = true;
             FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(t =>
             {
                 _starting = false; if (t.IsFaulted || t.IsCanceled || t.Result != DependencyStatus.Available) { Debug.Log("[Counts] not available"); return; }
+                // The answer may have changed while this was starting.
+                _on = _want; PlayerPrefs.SetInt(Was, _on ? 1 : 0); if (!_on) { FirebaseAnalytics.SetAnalyticsCollectionEnabled(false); return; }
                 // Where the law asks, Google's own consent form passes the answer on. Elsewhere we say it here. Never for ads.
-                if (!lawAsks) FirebaseAnalytics.SetConsent(new Dictionary<ConsentType, ConsentStatus> { { ConsentType.AnalyticsStorage, ConsentStatus.Granted } });
-                FirebaseAnalytics.SetAnalyticsCollectionEnabled(true); _on = true;
+                if (!_lawAsks) FirebaseAnalytics.SetConsent(new Dictionary<ConsentType, ConsentStatus> { { ConsentType.AnalyticsStorage, ConsentStatus.Granted } });
+                FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
             });
         }
         public void LevelStart(int level) { if (_on) FirebaseAnalytics.LogEvent("level_start", new Parameter("level", (long)level)); }

@@ -14,7 +14,9 @@ namespace BallGame
         public static void Ask(Action<bool> done)
         {
             if (!NeedsPermit || UnityEngine.Android.Permission.HasUserAuthorizedPermission(Permit)) { done(true); return; }
-            var c = new UnityEngine.Android.PermissionCallbacks(); c.PermissionGranted += _ => done(true); c.PermissionDenied += _ => done(false); UnityEngine.Android.Permission.RequestUserPermission(Permit, c);
+            // The answer may come on another thread, and saving works only on the main one.
+            var main = System.Threading.SynchronizationContext.Current; void Say(bool yes) { if (main != null) main.Post(_ => done(yes), null); else done(yes); }
+            var c = new UnityEngine.Android.PermissionCallbacks(); c.PermissionGranted += _ => Say(true); c.PermissionDenied += _ => Say(false); UnityEngine.Android.Permission.RequestUserPermission(Permit, c);
         }
         public static void Plan(DateTime at, string title, string text) => Call(c => c.CallStatic("plan", UnityEngine.Android.AndroidApplication.currentActivity, new DateTimeOffset(at).ToUnixTimeMilliseconds(), title, text, "Daily reward"));
         public static void Cancel() => Call(c => c.CallStatic("cancel", UnityEngine.Android.AndroidApplication.currentActivity));

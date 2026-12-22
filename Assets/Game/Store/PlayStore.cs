@@ -13,26 +13,35 @@ namespace BallGame
     /// </summary>
     public sealed class PlayStore : IStore
     {
-        readonly Func<string, string, bool> _give; StoreController _shop; bool _ready; string _asked; Action<bool> _done;
+        readonly Func<string, string, bool> _give; StoreController _shop; bool _ready, _trying; float _tried; string _asked; Action<bool> _done, _restored;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register() => Services.MakeStore = give => new PlayStore(give);
 
         PlayStore(Func<string, string, bool> give) { _give = give; Connect(); }
+        /// <summary>Tries again later if there was no internet at the start.</summary>
         async void Connect()
         {
+            if (_trying) return; _trying = true; _tried = Time.realtimeSinceStartup;
             try
             {
-                _shop = UnityIAPServices.StoreController();
-                _shop.OnPurchasePending += Pending; _shop.OnPurchaseFailed += o => { if (Has(o, _asked)) Finish(false); }; _shop.OnPurchaseDeferred += o => { if (Has(o, _asked)) Finish(false); };
-                _shop.OnProductsFetched += p => { _ready = p.Count > 0; _shop.FetchPurchases(); }; _shop.OnProductsFetchFailed += f => Debug.Log("[Store] products: " + f.FailureReason);
-                _shop.OnPurchasesFetched += o => { foreach (var c in o.ConfirmedOrders) if (Has(c, Progress.RemoveAdsId)) _give(Progress.RemoveAdsId, c.Info.TransactionID); };
-                _shop.OnStoreDisconnected += d => { _ready = false; Debug.Log("[Store] " + d.message); };
+                if (_shop == null) Listen();
                 await _shop.Connect();
                 var all = new List<ProductDefinition> { new ProductDefinition(Progress.RemoveAdsId, ProductType.NonConsumable) }; foreach (var p in Progress.Packs) all.Add(new ProductDefinition(p.Id, ProductType.Consumable)); _shop.FetchProducts(all);
             }
             catch (Exception e) { Debug.Log("[Store] not available: " + e.Message); }
+            _trying = false;
         }
+        void Listen()
+        {
+            _shop = UnityIAPServices.StoreController();
+            // A purchase may fail because it is already owned, so what is owned is looked up again.
+            _shop.OnPurchasePending += Pending; _shop.OnPurchaseFailed += o => { if (!Has(o, _asked)) return; Finish(false); _shop.FetchPurchases(); }; _shop.OnPurchaseDeferred += o => { if (Has(o, _asked)) Finish(false); };
+            _shop.OnProductsFetched += p => { _ready = p.Count > 0; _shop.FetchPurchases(); }; _shop.OnProductsFetchFailed += f => Debug.Log("[Store] products: " + f.FailureReason);
+            _shop.OnPurchasesFetched += o => { foreach (var c in o.ConfirmedOrders) if (Has(c, Progress.RemoveAdsId)) _give(Progress.RemoveAdsId, c.Info.TransactionID); Restored(true); }; _shop.OnPurchasesFetchFailed += f => Restored(false);
+            _shop.OnStoreDisconnected += d => { _ready = false; Debug.Log("[Store] " + d.message); };
+        }
+        void Restored(bool ok) { var d = _restored; _restored = null; d?.Invoke(ok); }
         static bool Has(Order o, string id) => id != null && o.CartOrdered.Items().Any(i => i.Product.definition.id == id);
 
         void Pending(PendingOrder o)
@@ -42,12 +51,12 @@ namespace BallGame
         }
         void Finish(bool ok) { var d = _done; _done = null; _asked = null; d?.Invoke(ok); }
 
-        public bool Ready => _ready;
+        public bool Ready { get { if (!_ready && Time.realtimeSinceStartup - _tried > 15 && Application.internetReachability != NetworkReachability.NotReachable) Connect(); return _ready; } }
         public string Price(string id) => _ready ? _shop.GetProductById(id)?.metadata.localizedPriceString : null;
         public void Buy(string id, Action<bool> done)
         {
-            var p = _ready ? _shop.GetProductById(id) : null; if (p == null || !p.availableToPurchase || _done != null) { done(false); return; } _asked = id; _done = done; _shop.PurchaseProduct(p);
+            var p = _ready ? _shop.GetProductById(id) : null; if (p == null || !p.availableToPurchase || _trying) { done(false); return; } Finish(false); _asked = id; _done = done; _shop.PurchaseProduct(p);
         }
-        public void Restore(Action<bool> done) { if (!_ready) { done(false); return; } _shop.RestoreTransactions((ok, error) => done(ok)); }
+        public void Restore(Action<bool> done) { if (!_ready) { done(false); return; } _restored = done; _shop.RestoreTransactions((ok, error) => { if (ok) _shop.FetchPurchases(); else Restored(false); }); }
     }
 }

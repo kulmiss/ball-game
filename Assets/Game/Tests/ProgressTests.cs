@@ -35,6 +35,8 @@ namespace BallGame.Tests
             for (int i = 0; i < 7; i++) { int day = d + i * 3; Assert.IsTrue(p.DailyReady(day)); int c = p.ClaimDaily(day); Assert.AreEqual(Progress.Daily[i], c); sum += c; Assert.AreEqual(0, p.ClaimDaily(day)); Assert.AreEqual(0, p.ClaimDaily(day - 1)); }
             Assert.AreEqual(1000, sum); Assert.AreEqual(1000, p.Data.Coins); Assert.IsTrue(p.Data.Balls.Contains("goldlion")); Assert.AreEqual(50, p.ClaimDaily(d + 100));
         }
+        [Test] public void AWrongClockDoesNotLockTheDailyReward()
+        { var p = New(); Assert.AreEqual(50, p.ClaimDaily(5000)); Assert.AreEqual(0, p.ClaimDaily(2000)); Assert.AreEqual(75, p.ClaimDaily(2001)); Assert.AreEqual(0, p.ClaimDaily(2000)); Assert.AreEqual(100, p.ClaimDaily(2002)); }
         [Test] public void AdsStartAfterLevel5AndThenEvery4()
         {
             var p = New(); var at = new List<int>(); for (int n = 1; n <= 20; n++) { p.Finish(LevelBuilder.Build(n), 1, 1, 1, false); if (p.AdDue(n)) { at.Add(n); p.AdShown(); } }

@@ -49,7 +49,7 @@ namespace BallGame
         {
             var b = Box(p, true); b.Bg(c).Border(3, Ink).Round(radius).Center(); b.style.minHeight = h; b.style.overflow = Overflow.Hidden; b.Pad(4, 12); b.style.paddingBottom = 10;
             var lip = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(Shade(c)).At(0, float.NaN, 0, 0).Size(-1, 6); b.Add(lip); if (h >= 44) { var shine = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(new Color(1, 1, 1, c == Cream ? .75f : .24f)).At(5, 4, 5, float.NaN).Size(-1, Mathf.Round(h * .3f)).Round(radius * .55f); b.Add(shine); } bool on = false;
-            b.RegisterCallback<PointerDownEvent>(e => { on = true; b.style.translate = new Translate(0, 3, 0); e.StopPropagation(); }); b.RegisterCallback<PointerLeaveEvent>(e => { on = false; b.style.translate = new Translate(0, 0, 0); });
+            b.RegisterCallback<PointerDownEvent>(e => { on = true; b.style.translate = new Translate(0, 3, 0); e.StopPropagation(); }); b.RegisterCallback<PointerLeaveEvent>(e => { on = false; b.style.translate = new Translate(0, 0, 0); }); b.RegisterCallback<PointerCancelEvent>(e => { on = false; b.style.translate = new Translate(0, 0, 0); });
             b.RegisterCallback<PointerUpEvent>(e => { b.style.translate = new Translate(0, 0, 0); e.StopPropagation(); if (!on || !b.enabledInHierarchy) return; on = false; Click(); click?.Invoke(); }); return b;
         }
         public static VisualElement Btn(VisualElement p, Color c, float h, string text, float size, Action click, string icon = null, string sub = null)

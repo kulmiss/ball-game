@@ -39,7 +39,7 @@ namespace BallGame.Core
         public float BossS; public bool BossOn;
         public readonly List<SimEvent> Events = new List<SimEvent>();
         public bool Quiet;              // no events, used when looking ahead
-        float _padTime, _hitCool, _fallTime; Vector3 _ground = Vector3.UnitY;
+        float _jumpTime, _hitCool, _fallTime; Vector3 _ground = Vector3.UnitY;
         Vector2 _swipe; float _acc;
         public Vector3 PrevP;
 
@@ -63,20 +63,20 @@ namespace BallGame.Core
         {
             UsedContinue = true; Falls++;
             foreach (var o in Level.Obstacles) o.Reset();
-            float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; GhostT = 1.5f;
+            float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; BossOn = false; GhostT = 1.5f;
             if (Level.TimeLimit > 0) PlayTime = Math.Min(PlayTime, Level.TimeLimit - 8);
         }
         void PutAt(float s)
         {
             var f = Level.At(s); Ball.P = f.At(0, R); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity;
-            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _padTime = _hitCool = _fallTime = 0; _swipe = Vector2.Zero; _acc = 0; _ground = f.U;
+            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = 0; _swipe = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = Vector3.Zero;
         }
 
         public void CopyFrom(Sim o)
         {
             Feel = o.Feel; Ball = o.Ball; State = o.State; Time = o.Time; PlayTime = o.PlayTime; CoinsTaken = o.CoinsTaken; Falls = o.Falls; Mult = o.Mult;
             MagnetT = o.MagnetT; BoostT = o.BoostT; GhostT = o.GhostT; Shield = o.Shield; BossS = o.BossS; BossOn = o.BossOn; LastCheckpoint = o.LastCheckpoint;
-            _hitCool = o._hitCool; _ground = o._ground; _padTime = o._padTime; _fallTime = o._fallTime; GotLantern = o.GotLantern;
+            _hitCool = o._hitCool; _ground = o._ground; _groundV = o._groundV; _jumpTime = o._jumpTime; _fallTime = o._fallTime; GotLantern = o.GotLantern;
             Array.Copy(o.CoinGone, CoinGone, CoinGone.Length); Array.Copy(o.PowerGone, PowerGone, PowerGone.Length);
             for (int i = 0; i < Level.Obstacles.Count; i++)
             {
@@ -136,6 +136,7 @@ namespace BallGame.Core
             Ball.V += fwd * (push * air);
             Ball.V.Y -= Feel.Gravity * Dt;
             if (!Ball.Grounded) return;
+            if (Ball.S < 1.5f && Vector3.Dot(Ball.V, fwd) < 0) Ball.V -= fwd * Vector3.Dot(Ball.V, fwd);   // nobody rolls off the back of the start
             if (BoostT > 0) Ball.V += fwd * (30f * Dt * M.Clamp01((max - vf) / 4f));
             // Sideways speed fades fast, forward speed slowly. Both are measured against moving ground.
             var rel = Ball.V - _groundV; float rs = Vector3.Dot(rel, side), rf = Vector3.Dot(rel, fwd);
@@ -150,7 +151,7 @@ namespace BallGame.Core
             Ball.P += Ball.V * Dt;
             bool was = Ball.Grounded; Ball.Grounded = false; var gv = Vector3.Zero;
             TrackContacts(was);
-            if (GhostT <= 0 || true) ObstacleContacts(ref gv);
+            ObstacleContacts(ref gv);
             PadContacts();
             _groundV = gv;
             Ball.S = FindS(Ball.S);
@@ -265,7 +266,11 @@ namespace BallGame.Core
             foreach (var p in Level.Pads)
             {
                 var d = Ball.P - p.F.P; float z = Vector3.Dot(d, p.F.F), h = d.Y;
-                if (h > R || h < -2f || M.Abs(z) > p.HalfLen) continue;
+                float x = Vector3.Dot(d, p.F.R), side = M.Abs(x) - p.F.W;
+                // A ball that has landed stays on the pads.
+                if (State == SimState.Won && h > 0 && h < 3f && M.Abs(z) <= p.HalfLen && side > -0.8f && side < 0.6f)
+                { float outward = Vector3.Dot(Ball.V, p.F.R); if (outward * x > 0) Ball.V -= p.F.R * outward; }
+                if (h > R || h < -2f || M.Abs(z) > p.HalfLen || side > 0.3f) continue;
                 Resolve(Vector3.UnitY, R - h, 0.3f, true);
                 if (State == SimState.Jumping) { Mult = p.Mult; State = SimState.Won; Say(Ev.PadLand, Ball.P, p.Mult); }
             }
@@ -312,17 +317,19 @@ namespace BallGame.Core
                 Say(Ev.Caught, Ball.P); Lose(); return;
             }
             float low = Level.At(Ball.S).P.Y; low = Math.Min(low, Level.At(Ball.S + 5).P.Y) - 5f;
-            if (Ball.P.Y < low)
+            if (State == SimState.Jumping)
             {
-                if (State == SimState.Jumping) { Mult = 1; State = SimState.Won; Say(Ev.PadLand, Ball.P, 1); }
-                else Lose();
+                // Missing every pad, or never leaving the ramp, still wins: the ball is set down on the first pad.
+                _jumpTime += Dt; if (Ball.P.Y >= low && _jumpTime < 12f) return;
+                var f = Level.Pads[0].F; Ball.P = PrevP = f.At(0, R); Ball.V = Vector3.Zero; Ball.S = FindS(Level.FinishS + 34f); Mult = 1; State = SimState.Won; Say(Ev.PadLand, Ball.P, 1);
             }
+            else if (Ball.P.Y < low) Lose();
         }
         void Lose() { State = SimState.Fell; _fallTime = 0; Say(Ev.Fall, Ball.P); }
 
         public void BossParts(List<Part> o)
         {
-            if (!Chase || (State != SimState.Ready && !BossOn && State != SimState.Fell)) return;
+            if (!Chase) return;
             float s = Math.Max(0, BossS); var f = Level.At(s); float back = Math.Min(0, BossS), hop = M.Abs(M.Sin(Time * 9f));
             var p = f.At(0, 0, back);
             if (Level.Boss == BossKind.Rhino) o.Add(new Part(MeshId.Rhino, p + f.U * (BossOn ? hop * 0.35f : 0), M.Then(M.AxisAngle(Vector3.UnitX, BossOn ? 0.08f * M.Sin(Time * 9f) : 0), f.Rot), Vector3.One));
