@@ -1,0 +1,49 @@
+using System.Numerics;
+using BallGame.Core;
+using NUnit.Framework;
+
+namespace BallGame.Tests
+{
+    public class SimTests
+    {
+        static Sim New(int n) => new Sim(LevelBuilder.Build(n));
+        static void Run(Sim s, float seconds, Vector2 swipePerSecond) { for (int i = 0; i < seconds / Sim.Dt; i++) s.Step(swipePerSecond * Sim.Dt); }
+
+        [Test] public void BallWaitsForTheFirstSwipe() { var s = New(1); var p = s.Ball.P; Run(s, 2, Vector2.Zero); Assert.AreEqual(SimState.Ready, s.State); Assert.Less((s.Ball.P - p).Length(), 0.01f); }
+        [Test] public void SwipeUpRollsForwardAndSwipeDownBrakes()
+        { var s = New(1); Run(s, 0.6f, new Vector2(0, 2)); float v = s.Ball.V.Length(); Assert.Greater(v, 5f); Run(s, 0.6f, new Vector2(0, -2)); Assert.Less(s.Ball.V.Length(), v * 0.5f); }
+        [Test] public void SwipeRightGoesRight()
+        { var s = New(2); s.Step(new Vector2(0.001f, 0)); Run(s, 0.15f, new Vector2(1.5f, 0)); var f = s.Level.At(s.Ball.S); Assert.Greater(Vector3.Dot(s.Ball.P - f.P, f.R), 0.2f); }
+        [Test] public void SpeedStaysUnderTheLimit() { var s = New(1); float top = 0; for (int i = 0; i < 1200 && s.State == SimState.Rolling | s.State == SimState.Ready; i++) { s.Step(new Vector2(0, 0.05f)); if (s.State == SimState.Rolling) top = System.Math.Max(top, s.Ball.V.Length()); } Assert.Less(top, s.Feel.MaxSpeed + 5f); Assert.Greater(top, s.Feel.MaxSpeed * 0.7f); }
+        [Test] public void LeavingTheTrackIsAFallAndContinueWorks()
+        {
+            var s = New(5); s.Step(new Vector2(0, 0.1f)); s.Ball.P += s.Level.At(s.Ball.S).R * 9; Run(s, 3, Vector2.Zero); Assert.AreEqual(SimState.Fell, s.State);
+            s.Continue(); Assert.AreEqual(SimState.Ready, s.State); Assert.AreEqual(1, s.Falls); Run(s, 1, Vector2.Zero); Assert.AreEqual(SimState.Ready, s.State);
+        }
+        [Test] public void ShieldBlocksOneHit()
+        {
+            // Roll straight into obstacles until one hits, with and without a shield.
+            for (int n = 3; n < 20; n++)
+            {
+                var a = New(n); int hits = 0; for (int i = 0; i < 120 * 30 && a.State != SimState.Fell && a.State != SimState.Won && hits == 0; i++) { a.Step(AutoPilot.Steer(a, 0, 9)); foreach (var e in a.Events) if (e.Kind == Ev.Hit) hits++; a.Events.Clear(); }
+                if (hits == 0) continue; float at = a.Time;
+                var b = New(n); b.Shield = true; bool broke = false; hits = 0; while (b.Time < at + 0.01f) { b.Step(AutoPilot.Steer(b, 0, 9)); foreach (var e in b.Events) { if (e.Kind == Ev.Hit) hits++; if (e.Kind == Ev.ShieldBreak) broke = true; } b.Events.Clear(); }
+                Assert.IsTrue(broke); Assert.AreEqual(0, hits); Assert.IsFalse(b.Shield); return;
+            }
+            Assert.Fail("no hit found");
+        }
+        [Test] public void BossCatchesABallThatStops() { foreach (int n in new[] { 20, 80, 100 }) { var s = New(n); s.Step(new Vector2(0, 0.01f)); Run(s, 12, Vector2.Zero); Assert.AreEqual(SimState.Fell, s.State, "level " + n); } }
+        [Test] public void BonusLevelEndsWhenTimeIsUp() { var s = New(9); s.Step(new Vector2(0, 0.001f)); for (int i = 0; i < 120 * 40 && s.State == SimState.Rolling; i++) { s.Step(Vector2.Zero); s.Ball.V *= 0.9f; } Assert.AreEqual(SimState.TimeUp, s.State); }
+        [Test] public void FrameRateDoesNotChangeTheResult()
+        {
+            Vector3 At(float fps) { var s = New(1); for (int i = 0; i < 2 * fps; i++) s.Advance(1 / fps, new Vector2(0.1f, 0.8f) / fps); return s.Ball.P; }
+            Assert.Less((At(30) - At(60)).Length(), 0.6f); Assert.Less((At(60) - At(120)).Length(), 0.6f);
+        }
+        /// <summary>The most important test: every level can be finished, every time.</summary>
+        [Test, Parallelizable(ParallelScope.Children)] public void ARobotCanFinishEveryLevel([Range(1, 100)] int n)
+        {
+            var s = New(n); var bot = new AutoPilot(s, LevelBuilder.Build(n)); while (s.Time < 90 && s.State != SimState.Won && s.State != SimState.Fell && s.State != SimState.TimeUp) { s.Step(bot.Next()); s.Events.Clear(); }
+            Assert.AreEqual(SimState.Won, s.State, $"stopped at {s.Ball.S:0} of {s.Level.FinishS}"); Assert.GreaterOrEqual(s.CoinsTaken, s.Level.Coins.Count * 0.5f);
+        }
+    }
+}

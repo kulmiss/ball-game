@@ -1,5 +1,5 @@
 import * as THREE from './three.module.min.js';
-import { dotnet } from './_framework/dotnet.js';
+import { dotnet } from './framework/dotnet.js';
 const rt = await dotnet.create(); const cfg = rt.getConfig(); const ex = await rt.getAssemblyExports(cfg.mainAssemblyName); rt.runMain?.();
 export const api = ex.Api; export { THREE };
 const lin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; lin[i] = c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }
