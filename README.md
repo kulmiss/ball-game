@@ -1,4 +1,4 @@
-# Ball game (working title: Savanna to Summit)
+# Ball game (Safari Roll)
 
 A 3D ball-rolling game for Android phones, made with Unity 6.7 LTS (6000.7.1f1).
 
