@@ -100,6 +100,7 @@ namespace BallGame
         void Lift(int id) { if (id != _finger) return; if (_drag.HasPointerCapture(id)) _drag.ReleasePointer(id); _finger = -1; }
         public void TickHud(Sim s)
         {
+            if (_hint != null) _hint.style.opacity = _g.View.Rig.Arriving ? 0 : 1; // not in front of the ball while the camera flies in
             if (_hint != null && s.State != SimState.Ready) { _hint.RemoveFromHierarchy(); _hint = null; if (_g.Level == 1) Toast("Steer with swipes"); }
             _bar.style.width = (_barW - 6) * s.Progress; if (s.CoinsTaken != _shownCoins) { _shownCoins = s.CoinsTaken; _hudCoins.text = _shownCoins.ToString(); }
             if (_time != null) { int t = Mathf.CeilToInt(s.TimeLeft); if (t != _shownTime) { _shownTime = t; _time.text = "0:" + t.ToString("00"); } }

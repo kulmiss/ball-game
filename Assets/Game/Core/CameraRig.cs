@@ -11,6 +11,8 @@ namespace BallGame.Core
         public float Back = 6.1f, Up = 3.7f, Ahead = 6.2f;
 
         /// <summary>Starts again right behind the ball. With intro the camera first flies in from the front.</summary>
+        /// <summary>True while the camera still flies in at the start.</summary>
+        public bool Arriving => _intro < .93f;
         public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _hold = _slow = Shake = 0; _pace = 1; }
 
         /// <summary>How fast the game should run right now, from real time. Hits freeze it for a moment, big jumps slow it down.</summary>
