@@ -89,7 +89,7 @@ namespace BallGame
             _blob.gameObject.SetActive(Sim.Ball.Grounded); _blob.SetPositionAndRotation(p.U() - f.U.U() * 0.475f, f.Rot.U()); _bubble.gameObject.SetActive(Sim.Shield || Sim.GhostT > 0.4f); _bubble.position = p.U();
             for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.Time * 170 + i * 17); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.Time * 110);
             if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.Time * 85);
-            foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, Time.time, _parts); float far = Cam.transform.position.z + _haze; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
+            foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, Time.time, _parts); float far = Cam.transform.position.z + _haze * Far; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
             foreach (var q in _parts) Place(q); foreach (var g in _groups.Values) for (int i = g.Used; i < g.Items.Count; i++) if (g.Items[i].gameObject.activeSelf) g.Items[i].gameObject.SetActive(false);
             if (dt > 0 && Sim.State == SimState.Rolling && Sim.Ball.Grounded && (_dustT += dt * Sim.Ball.V.Length() * 2.6f) > 1) { _dustT = 0; if (Sim.Ball.V.Length() > 6) { _dust.transform.position = p.U() + new Vector3(Random.value < .5f ? -.34f : .34f, -.3f, 0); var q = _dustC; q.a = 46; _dust.Emit(new ParticleSystem.EmitParams { startColor = q, startSize = .22f, applyShapeToPosition = true }, 1); } }
             if (dt > 0 && (_airT += dt * 14) > 1) { _airT = 0; _air.transform.position = p.U() + new Vector3(Random.Range(-11f, 11f), Random.Range(1f, 7f), Random.Range(4f, 30f)); _air.Emit(new ParticleSystem.EmitParams { startColor = new Color32(255, 243, 184, 230), applyShapeToPosition = true }, 1); }
@@ -112,7 +112,10 @@ namespace BallGame
         }
         /// <summary>The slow camera behind the main menu.</summary>
         /// <summary>True while the ball shop is open: the camera comes close and shows the ball above the list.</summary>
-        public bool ShopLook; float _shopK;
+        public bool ShopLook;
+        /// <summary>How far the world is drawn. 1 is up to where the haze hides it.</summary>
+        public float Far = 1;
+        float _shopK;
         public void MenuCamera(float t)
         {
             _shopK = Mathf.MoveTowards(_shopK, ShopLook ? 1 : 0, Time.deltaTime * 3.5f); float z = Mathf.SmoothStep(0, 1, _shopK);

@@ -261,7 +261,7 @@ namespace BallGame.Core
             {
                 if (b.Style != 0) continue; for (int i = 6; i < b.Pts.Count - 4; i += 11)
                 {
-                    float s = b.S[i]; if (s < 32 || !Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
+                    float s = b.S[i]; if (s < 42 || !Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
                 }
             }
             if (lv.Boss == BossKind.None) for (int k = 0; k < Gates; k++) for (float s = lv.FinishS * (.3f + k * .7f / Gates), e = s + 60; s < e; s += 4)
@@ -295,7 +295,8 @@ namespace BallGame.Core
         {
             var perch = Props.Perch(); for (int q = -1; q <= 1; q += 2)
             {
-                float s = q < 0 ? 25f : 28f; var f = lv.At(s); if (M.Abs(f.F.Y) > .4f) continue; bool big = q < 0; var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
+                // So far ahead that a narrow phone screen shows them whole.
+                float s = M.Clamp((lv.At(28).W + (q < 0 ? 4.7f : 4f)) / .24f - 5, 22, 40); var f = lv.At(s); if (M.Abs(f.F.Y) > .4f) continue; bool big = q < 0; var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
                 Animals.Add(new Critter { Kind = k, Habit = Habit.Cheer, Home = at, Yaw = (float)Math.Atan2(-f.R.X * q - f.F.X * 1.6f, -f.R.Z * q - f.F.Z * 1.6f), Scale = k == Beast.Monkey ? 1.7f : k == Beast.Gorilla ? 1.5f : k == Beast.Flamingo ? 1.4f : .9f, Phase = .3f + q * .2f, Started = 1 });
             }
         }

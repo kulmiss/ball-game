@@ -18,6 +18,8 @@ namespace BallGame.Core
     /// <summary>Joints and movements of the animals.</summary>
     public static class Critters
     {
+        /// <summary>How far away animals are still drawn. Slow phones use less than 1.</summary>
+        public static float Reach = 1;
         struct Bone { public int Mesh, Parent; public Vector3 Pivot; public char Job; public float Beat; }
         static readonly Dictionary<Beast, Bone[]> Rigs = new Dictionary<Beast, Bone[]>(); static int _bank = -1;
         static readonly Quaternion[] _q = new Quaternion[16]; static readonly Vector3[] _p = new Vector3[16];
@@ -104,8 +106,8 @@ namespace BallGame.Core
                     if (dz < -20 || dz > 110) continue; float q = M.Frac(time / 3.4f + c.Phase); if (q > .55f) continue; float u = q / .55f, dir = c.Side; var at = c.Home + new Vector3(0, -1.6f + 5.4f * 4 * u * (1 - u) * .8f, (u - .5f) * 11 * dir);
                     Pose(c.Kind, at, M.Then(M.AxisAngle(Vector3.UnitX, -(1 - 2 * u) * 1.0f), M.AxisAngle(Vector3.UnitY, dir > 0 ? 0 : M.PI)), c.Scale, time, 0, 0, 0, 0, o); continue;
                 }
-                if (c.Habit == Habit.Cheer && dz > 72) continue;
-                if (c.Habit != Habit.Herd && (dz < -30 || dz > 105)) continue; float t = time + c.Phase * 7;
+                if (c.Habit == Habit.Cheer && dz > 72 * Reach) continue;
+                if (c.Habit != Habit.Herd && (dz < -30 || dz > 105 * Reach)) continue; float t = time + c.Phase * 7;
                 if (c.Habit == Habit.Graze)
                 {
                     float cyc = M.Frac(t / 11f), eat = M.Smooth(cyc * 6) * (1 - M.Smooth((cyc - .55f) * 6)); var d = ball - c.Home; float want = (float)Math.Atan2(d.X, d.Z) - c.Yaw; want = (float)Math.Atan2(M.Sin(want), M.Cos(want));
