@@ -42,7 +42,7 @@ namespace BallGame.PlayTests
                     g.Play(n); float t = 0; while (g.View.Sim.Level.Number != n || g.Now == Game.Mode.Menu) { yield return null; if ((t += Time.unscaledDeltaTime) > 20) Assert.Fail("Level " + n + " did not load"); } yield return null; yield return null; if (g.Now != Game.Mode.Playing) g.Begin();
                     var sim = g.View.Sim; var bot = new AutoPilot(sim, LevelBuilder.Build(n)); float start = Time.time; bool shot = false;
                     bool full = n == 1 || n % 20 == 5, bonus = sim.Level.Kind == LevelKind.Bonus;
-                    if (full) { yield return new WaitForSeconds(.4f); yield return Shot("start" + n + "-fly"); yield return new WaitForSeconds(1.8f); yield return Shot("start" + n); }
+                    if (full) { yield return new WaitForSeconds(.4f); yield return Shot("start" + n + "-fly"); yield return new WaitForSeconds(.7f); yield return Shot("start" + n + "-fly2"); yield return new WaitForSeconds(1.1f); yield return Shot("start" + n); }
                     // How long one picture takes when nothing holds the game back.
                     Application.targetFrameRate = -1; for (int i = 0; i < 10; i++) yield return null; float t0 = Time.realtimeSinceStartup; for (int i = 0; i < 90; i++) yield return null; float ms = (Time.realtimeSinceStartup - t0) / 90 * 1000; Application.targetFrameRate = 60; long first = Triangles(), most = first, calls = 0; start = Time.time;
                     g.Robot = bot.Next; bool hammer = false, jump = false, pads = false; float slow = 0, wonAt = 0, simFrom = 0, realFrom = 0;
@@ -52,7 +52,7 @@ namespace BallGame.PlayTests
 #endif
                         if (!shot && sim.Progress > 0.35f) { shot = true; yield return Shot("level" + n); }
                         if (n < 9 && !hammer) foreach (var o in sim.Level.Obstacles) if (o.Kind == ObstacleKind.Hammer && o.S - sim.Ball.S > 3 && o.S - sim.Ball.S < 9) { hammer = true; yield return Shot("hammer" + n); break; }
-                        if (full && !jump && sim.State == SimState.Jumping) { jump = true; yield return Shot("jump" + n); }
+                        if (full && !jump && sim.State == SimState.Jumping) { jump = true; yield return Shot("jump" + n); yield return new WaitForSeconds(.35f); yield return Shot("confetti" + n); }
                         if (sim.State == SimState.Won)
                         {
                             // From here the game runs without the robot, so its own slow motion counts.
