@@ -107,7 +107,7 @@ namespace BallGame
         void Place(in Part q)
         {
             if (q.Scale.X == 0) return;
-            int key = (int)q.Mesh * 256 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
+            int key = (int)q.Mesh * 4096 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
             if (g.Used == g.Items.Count) g.Items.Add(Make(q.Mesh.ToString(), g.Mesh, _world, _pool, true).transform); var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
         }
         /// <summary>The slow camera behind the main menu.</summary>

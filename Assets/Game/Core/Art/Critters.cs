@@ -20,6 +20,8 @@ namespace BallGame.Core
     {
         /// <summary>How far away animals are still drawn. Slow phones use less than 1.</summary>
         public static float Reach = 1;
+        /// <summary>From this distance on, animals use their light models.</summary>
+        public const float FarAt = 38; static Vector3 _eye;
         struct Bone { public int Mesh, Parent; public Vector3 Pivot; public char Job; public float Beat; }
         static readonly Dictionary<Beast, Bone[]> Rigs = new Dictionary<Beast, Bone[]>(); static int _bank = -1;
         static readonly Quaternion[] _q = new Quaternion[16]; static readonly Vector3[] _p = new Vector3[16];
@@ -72,7 +74,7 @@ namespace BallGame.Core
                 var q = Quaternion.CreateFromYawPitchRoll(y, x, z); Vector3 p = b.Pivot - Vector3.Transform(b.Pivot, q);
                 if (b.Job == 'b') p.Y += hop; else if (b.Job == 'l') { p.Y += hop + Math.Max(0, M.Cos(g + b.Beat * 2 * M.PI)) * .06f * M.Clamp01(run); }
                 if (b.Parent >= 0) { p = _p[b.Parent] + Vector3.Transform(p, _q[b.Parent]); q = M.Then(q, _q[b.Parent]); }
-                _q[i] = q; _p[i] = p; o.Add(new Part(MeshId.Model, at + Vector3.Transform(p * scale, rot), M.Then(q, rot), new Vector3(scale, scale, scale), b.Mesh));
+                _q[i] = q; _p[i] = p; o.Add(new Part(MeshId.Model, at + Vector3.Transform(p * scale, rot), M.Then(q, rot), new Vector3(scale, scale, scale), Vector3.DistanceSquared(at, _eye) > FarAt * FarAt ? b.Mesh + ModelBank.FarStart : b.Mesh));
             }
         }
 
@@ -80,7 +82,7 @@ namespace BallGame.Core
         public static void Scene(Sim s, WorldMesh w, float time, List<Part> o)
         {
             foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - 25 && b.S < s.Ball.S + 130) b.Parts(s.Time, o);
-            s.BossParts(o);
+            s.BossParts(o); _eye = s.Ball.P;
             if (!ModelBank.Loaded) return;
             // Swap the simple animals for the sculpted, moving ones.
             int n = o.Count; for (int i = 0; i < n; i++)

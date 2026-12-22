@@ -163,6 +163,39 @@ namespace BallGame.Core
             for (int i = 0; i < o.T.Count; i += 3) { T.Add(b + o.T[i]); T.Add(b + o.T[fl ? i + 2 : i + 1]); T.Add(b + o.T[fl ? i + 1 : i + 2]); }
             return this;
         }
+        /// <summary>Removes the corners that no face uses.</summary>
+        public void Compact()
+        {
+            var to = new int[V.Count]; for (int i = 0; i < T.Count; i++) to[T[i]] = 1; int n = 0;
+            for (int i = 0; i < to.Length; i++) { if (to[i] == 0) continue; V[n] = V[i]; N[n] = N[i]; C[n] = C[i]; U[n] = U[i]; A[n] = A[i]; to[i] = n++; }
+            int cut = V.Count - n; V.RemoveRange(n, cut); N.RemoveRange(n, cut); C.RemoveRange(n, cut); U.RemoveRange(n, cut); A.RemoveRange(n, cut); for (int i = 0; i < T.Count; i++) T[i] = to[T[i]];
+        }
+        /// <summary>A lighter copy for things far away: corners that are close together and face the same way become one.</summary>
+        public MeshData Coarse(float cell)
+        {
+            var to = new int[V.Count]; var o = new MeshData(); var seen = new Dictionary<(int, int, int, int, int), int>(); var many = new List<int>(); var col = new List<Vector3>();
+            for (int i = 0; i < V.Count; i++)
+            {
+                var v = V[i]; var n = N[i]; float ax = M.Abs(n.X), ay = M.Abs(n.Y), az = M.Abs(n.Z); int face = ay >= ax && ay >= az ? (n.Y > 0 ? 0 : 1) : ax >= az ? (n.X > 0 ? 2 : 3) : n.Z > 0 ? 4 : 5;
+                var key = ((int)Math.Floor(v.X / cell), (int)Math.Floor(v.Y / cell), (int)Math.Floor(v.Z / cell), face, (int)A[i]); var c = new Vector3((C[i] >> 16) & 255, (C[i] >> 8) & 255, C[i] & 255);
+                if (!seen.TryGetValue(key, out int k)) { seen[key] = k = o.V.Count; o.V.Add(v); o.N.Add(n); o.U.Add(U[i]); o.A.Add(A[i]); o.C.Add(0); col.Add(c); many.Add(1); }
+                else { o.V[k] += v; o.N[k] += n; o.U[k] += U[i]; col[k] += c; many[k]++; }
+                to[i] = k;
+            }
+            for (int k = 0; k < many.Count; k++) { float f = 1f / many[k]; o.V[k] *= f; o.U[k] *= f; o.N[k] = M.Norm(o.N[k]); var c = col[k] * f; o.C[k] = ((int)c.X << 16) | ((int)c.Y << 8) | (int)c.Z; }
+            // Corners in the same place that face different ways must also meet, or the skin would tear.
+            var spot = new Dictionary<(int, int, int), (Vector3 P, int N)>(); (int, int, int) At(int i) => ((int)Math.Floor(V[i].X / cell), (int)Math.Floor(V[i].Y / cell), (int)Math.Floor(V[i].Z / cell));
+            for (int i = 0; i < V.Count; i++) { var a = At(i); spot.TryGetValue(a, out var q); spot[a] = (q.P + V[i], q.N + 1); }
+            for (int i = 0; i < V.Count; i++) { var q = spot[At(i)]; o.V[to[i]] = q.P / q.N; }
+            var used = new HashSet<(int, int, int)>();
+            for (int i = 0; i < T.Count; i += 3)
+            {
+                int a = to[T[i]], b = to[T[i + 1]], c = to[T[i + 2]]; if (a == b || b == c || a == c) continue; var g = Vector3.Cross(o.V[b] - o.V[a], o.V[c] - o.V[a]); if (g.LengthSquared() < 1e-9f) continue;
+                var was = Vector3.Cross(V[T[i + 1]] - V[T[i]], V[T[i + 2]] - V[T[i]]); if (Vector3.Dot(g, was) < 0) continue; // folded over
+                int lo = Math.Min(a, Math.Min(b, c)); var key = lo == a ? (a, b, c) : lo == b ? (b, c, a) : (c, a, b); if (used.Add(key)) { o.T.Add(a); o.T.Add(b); o.T.Add(c); }
+            }
+            return o;
+        }
         public MeshData Add(MeshData o, Vector3 p, Quaternion q, float s) => Add(o, p, q, new Vector3(s, s, s));
         public MeshData Add(MeshData o, Vector3 p, Quaternion q, Vector3 s)
         { Push(); _m = Matrix4x4.CreateScale(s) * Matrix4x4.CreateFromQuaternion(q) * Matrix4x4.CreateTranslation(p) * _m; Add(o); return Pop(); }

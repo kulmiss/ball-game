@@ -15,12 +15,23 @@ namespace BallGame.Core
         public static int Count => Meshes.Count;
         /// <summary>The number of a model, or -1.</summary>
         public static int Index(string name) => ByName.TryGetValue(name, out int i) ? i : -1;
-        public static MeshData Get(int i) => i >= 0 && i < Meshes.Count ? Meshes[i] : new MeshData();
+        /// <summary>Numbers from FarStart on are the light versions of the same models, for use far away.</summary>
+        public const int FarStart = 1000;
+        static readonly Dictionary<int, MeshData> Light = new Dictionary<int, MeshData>();
+        public static MeshData Get(int i) { if (i >= FarStart) return Far(i - FarStart); return i >= 0 && i < Meshes.Count ? Meshes[i] : new MeshData(); }
+        static MeshData Far(int i)
+        {
+            if (Light.TryGetValue(i, out var l)) return l; var m = Get(i); if (m.T.Count < 450) return Light[i] = m;
+            Vector3 lo = new Vector3(1e9f), hi = -lo; foreach (var v in m.V) { lo = Vector3.Min(lo, v); hi = Vector3.Max(hi, v); }
+            return Light[i] = m.Coarse((hi - lo).Length() / 15);
+        }
+        /// <summary>The light version of a model, or the mesh itself if it is not one of the models.</summary>
+        public static MeshData Far(MeshData m) { int i = Meshes.IndexOf(m); return i < 0 ? m : Far(i); }
         public static MeshData Get(string name) => Get(Index(name));
 
         public static void Load(byte[] file)
         {
-            Names.Clear(); Meshes.Clear(); ByName.Clear(); var r = new BinaryReader(new MemoryStream(file)); if (r.ReadInt32() != 0x314D4742) throw new InvalidDataException("Not a model file"); int n = r.ReadInt32();
+            Names.Clear(); Meshes.Clear(); Light.Clear(); ByName.Clear(); var r = new BinaryReader(new MemoryStream(file)); if (r.ReadInt32() != 0x314D4742) throw new InvalidDataException("Not a model file"); int n = r.ReadInt32();
             for (int k = 0; k < n; k++)
             {
                 string name = Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())); int nv = r.ReadInt32(), nt = r.ReadInt32(); var m = new MeshData();
