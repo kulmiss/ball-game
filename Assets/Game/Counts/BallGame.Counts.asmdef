@@ -1,0 +1,8 @@
+{
+    "name": "BallGame.Counts",
+    "rootNamespace": "BallGame",
+    "references": ["BallGame.App"],
+    "autoReferenced": true,
+    "defineConstraints": ["BALLGAME_COUNTS"],
+    "versionDefines": [{ "name": "com.google.firebase.analytics", "expression": "", "define": "BALLGAME_COUNTS" }]
+}
