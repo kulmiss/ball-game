@@ -16,7 +16,9 @@ namespace BallGame.Core
     {
         Beam, Post, Rod, HammerHead, SpinPost, SpinBar, Zebra, Deck, Platform, Boat, Boom, Marker, Coconut,
         PusherHead, PusherBase, Cart, Drum, Tile, Matatu, Boda, Bridge, Chain, Snowball, LobeliaCore, Leaf,
-        Rhino, BossMatatu, BossSnowball
+        Rhino, BossMatatu, BossSnowball,
+        /// <summary>A sculpted model. The variant is its number in ModelBank.</summary>
+        Model
     }
 
     /// <summary>One visible piece of an obstacle for this frame.</summary>

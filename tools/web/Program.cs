@@ -13,12 +13,17 @@ public static partial class Api
     {
         var ms = new MemoryStream(); var w = new BinaryWriter(ms); w.Write(m.V.Count); w.Write(m.T.Count);
         foreach (var v in m.V) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); } foreach (var v in m.N) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
-        foreach (var t in m.T) w.Write(t); foreach (var c in m.C) { w.Write((byte)(c >> 16)); w.Write((byte)(c >> 8)); w.Write((byte)c); } return ms.ToArray();
+        foreach (var t in m.T) w.Write(t); foreach (var c in m.C) { w.Write((byte)(c >> 16)); w.Write((byte)(c >> 8)); w.Write((byte)c); }
+        foreach (var u in m.U) { w.Write(u.X); w.Write(u.Y); } w.Write(m.A.ToArray()); return ms.ToArray();
     }
+    static float clock;
+    [JSExport] public static void Models(byte[] file) => ModelBank.Load(file);
+    [JSExport] public static int ModelMesh() => (int)MeshId.Model;
+    [JSExport] public static int ModelIndex(string name) => ModelBank.Index(name);
     [JSExport] public static string Load(int n)
     {
         lv = LevelBuilder.Build(n); sim = new Sim(lv); wm = new WorldMesh(lv); cam.Snap(); bot = null; var t = Theme.All[lv.World]; var sb = new StringBuilder();
-        sb.Append($"{{\"n\":{n},\"world\":{lv.World},\"name\":\"{t.Name}\",\"kind\":{(int)lv.Kind},\"boss\":\"{t.BossName}\",\"track\":{wm.Track.Count},\"scenery\":{wm.Scenery.Count},\"fog\":{t.Fog},\"fs\":{t.FogStart},\"fe\":{t.FogEnd},\"sun\":{t.SunLight},\"amb\":{t.Ambient},\"sy\":{t.SunYaw},\"sp\":{t.SunPitch},\"limit\":{lv.TimeLimit},\"coins\":[");
+        sb.Append($"{{\"n\":{n},\"world\":{lv.World},\"name\":\"{t.Name}\",\"kind\":{(int)lv.Kind},\"boss\":\"{t.BossName}\",\"track\":{wm.Track.Count},\"scenery\":{wm.Scenery.Count},\"fog\":{t.Fog},\"fs\":{t.FogStart},\"fe\":{t.FogEnd},\"sun\":{t.SunLight},\"amb\":{t.Ambient},\"top\":{t.SkyTop},\"low\":{t.SkyLow},\"sy\":{t.SunYaw},\"sp\":{t.SunPitch},\"limit\":{lv.TimeLimit},\"coins\":[");
         sb.Append(string.Join(",", lv.Coins.Select(c => FormattableString.Invariant($"{c.P.X:0.##},{c.P.Y:0.##},{c.P.Z:0.##}")))); sb.Append("],\"powers\":[");
         sb.Append(string.Join(",", lv.Powers.Select(c => FormattableString.Invariant($"{c.P.X:0.##},{c.P.Y:0.##},{c.P.Z:0.##},{(int)c.Kind}")))); sb.Append("],\"lantern\":[");
         if (lv.Lantern is Vector3 l) sb.Append(FormattableString.Invariant($"{l.X:0.##},{l.Y:0.##},{l.Z:0.##}")); sb.Append("]}"); return sb.ToString();
@@ -39,7 +44,7 @@ public static partial class Api
     [JSExport] public static byte[] Frame(double dt, double sx, double sy)
     {
         float k = sim.Advance((float)dt, new Vector2((float)sx, (float)sy)); var p = Vector3.Lerp(sim.PrevP, sim.Ball.P, k); cam.Update(sim, p, (float)dt);
-        parts.Clear(); foreach (var o in lv.Obstacles) if (o.S > sim.Ball.S - 25 && o.S < sim.Ball.S + 130) o.Parts(sim.Time, parts); sim.BossParts(parts);
+        parts.Clear(); clock += (float)dt; Critters.Scene(sim, wm, clock, parts);
         var ms = new MemoryStream(); var w = new BinaryWriter(ms); void V(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
         V(p); w.Write(sim.Spin.X); w.Write(sim.Spin.Y); w.Write(sim.Spin.Z); w.Write(sim.Spin.W); V(cam.Pos); V(cam.Look); w.Write(cam.Fov);
         var g = lv.At(sim.Ball.S); w.Write(sim.Ball.Grounded ? 1f : 0f); w.Write((float)sim.State); w.Write(sim.Progress); w.Write((float)sim.CoinsTaken); w.Write((float)lv.Coins.Count); w.Write((float)sim.Mult); w.Write(sim.TimeLeft); w.Write(sim.MagnetT); w.Write(sim.BoostT); w.Write(sim.Shield ? 1f : 0f); w.Write(sim.Time); w.Write(sim.Ball.V.Length());

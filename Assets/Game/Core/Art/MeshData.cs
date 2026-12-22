@@ -4,6 +4,9 @@ using System.Numerics;
 
 namespace BallGame.Core
 {
+    /// <summary>The painted patterns in surfaces.png, from top to bottom.</summary>
+    public enum Surf { Paint, Planks, Grass, Leaf, Rock, Thatch, Cloth, Metal }
+
     /// <summary>A mesh with one colour per vertex. Faces are clockwise when seen from outside, as Unity expects.</summary>
     public sealed class MeshData
     {
@@ -12,6 +15,13 @@ namespace BallGame.Core
         /// <summary>Colours as 0xRRGGBB.</summary>
         public readonly List<int> C = new List<int>();
         public readonly List<int> T = new List<int>();
+        /// <summary>Place on the surface pattern. One unit is one repeat, about two metres.</summary>
+        public readonly List<Vector2> U = new List<Vector2>();
+        /// <summary>Surface number times 32, plus how much the corner sways in the wind (0 to 31).</summary>
+        public readonly List<byte> A = new List<byte>();
+        /// <summary>Surface and sway for everything that is added next.</summary>
+        public Surf Surf = Surf.Paint; public int Sway;
+        public MeshData Skin(Surf s, int sway = 0) { Surf = s; Sway = sway; return this; }
 
         Matrix4x4 _m = Matrix4x4.Identity; readonly Stack<Matrix4x4> _st = new Stack<Matrix4x4>();
         public MeshData Push() { _st.Push(_m); return this; }
@@ -25,7 +35,17 @@ namespace BallGame.Core
         int Vert(Vector3 p, Vector3 n, int c)
         {
             Matrix4x4.Invert(_m, out var inv);
-            V.Add(Vector3.Transform(p, _m)); N.Add(M.Norm(Vector3.TransformNormal(n, Matrix4x4.Transpose(inv)))); C.Add(c); return V.Count - 1;
+            var q = Vector3.Transform(p, _m); var w = M.Norm(Vector3.TransformNormal(n, Matrix4x4.Transpose(inv))); float ax = M.Abs(w.X), ay = M.Abs(w.Y), az = M.Abs(w.Z);
+            return Raw(q, w, c, (ay >= ax && ay >= az ? new Vector2(q.X, q.Z) : ax >= az ? new Vector2(q.Z, q.Y) : new Vector2(q.X, q.Y)) * .5f);
+        }
+        /// <summary>Adds a corner exactly as given, without the current place and turn.</summary>
+        public int Raw(Vector3 p, Vector3 n, int c, Vector2 u, int sway = -1)
+        { V.Add(p); N.Add(n); C.Add(c); U.Add(u); A.Add((byte)((int)Surf * 32 + (sway < 0 ? Sway : sway))); return V.Count - 1; }
+        /// <summary>A flat four-sided face with its own place on the pattern. No place and turn.</summary>
+        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int col, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
+        {
+            var n = Vector3.Cross(b - a, c - a); if (n.LengthSquared() < 1e-9f) n = Vector3.Cross(c - a, d - a); n = M.Norm(n);
+            int i = Raw(a, n, col, ua), j = Raw(b, n, col, ub), k = Raw(c, n, col, uc), l = Raw(d, n, col, ud); T.AddRange(new[] { i, j, k, i, k, l });
         }
         bool Flip => _m.GetDeterminant() < 0;
         void Tri(int a, int b, int c) { T.Add(a); if (Flip) { T.Add(c); T.Add(b); } else { T.Add(b); T.Add(c); } }
@@ -136,7 +156,7 @@ namespace BallGame.Core
         public MeshData Add(MeshData o)
         {
             int b = V.Count; Matrix4x4.Invert(_m, out var inv); var nm = Matrix4x4.Transpose(inv); bool fl = Flip;
-            for (int i = 0; i < o.V.Count; i++) { V.Add(Vector3.Transform(o.V[i], _m)); N.Add(M.Norm(Vector3.TransformNormal(o.N[i], nm))); C.Add(o.C[i]); }
+            for (int i = 0; i < o.V.Count; i++) { V.Add(Vector3.Transform(o.V[i], _m)); N.Add(M.Norm(Vector3.TransformNormal(o.N[i], nm))); C.Add(o.C[i]); U.Add(o.U[i]); A.Add(o.A[i]); }
             for (int i = 0; i < o.T.Count; i += 3) { T.Add(b + o.T[i]); T.Add(b + o.T[fl ? i + 2 : i + 1]); T.Add(b + o.T[fl ? i + 1 : i + 2]); }
             return this;
         }

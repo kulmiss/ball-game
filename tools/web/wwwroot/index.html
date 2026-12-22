@@ -55,9 +55,9 @@ try {
   const grid = () => { const w = +$('ws').value; $('lg').textContent = ''; for (let i = 1; i <= 20; i++) { const n = w * 20 + i, b = document.createElement('button'); b.textContent = n; b.className = n === mem.lv ? 'w' : kind(n) === 2 ? 'k' : mem.stars[n] ? 'on' : ''; b.onclick = () => start(n); $('lg').append(b); } };
   W.forEach((w, i) => $('ws').add(new Option(w, i))); api.BallInfo().split(';').forEach((b, i) => $('bs').add(new Option(b.split(',')[0], i))); $('bs').value = mem.ball; $('ss').value = mem.sw; $('ws').onchange = grid; $('bs').onchange = () => { mem.ball = +$('bs').value; S.ball(mem.ball); save(); }; $('ss').onchange = () => { mem.sw = +$('ss').value; save(); };
   $('menuB').onclick = () => { paused = !paused; $('menu').hidden = !paused; if (paused) { $('ws').value = Math.floor((mem.lv - 1) / 20); grid(); } music(); }; $('close').onclick = () => { paused = false; $('menu').hidden = true; music(); }; $('au').value = mem.au; $('au').onchange = () => { mem.au = +$('au').value; save(); music(); };
-  S.ball(mem.ball); start(mem.lv); $('load').remove(); let acc = 0;
+  S.ball(mem.ball); start(mem.lv); $('load').remove(); let slow = 0, sum = 0, cnt = 0; // Shadows go off by themselves on a slow device.
   const loop = t => {
-    requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000); last = t; if (paused) { sx = sy = 0; return; }
+    requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000); last = t; if (!paused && !slow && t > 4000) { sum += dt; if (++cnt === 90) { if (sum / cnt > .03) { slow = 1; S.shadows(false); } sum = cnt = 0; } } if (paused) { sx = sy = 0; return; }
     if (keys.ArrowUp || keys.w) sy += dt * 1.6; if (keys.ArrowDown || keys.s) sy -= dt * 1.6; if (keys.ArrowLeft || keys.a) sx -= dt * 1.7; if (keys.ArrowRight || keys.d) sx += dt * 1.7;
     const s = S.frame(dt, sx * mem.sw, sy * mem.sw); if (sx || sy) $('hint').hidden = true; sx = sy = 0; $('bar').firstChild.style.width = s.progress * 100 + '%'; $('coins').textContent = s.coins; window.last = s;
     let p = ''; if (info.limit) p += `<div class="p">Time ${Math.ceil(s.time)}</div>`; if (s.magnet > 0) p += `<div class="p">Magnet ${Math.ceil(s.magnet)}</div>`; if (s.boost > 0) p += '<div class="p">Boost</div>'; if (s.shield) p += '<div class="p">Shield</div>'; if ($('pow').innerHTML !== p) $('pow').innerHTML = p;
