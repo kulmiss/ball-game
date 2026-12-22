@@ -18,7 +18,9 @@ namespace BallGame.Core
         PusherHead, PusherBase, Cart, Drum, Tile, Matatu, Boda, Bridge, Chain, Snowball, LobeliaCore, Leaf,
         Rhino, BossMatatu, BossSnowball,
         /// <summary>A sculpted model. The variant is its number in ModelBank.</summary>
-        Model
+        Model,
+        /// <summary>A hot-air balloon in the sky.</summary>
+        Balloon
     }
 
     /// <summary>One visible piece of an obstacle for this frame.</summary>
@@ -66,9 +68,9 @@ namespace BallGame.Core
         protected void Gantry(float height, List<Part> o)
         {
             var q = F.Rot; float x = W + 0.9f;
-            o.Add(new Part(MeshId.Post, F.At(-x, height * 0.5f - 1f), q, new Vector3(0.4f, height + 2f, 0.4f)));
-            o.Add(new Part(MeshId.Post, F.At(x, height * 0.5f - 1f), q, new Vector3(0.4f, height + 2f, 0.4f)));
-            o.Add(new Part(MeshId.Beam, F.At(0, height), q, new Vector3(2f * x + 0.8f, 0.45f, 0.45f)));
+            o.Add(new Part(MeshId.Post, F.At(-x, height * 0.5f - 1f), q, new Vector3(0.55f, height + 2f, 0.55f)));
+            o.Add(new Part(MeshId.Post, F.At(x, height * 0.5f - 1f), q, new Vector3(0.55f, height + 2f, 0.55f)));
+            o.Add(new Part(MeshId.Beam, F.At(0, height), q, new Vector3(2f * x + 1.1f, 0.62f, 0.62f)));
         }
     }
 

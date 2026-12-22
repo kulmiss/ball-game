@@ -5,7 +5,7 @@ using System.Numerics;
 namespace BallGame.Core
 {
     public enum Beast { Elephant, Giraffe, Zebra, Rhino, Bird }
-    public enum Habit { Graze, Wander, Herd, Fly }
+    public enum Habit { Graze, Wander, Herd, Fly, Cheer, Float }
 
     /// <summary>An animal beside the track. It moves by turning its body parts around their joints.</summary>
     public sealed class Critter
@@ -82,11 +82,21 @@ namespace BallGame.Core
             var ball = s.Ball.P;
             foreach (var c in w.Animals)
             {
-                float dz = c.Home.Z - ball.Z; if (c.Habit != Habit.Herd && (dz < -30 || dz > 105)) continue; float t = time + c.Phase * 7;
+                float dz = c.Home.Z - ball.Z; if (c.Habit == Habit.Float)
+                {
+                    if (dz > -40 && dz < 210) o.Add(new Part(MeshId.Balloon, c.Home + new Vector3(M.Sin(time * .13f + c.Phase * 9) * 3, M.Sin(time * .4f + c.Phase * 7) * 1.2f, 0), M.Then(M.AxisAngle(Vector3.UnitZ, .04f * M.Sin(time * .5f + c.Phase * 5)), M.AxisAngle(Vector3.UnitY, time * .1f + c.Phase * 6)), Vector3.One * c.Scale, (int)(c.Phase * 40) & 3)); continue;
+                }
+                if (c.Habit != Habit.Herd && (dz < -30 || dz > 105)) continue; float t = time + c.Phase * 7;
                 if (c.Habit == Habit.Graze)
                 {
                     float cyc = M.Frac(t / 11f), eat = M.Smooth(cyc * 6) * (1 - M.Smooth((cyc - .55f) * 6)); var d = ball - c.Home; float want = (float)Math.Atan2(d.X, d.Z) - c.Yaw; want = (float)Math.Atan2(M.Sin(want), M.Cos(want));
                     float see = M.Clamp01(1.4f - d.Length() / 32f) * (1 - eat); Pose(c.Kind, c.Home, M.AxisAngle(Vector3.UnitY, c.Yaw), c.Scale, t, 0, 0, eat, M.Clamp(want, -1.1f, 1.1f) * see, o);
+                }
+                else if (c.Habit == Habit.Cheer)
+                {
+                    // Waits and sways, then jumps for joy when the ball lands.
+                    bool joy = s.State == SimState.Won || s.State == SimState.Jumping; float beat = time * (joy ? 2.1f : .7f) + c.Phase; float hop = joy ? M.Abs(M.Sin(beat * M.PI)) * .7f * c.Scale : 0;
+                    Pose(c.Kind, c.Home + new Vector3(0, hop, 0), M.Then(M.AxisAngle(Vector3.UnitZ, M.Sin(beat * M.PI) * (joy ? .10f : .03f)), M.AxisAngle(Vector3.UnitY, c.Yaw)), c.Scale, t * (joy ? 2.4f : 1), beat, joy ? .55f : 0, joy ? -.35f : 0, M.Sin(t * .8f) * .35f, o);
                 }
                 else if (c.Habit == Habit.Wander)
                 {

@@ -206,6 +206,12 @@ def trees():
         def pr(P, c, n): k = np.clip(n[:, 1:2] * .5 + .5, 0, 1); return c * (.72 + .42 * k) + rgb(0xFFD9A0) * .08 * k
         add(f"rock{v}", mesh(c, 150, 48, bump=lambda Q: .10 * np.abs(wave(Q, V(3.1, 2, 1.4))) + .07 * np.abs(wave(Q, V(-1.5, 3.3, 3), .7)), paint=pr, surf=ROCK, uvscale=.6))
 
+    c = Clay(1.6); r_, d_ = 0xF2A468, 0xD98650
+    for q in (-1, 1): c.limb((q*8.2, -11, 0), (q*7.2, -2, .3), 3.0, 2.2, d_).limb((q*7.2, -2, .3), (q*6.9, 5.2, 0), 2.2, 1.7, r_).ball((q*8.6, -7, 1.6), (2.4, 3, 2.2), d_).ball((q*7.6, 3, -.6), (1.7, 1.2, 1.9), r_)
+    c.limb((-6.9, 5.2, 0), (-3.2, 9.4, .2), 1.8, 1.6, r_).limb((-3.2, 9.4, .2), (3.4, 9.8, -.2), 1.5, 1.6, r_).limb((3.4, 9.8, -.2), (6.9, 5.2, 0), 1.6, 1.8, r_).ball((-1, 10.6, 0), (2.6, .8, 1.5), 0xE9A468)
+    def layers(P, C, n): k = np.clip(np.sin(P[:, 1] * 2.1 + .5 * np.sin(P[:, 0] * .6)) * 2.5, 0, 1)[:, None]; up = np.clip(n[:, 1:2], 0, 1); return C * (1 - .22 * k) + rgb(0xFFD9A0) * .16 * up
+    add("arch", mesh(c, 1000, 64, bump=lambda Q: .16 * np.sin(Q[..., 1] * 2.1 + .5 * np.sin(Q[..., 0] * .6)) + .12 * wave(Q, V(1.1, .7, 1.7)), paint=layers, surf=ROCK, uvscale=.25, ao=.22))
+
 
 def save():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
