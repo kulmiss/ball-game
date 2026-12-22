@@ -104,6 +104,7 @@ namespace BallGame.Core
                     if (dz < -20 || dz > 110) continue; float q = M.Frac(time / 3.4f + c.Phase); if (q > .55f) continue; float u = q / .55f, dir = c.Side; var at = c.Home + new Vector3(0, -1.6f + 5.4f * 4 * u * (1 - u) * .8f, (u - .5f) * 11 * dir);
                     Pose(c.Kind, at, M.Then(M.AxisAngle(Vector3.UnitX, -(1 - 2 * u) * 1.0f), M.AxisAngle(Vector3.UnitY, dir > 0 ? 0 : M.PI)), c.Scale, time, 0, 0, 0, 0, o); continue;
                 }
+                if (c.Habit == Habit.Cheer && dz > 72) continue;
                 if (c.Habit != Habit.Herd && (dz < -30 || dz > 105)) continue; float t = time + c.Phase * 7;
                 if (c.Habit == Habit.Graze)
                 {
@@ -113,7 +114,7 @@ namespace BallGame.Core
                 else if (c.Habit == Habit.Cheer)
                 {
                     // Waits and sways, then jumps for joy when the ball lands.
-                    bool joy = s.State == SimState.Won || s.State == SimState.Jumping; float beat = time * (joy ? 2.1f : .7f) + c.Phase; float hop = joy ? M.Abs(M.Sin(beat * M.PI)) * .7f * c.Scale : 0;
+                    bool hello = c.Started > 0, joy = hello || s.State == SimState.Won || s.State == SimState.Jumping; float beat = time * (joy ? 2.1f : .7f) + c.Phase; float hop = joy ? M.Abs(M.Sin(beat * M.PI)) * (hello ? .22f : .7f) * c.Scale : 0;
                     Pose(c.Kind, c.Home + new Vector3(0, hop, 0), M.Then(M.AxisAngle(Vector3.UnitZ, M.Sin(beat * M.PI) * (joy ? .10f : .03f)), M.AxisAngle(Vector3.UnitY, c.Yaw)), c.Scale, t * (joy ? 2.4f : 1), beat, joy ? .55f : 0, joy ? -.35f : 0, M.Sin(t * .8f) * .35f, o);
                 }
                 else if (c.Habit == Habit.Wander)

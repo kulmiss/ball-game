@@ -114,6 +114,11 @@ namespace BallGame.Core
             return m;
         }
         /// <summary>Wooden steps where animals stand and cheer.</summary>
+        public static MeshData Perch()
+        {
+            var m = New().Skin(Surf.Planks); m.Push().Move(0, -.25f, 0).Box(3.6f, .5f, 4.2f, 0xE0A864, .08f, 0xF2C684).Pop(); for (int i = 0; i < 4; i++) { float x = (i & 1) * 2.8f - 1.4f, z = (i >> 1) * 3.4f - 1.7f; WorldMesh.Beam(m, new Vector3(x * 1.3f, -15, z * 1.3f), new Vector3(x, -.4f, z), .17f, 0x9A5E38); }
+            m.Skin(Surf.Cloth); for (int s = -1; s <= 1; s += 2) { m.Push().Move(0, -.27f, s * 2.12f).Box(3.6f, .5f, .06f, Red, 0).Pop(); m.Push().Move(s * 1.82f, -.27f, 0).Box(.06f, .5f, 4.2f, Red, 0).Pop(); } m.Skin(Surf.Paint); for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 4; i++) m.Push().Move(i * .9f - 1.35f, -.27f, s * 2.17f).Turn(0, 0, 45).Box(.27f, .27f, .05f, i % 2 == 0 ? Gold : Cream, 0).Pop(); return m;
+        }
         public static MeshData Stand()
         {
             var m = New(); for (int i = 0; i < 2; i++) { m.Skin(Surf.Planks).Push().Move(i * 3.4f, -.3f + i * .9f, 0).Box(3.4f, .5f, 17, 0xE0A864, .08f, 0xF2C684).Pop(); m.Skin(Surf.Cloth).Push().Move(i * 3.4f - 1.72f, -.32f + i * .9f, 0).Box(.06f, .5f, 17, Red, 0).Pop(); m.Skin(Surf.Paint); for (int k = 0; k < 14; k++) m.Push().Move(i * 3.4f - 1.77f, -.32f + i * .9f, -7.8f + k * 1.2f).Turn(45, 0, 0).Box(.05f, .28f, .28f, k % 2 == 0 ? Gold : Cream, 0).Pop(); }

@@ -97,10 +97,13 @@ namespace BallGame
             if (g.Used == g.Items.Count) g.Items.Add(Make(q.Mesh.ToString(), g.Mesh, _world, _pool, true).transform); var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
         }
         /// <summary>The slow camera behind the main menu.</summary>
+        /// <summary>True while the ball shop is open: the camera comes close and shows the ball above the list.</summary>
+        public bool ShopLook; float _shopK;
         public void MenuCamera(float t)
         {
+            _shopK = Mathf.MoveTowards(_shopK, ShopLook ? 1 : 0, Time.deltaTime * 3.5f); float z = Mathf.SmoothStep(0, 1, _shopK);
             var f = Sim.Level.At(Sim.Ball.S); float a = Mathf.Sin(t * .25f) * .5f; var dir = (f.F.U() * Mathf.Cos(a) + f.R.U() * Mathf.Sin(a)).normalized; var b = Ball.position;
-            Cam.transform.position = b - dir * 5.2f + Vector3.up * 1.6f; Cam.transform.rotation = Quaternion.LookRotation(b + dir * 2f + Vector3.up * 0.2f - Cam.transform.position); Cam.fieldOfView = 55; Ball.rotation = Quaternion.Euler(0, 180 + Mathf.Sin(t * .8f) * 28 + Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 0);
+            Cam.transform.position = b - dir * Mathf.Lerp(5.2f, 3.3f, z) + Vector3.up * Mathf.Lerp(1.6f, .75f, z); Cam.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(b + dir * 2f + Vector3.up * 0.2f, b + Vector3.down * .72f, z) - Cam.transform.position); Cam.fieldOfView = 55; Ball.rotation = Quaternion.Euler(0, 180 + Mathf.Lerp(Mathf.Sin(t * .8f) * 28, Mathf.Sin(t * 1.1f) * 70, z) + Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 0);
         }
     }
 }

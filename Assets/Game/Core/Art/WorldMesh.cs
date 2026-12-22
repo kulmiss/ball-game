@@ -261,7 +261,7 @@ namespace BallGame.Core
             {
                 if (b.Style != 0) continue; for (int i = 6; i < b.Pts.Count - 4; i += 11)
                 {
-                    float s = b.S[i]; if (!Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
+                    float s = b.S[i]; if (s < 32 || !Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
                 }
             }
             if (lv.Boss == BossKind.None) for (int k = 0; k < Gates; k++) for (float s = lv.FinishS * (.3f + k * .7f / Gates), e = s + 60; s < e; s += 4)
@@ -276,7 +276,8 @@ namespace BallGame.Core
                 Animals.Add(new Critter { Kind = night ? Beast.Dolphin : Beast.Bird, Habit = Habit.Float, Started = night ? 3 : -1, Home = new Vector3(TrackX(z) + q * d, night ? y + r.Range(5f, 16f) : GroundAt(TrackX(z), z) + r.Range(15f, 25f), z), Phase = M.Frac(c * .29f + lv.Number * .13f), Scale = night ? r.Range(.7f, 1.3f) : r.Range(.9f, 1.5f) });
             }
             if (night) for (int i = 0; i < 12; i++) { float lane = i % 4 < 2 ? 26 : -26; float way = (i & 1) == 0 ? 1 : -1; Animals.Add(new Critter { Habit = Habit.Drive, Home = new Vector3(lane + way * 2.1f, 0, i * 29), Side = way, Phase = M.Frac(i * .37f), Scale = 1.15f }); }
-            if (lv.Pads.Count < 5) return; Beast[] crowd = lv.World == 0 ? new[] { Beast.Elephant, Beast.Zebra, Beast.Giraffe, Beast.Zebra, Beast.Elephant } : lv.World == 1 ? new[] { Beast.Monkey, Beast.Flamingo, Beast.Monkey, Beast.Flamingo, Beast.Elephant } : lv.World == 2 ? new[] { Beast.Camel, Beast.Monkey, Beast.Camel, Beast.Monkey, Beast.Elephant } : lv.World == 3 ? new[] { Beast.Giraffe, Beast.Monkey, Beast.Elephant, Beast.Monkey, Beast.Camel } : new[] { Beast.Gorilla, Beast.Zebra, Beast.Gorilla, Beast.Monkey, Beast.Elephant }; var stand = Props.Stand();
+            Beast[] crowd = lv.World == 0 ? new[] { Beast.Elephant, Beast.Zebra, Beast.Giraffe, Beast.Zebra, Beast.Elephant } : lv.World == 1 ? new[] { Beast.Monkey, Beast.Flamingo, Beast.Monkey, Beast.Flamingo, Beast.Elephant } : lv.World == 2 ? new[] { Beast.Camel, Beast.Monkey, Beast.Camel, Beast.Monkey, Beast.Elephant } : lv.World == 3 ? new[] { Beast.Giraffe, Beast.Monkey, Beast.Elephant, Beast.Monkey, Beast.Camel } : new[] { Beast.Gorilla, Beast.Zebra, Beast.Gorilla, Beast.Monkey, Beast.Elephant };
+            Greeters(crowd); if (lv.Pads.Count < 5) return; var stand = Props.Stand();
             for (int q = -1; q <= 1; q += 2)
             {
                 for (int g = 0; g < 2; g++)
@@ -287,6 +288,15 @@ namespace BallGame.Core
                     var pal = lv.World == 0 || i == 1 ? Beast.Monkey : lv.World == 1 ? Beast.Flamingo : lv.World == 4 ? Beast.Gorilla : Beast.Monkey; Animals.Add(new Critter { Kind = pal, Habit = Habit.Cheer, Home = f.At(q * (big ? 8.4f : 11.8f), big ? -.05f : .85f, d.Z + .4f), Yaw = (float)Math.Atan2(-f.R.X * q, -f.R.Z * q) - q * .35f, Scale = pal == Beast.Flamingo ? 1.2f : 1.3f, Phase = i * .31f + (q > 0 ? .7f : .1f) }); }
                 }
                 for (int i = 0; i < 5; i++) { var g = lv.Pads[i].F; Chunk(g.P.Z).Add(flags[(i * 2 + (q > 0 ? 1 : 0)) % 6], g.At(q * 5.2f, 0, 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), .5f); } // low, so that they never hide the ball from the winning camera
+            }
+        }
+        /// <summary>Two animals on small wooden towers beside the start, who wave at the player.</summary>
+        void Greeters(Beast[] crowd)
+        {
+            var perch = Props.Perch(); for (int q = -1; q <= 1; q += 2)
+            {
+                float s = q < 0 ? 25f : 28f; var f = lv.At(s); if (M.Abs(f.F.Y) > .4f) continue; bool big = q < 0; var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
+                Animals.Add(new Critter { Kind = k, Habit = Habit.Cheer, Home = at, Yaw = (float)Math.Atan2(-f.R.X * q - f.F.X * 1.6f, -f.R.Z * q - f.F.Z * 1.6f), Scale = k == Beast.Monkey ? 1.7f : k == Beast.Gorilla ? 1.5f : k == Beast.Flamingo ? 1.4f : .9f, Phase = .3f + q * .2f, Started = 1 });
             }
         }
         /// <summary>Wooden legs under the track, so that it stands on the ground and does not float.</summary>

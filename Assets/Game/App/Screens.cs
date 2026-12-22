@@ -30,7 +30,7 @@ namespace BallGame
         /// <summary>Clears the screen and returns the area inside the safe edges, at most 430 wide.</summary>
         VisualElement Page(Action again, Action back, Color bg, bool dim = false)
         {
-            _again = again; _back = back; _root.Clear(); _finger = -1; _hint = _powers = null; var full = new VisualElement().Fill().Bg(dim ? new Color(.16f, .05f, .08f, .55f) : bg); if (bg.a == 0 && !dim) full.pickingMode = PickingMode.Ignore; _root.Add(full);
+            _again = again; _back = back; _g.LookAtShop(false); _root.Clear(); _finger = -1; _hint = _powers = null; var full = new VisualElement().Fill().Bg(dim ? new Color(.16f, .05f, .08f, .55f) : bg); if (bg.a == 0 && !dim) full.pickingMode = PickingMode.Ignore; _root.Add(full);
             float s = _panel.scale; var area = new VisualElement { pickingMode = PickingMode.Ignore }.At(_safe.x / s, (Screen.height - _safe.yMax) / s, (Screen.width - _safe.xMax) / s, _safe.y / s); area.style.alignItems = Align.Center; _root.Add(area);
             var page = new VisualElement { pickingMode = PickingMode.Ignore }.Size(Mathf.Min(430, _safe.width / s), -1); page.style.flexGrow = 1; area.Add(page);
             _toastBox = new VisualElement { pickingMode = PickingMode.Ignore }.At(0, _safe.height / s * .24f, 0, NA); page.Add(_toastBox); return page;
@@ -54,8 +54,8 @@ namespace BallGame
         public void Menu()
         {
             var p = Page(Menu, () => Application.Quit(), Clear); var top = Box(p, true).Pad(20, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; Square(top, "gear", () => Settings(Menu)); var pill = CoinPill(top, D.Coins).parent; pill.RegisterCallback<ClickEvent>(_ => Shop(2));
-            Title(p, GameInfo.Title, 50).Pad(10, 24); var b = Box(p).At(24, NA, 24, 30); int n = D.Unlocked; Btn(b, Gold, 84, "Play", 36, () => _g.Play(n), "play", "Level " + n);
-            var r = Box(b, true).Gap(14); Tile(r, "map", "Map", Teal, Map); Tile(r, "shop", "Shop", Red, () => Shop(0)).style.marginLeft = 10; var d = Tile(r, "reward", "Reward", Blue, Daily); d.style.marginLeft = 10; if (_g.DailyReady) d.Add(new VisualElement().Size(16, 16).Round(8).Bg(Gold).Border(2, Ink).At(NA, 5, 5, NA));
+            Logo(p, GameInfo.Title, 56).Pad(6, 14); var b = Box(p).At(24, NA, 24, 30).Arrive(0, 140); int n = D.Unlocked; Pulse(Btn(b, Gold, 88, "Play", 38, () => _g.Play(n), "play", Theme.All[LevelBuilder.WorldOf(n)].Name + ", level " + n));
+            var r = Box(b, true).Gap(14); Tile(r, "map", "Map", Teal, Map); Tile(r, "shop", "Shop", Red, () => Shop(0)).style.marginLeft = 10; var d = Tile(r, "reward", "Reward", Blue, Daily); d.style.marginLeft = 10; if (_g.DailyReady) { var dot = new VisualElement().Size(18, 18).Round(9).Bg(Gold).Border(2, Ink).At(NA, 5, 5, NA); d.Add(dot); Pulse(dot, .22f, 6); }
         }
         static VisualElement Tile(VisualElement p, string icon, string text, Color c, Action click) { var b = Btn(p, c, 78, click, 20).Grow().Pad(6, 4); b.style.paddingBottom = 11; b.style.flexDirection = FlexDirection.Column; Icon(b, icon, 26, Color.white).style.marginBottom = 4; Text(b, text, 18, Color.white, true); return b; }
 
@@ -123,12 +123,12 @@ namespace BallGame
         public void Win(Sim s) => Win(s, false);
         void Win(Sim s, bool doubled)
         {
-            var r = _g.Reward; var lv = s.Level; bool bonus = lv.Kind == LevelKind.Bonus; var p = Page(() => Win(s, doubled), _g.ShowMenu, Clear, false); Title(p, bonus ? "Bonus done!" : lv.Kind == LevelKind.Boss ? "Boss beaten!" : "Level " + lv.Number + " done!", 42).Pad(44, 10); if (!bonus) Stars(p, r.Stars, 74);
+            var r = _g.Reward; var lv = s.Level; bool bonus = lv.Kind == LevelKind.Bonus; var p = Page(() => Win(s, doubled), _g.ShowMenu, Clear, false); Title(p, bonus ? "Bonus done!" : lv.Kind == LevelKind.Boss ? "Boss beaten!" : "Level " + lv.Number + " done!", 42).Arrive(0, -80).Pad(24, 10); if (!bonus) { if (doubled) Stars(p, r.Stars, 66); else BigStars(p, r.Stars, 74, i => { _g.Sound.Play("power", .5f, 1 + i * .19f); if (D.Vibration) Device.Buzz(18); }); }
             var card = Card(p, out var b).At(24, NA, 24, 26); PopIn(card);
             if (!bonus) { var f = Box(b, true); Fact(f, "Finished", "Yes", true); Fact(f, "Coins", s.CoinsTaken + " / " + lv.Coins.Count, s.CoinsTaken >= lv.Coins.Count * .8f); Fact(f, "Falls", s.Falls.ToString(), s.Falls == 0); }
-            int total = r.Coins * (doubled ? 2 : 1) + r.WorldBonus; var c = Box(b, true).Center(); c.Gap(12); Pic(c, "coin", 40).style.marginRight = 8; Text(c, "+" + total.ToString("N0"), 32, Ink, true); string how = bonus ? "2 for every coin" : s.CoinsTaken + " coins" + (s.Mult > 1 ? ", jump x" + s.Mult : "") + (lv.Kind == LevelKind.Boss ? ", boss " + Progress.BossBonus : ""); if (r.WorldBonus > 0) how += ", world " + r.WorldBonus; Text(b, how, 15, Ink);
+            int total = r.Coins * (doubled ? 2 : 1) + r.WorldBonus; var c = Box(b, true).Center(); c.Gap(12); Pic(c, "coin", 40).style.marginRight = 8; CountUp(Text(c, "", 32, Ink, true), total); string how = bonus ? "2 for every coin" : s.CoinsTaken + " coins" + (s.Mult > 1 ? ", jump x" + s.Mult : "") + (lv.Kind == LevelKind.Boss ? ", boss " + Progress.BossBonus : ""); if (r.WorldBonus > 0) how += ", world " + r.WorldBonus; Text(b, how, 15, Ink);
             if (!doubled && r.Coins > 0 && _g.Ads.RewardReady) Btn(b, Green, 58, "Double to " + (r.Coins * 2 + r.WorldBonus), 22, () => _g.DoubleCoins(ok => { if (ok) Win(s, true); else Toast("No reward this time"); }), "video").Gap(12);
-            var row = Box(b, true).Gap(12); var sh = Btn(row, Cream, 64, () => Device.Share("I rolled through level " + lv.Number + " of " + GameInfo.Title + "! " + GameInfo.StoreUrl)).Size(64, -1); sh.style.marginRight = 10; Icon(sh, "share", 26, Ink); var n = Btn(row, Gold, 64, "Next", 28, _g.Next).Grow(); Icon(n, "next", 26, Ink).style.marginLeft = 6; if (r.Stars < 3 && !bonus) Btn(b, Cream, 48, "Play again for 3 stars", 17, () => _g.Play(lv.Number), "restart").Gap(10);
+            var row = Box(b, true).Gap(12); var sh = Btn(row, Cream, 64, () => Device.Share("I rolled through level " + lv.Number + " of " + GameInfo.Title + "! " + GameInfo.StoreUrl)).Size(64, -1); sh.style.marginRight = 10; Icon(sh, "share", 26, Ink); var n = Btn(row, Gold, 64, "Next", 28, _g.Next).Grow(); Pulse(n, .02f); Icon(n, "next", 26, Ink).style.marginLeft = 6; if (r.Stars < 3 && !bonus) Btn(b, Cream, 48, "Play again for 3 stars", 17, () => _g.Play(lv.Number), "restart").Gap(10);
         }
         static void Fact(VisualElement p, string name, string v, bool star) { var f = Box(p).Grow().Bg(Sand).Round(14).Pad(6, 2); f.style.alignItems = Align.Center; f.style.marginLeft = f.style.marginRight = 4; Icon(f, "star", 26, star ? Hex(0xFFB31A) : Tan); Text(f, name, 15, Ink); Text(f, v, 19, Ink, true); }
         public void BossIntro()
@@ -164,15 +164,17 @@ namespace BallGame
         }
         void Shop(int tab)
         {
-            _shopTab = tab; if (tab == 0 && _shopBall == 0) _shopBall = Balls.IndexOf(D.Ball); var p = Page(() => Shop(_shopTab), _g.ShowMenu, Teal); Head(p, "Shop", _g.ShowMenu, true).Pad(20, 16); var t = Box(p, true).Pad(0, 13); string[] names = { "Balls", "Trails", "Coins" };
+            _shopTab = tab; if (tab == 0 && _shopBall == 0) _shopBall = Balls.IndexOf(D.Ball); var p = Page(() => Shop(_shopTab), _g.ShowMenu, tab == 0 ? Clear : Teal); Head(p, "Shop", _g.ShowMenu, true).Pad(20, 16); var t = Box(p, true).Pad(0, 13); string[] names = { "Balls", "Trails", "Coins" };
             for (int i = 0; i < 3; i++) { int k = i; var b = Btn(t, i == tab ? Gold : Cream, 46, names[i], 20, () => Shop(k)).Grow(); b.style.marginLeft = b.style.marginRight = 3; }
-            var body = Box(p).Grow().Pad(10, 16); if (tab == 0) ShopBalls(body); else if (tab == 1) ShopTrails(body); else ShopCoins(body);
+            if (tab == 0) { ShopBalls(p); return; } var body = Box(p).Grow().Pad(10, 16); if (tab == 1) ShopTrails(body); else ShopCoins(body);
         }
         static ScrollView Scroll(VisualElement p) { var s = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped }.Grow(); s.contentContainer.style.flexDirection = FlexDirection.Row; s.contentContainer.style.flexWrap = Wrap.Wrap; p.Add(s); return s; }
         void ShopBalls(VisualElement p)
         {
-            var b = Balls.All[_shopBall]; bool own = _g.Rules.Owns(b), used = D.Ball == b.Id; var top = Box(p, true); top.style.alignItems = Align.Center; Pic(top, "Balls/" + b.Id, 126); var r = Box(top).Grow(); r.style.marginLeft = 12; Text(r, b.Name, 26, Color.white, true).style.unityTextAlign = TextAnchor.MiddleLeft;
-            if (!own && b.Price <= 0) Text(r, b.How, 16, Cream).Gap(6).style.unityTextAlign = TextAnchor.MiddleLeft; else Btn(r, used ? Cream : Gold, 54, used ? "In use" : own ? "Use it" : "Buy for " + b.Price.ToString("N0"), 20, () => { if (own) _g.Rules.UseBall(_shopBall); else if (_g.Rules.BuyBall(_shopBall) == Buy.NotEnoughCoins) { Toast("Not enough coins"); return; } else _g.Sound.Play("coins"); _g.Save(); Shop(0); }).Gap(8);
+            var b = Balls.All[_shopBall]; bool own = _g.Rules.Owns(b), used = D.Ball == b.Id; _g.LookAtShop(true, _shopBall);
+            // The chosen ball turns in the real world above the list.
+            var gap = Box(p); gap.pickingMode = PickingMode.Ignore; gap.style.height = Length.Percent(30); var low = Box(p).Grow().Bg(Teal).Pad(10, 16); low.style.borderTopLeftRadius = low.style.borderTopRightRadius = 26; low.style.borderTopWidth = 4; low.style.borderTopColor = Ink; p = low; var top = Box(p, true); top.style.alignItems = Align.Center; var name = Title(Box(top).Grow(), b.Name, 27); name.style.unityTextAlign = TextAnchor.MiddleLeft; var r = Box(top).Size(176, -1);
+            if (!own && b.Price <= 0) Text(r, b.How, 15, Cream).style.unityTextAlign = TextAnchor.MiddleLeft; else Btn(r, used ? Cream : Gold, 54, used ? "In use" : own ? "Use it" : "Buy for " + b.Price.ToString("N0"), 20, () => { if (own) _g.Rules.UseBall(_shopBall); else if (_g.Rules.BuyBall(_shopBall) == Buy.NotEnoughCoins) { Toast("Not enough coins"); return; } else _g.Sound.Play("coins"); _g.Save(); Shop(0); });
             var s = Scroll(p); var last = (BallGroup)(-1); string[] g = { "Starter", "Common", "Rare", "Legendary", "Earned with stars and rewards", "Lantern pieces" };
             for (int i = 0; i < Balls.All.Length; i++)
             {

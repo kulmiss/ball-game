@@ -63,7 +63,7 @@ namespace BallGame
         // ---------- moving between screens ----------
         public void ShowMenu()
         {
-            Now = Mode.Menu; Prepare(Data.Unlocked); View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+            Now = Mode.Menu; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
         void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(true); return; } View.Load(level); _loadedFor = level; }
         public void Play(int level)
@@ -113,6 +113,9 @@ namespace BallGame
             View.Draw(k, dt, true); if (Now == Mode.Playing) _ui.TickHud(sim); Sound.Roll(sim.Ball.V.Length(), sim.Ball.Grounded && sim.State == SimState.Rolling);
             if (_ending && (_endT -= dt) <= 0) { _ending = false; End(); }
         }
+        /// <summary>Shows a ball of the shop in the 3D world behind the menu.</summary>
+        public void LookAtShop(bool on, int ball = 0) { if (View == null) return; View.ShopLook = on && Now == Mode.Menu; if (View.ShopLook && _shopShown != ball) { _shopShown = ball; View.SetBall(ball); } }
+        int _shopShown = -1;
         void Buzz(int ms) { if (Data.Vibration) Device.Buzz(ms); }
         void Finishing(float wait) { if (_ending) return; _ending = true; _endT = wait; }
         void On(in SimEvent e)
