@@ -17,7 +17,7 @@ namespace BallGame.EditorTools
         [MenuItem("Ball Game/Set up project")]
         public static void Run()
         {
-            Directory.CreateDirectory(Cfg); AssetDatabase.Refresh(); Graphics(); Panel(); Textures(); Player(); MainScene(); AssetDatabase.SaveAssets(); Debug.Log("[Setup] Done");
+            Directory.CreateDirectory(Cfg); AssetDatabase.Refresh(); Graphics(); Panel(); Textures(); Sounds(); Player(); MainScene(); AssetDatabase.SaveAssets(); Debug.Log("[Setup] Done");
         }
 
         static void Graphics()
@@ -45,6 +45,14 @@ namespace BallGame.EditorTools
                 if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is TextureImporter t)) continue; bool app = t.assetPath.StartsWith("Assets/Game/Art/");
                 if (t.npotScale == TextureImporterNPOTScale.None && t.alphaIsTransparency && t.wrapMode == TextureWrapMode.Clamp && t.mipmapEnabled != app) continue;
                 t.alphaIsTransparency = true; t.npotScale = TextureImporterNPOTScale.None; t.wrapMode = TextureWrapMode.Clamp; t.mipmapEnabled = !app; t.textureCompression = app ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ; t.SaveAndReimport();
+            }
+        }
+        static void Sounds()
+        {
+            foreach (var g in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Game/Resources/Audio" }))
+            {
+                if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is AudioImporter a)) continue; bool tune = a.assetPath.EndsWith(".ogg"); var want = tune ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+                var d = a.defaultSampleSettings; if (d.loadType == want) continue; d.loadType = want; d.compressionFormat = tune ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.ADPCM; if (tune) d.quality = 0.6f; a.defaultSampleSettings = d; a.SaveAndReimport();
             }
         }
         static void Player()
