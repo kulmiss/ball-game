@@ -26,7 +26,7 @@ namespace BallGame.PlayTests
             try
             {
                 yield return new WaitForSeconds(1); var g = Find(); Assert.IsNotNull(g, "The game did not start"); Assert.AreEqual(Game.Mode.Menu, g.Now); yield return Shot("menu"); g.Data.Unlocked = 100;
-                foreach (int n in new[] { 1, 9, 20, 25, 47, 67, 87 })
+                foreach (int n in new[] { 1, 4, 8, 9, 20, 25, 47, 67, 87 })
                 {
                     g.Play(n); float t = 0; while (g.View.Sim.Level.Number != n || g.Now == Game.Mode.Menu) { yield return null; if ((t += Time.unscaledDeltaTime) > 20) Assert.Fail("Level " + n + " did not load"); } yield return null; yield return null; if (g.Now != Game.Mode.Playing) g.Begin();
                     var sim = g.View.Sim; var bot = new AutoPilot(sim, LevelBuilder.Build(n)); g.Robot = bot.Next; float start = Time.time; bool shot = false;
