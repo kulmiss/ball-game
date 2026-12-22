@@ -176,7 +176,7 @@ namespace BallGame.Core
         {
             if (lv.World == 2)
             {
-                float worn = M.Smooth(.5f + .8f * Wave(x, z, .07f, 1)), pale = Wave(x, z, .17f, 3) * .5f + .5f, weed = M.Smooth(Wave(x, z, .09f, 5) * 2.4f - 1.1f); int e = Col.Mix(0xE9AE70, 0xD08A52, worn); e = Col.Mix(e, 0xFFDFA8, pale * .4f); return Col.Mix(e, 0xA8AE4E, weed * .6f);
+                float worn = M.Smooth(.5f + .8f * Wave(x, z, .07f, 1)), pale = Wave(x, z, .17f, 3) * .5f + .5f, weed = M.Smooth(Wave(x, z, .09f, 5) * 2.4f - 1.1f); int e = Col.Mix(0xE9AE70, 0xD08A52, worn); e = Col.Mix(e, 0xFFDFA8, pale * .4f); return Col.Mix(e, 0xA8AE4E, weed * .2f);
             }
             if (lv.World == 4)
             {
@@ -207,8 +207,8 @@ namespace BallGame.Core
             float[] xs = { -230, -130, -80, -50, -30, -14, 0, 14, 30, 50, 80, 130, 230 }; float[] road = { -26, 26, -72, 72 };
             for (int i = 0; i < _nz - 3; i += 2)
             {
-                var m = Chunk(_z0 + i * 4); m.Surf = Surf.Metal; m.Sway = 0; int b0 = m.V.Count; float za = _z0 + i * 4, zb = za + 8;
-                foreach (float z in new[] { za, zb }) foreach (float dx in xs) { Along(z, out var y, out var cx); float x = cx + dx; m.Raw(new Vector3(x, y, z), Vector3.UnitY, Col.Mix(0x2C1C66, 0x43267E, Wave(x, z, .06f, 2) * .5f + .5f), new Vector2(x, z) * .2f); }
+                var m = Chunk(_z0 + i * 4); m.Surf = Surf.Paint; m.Sway = 0; int b0 = m.V.Count; float za = _z0 + i * 4, zb = za + 8;
+                foreach (float z in new[] { za, zb }) foreach (float dx in xs) { Along(z, out var y, out var cx); float x = cx + dx; m.Raw(new Vector3(x, y, z), Vector3.UnitY, Col.Mix(0x281A5E, 0x3A2272, Wave(x, z, .06f, 2) * .5f + .5f), new Vector2(x, z) * .2f); }
                 for (int j = 0; j < xs.Length - 1; j++) { int a = b0 + j, b = a + xs.Length; m.T.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 }); }
                 void Line(float x0, float x1, float z0, float z1, int c) { Along(z0, out var y0, out var c0); Along(z1, out var y1, out var c1); m.Quad(new Vector3(c0 + x0, y0 + .06f, z0), new Vector3(c1 + x0, y1 + .06f, z1), new Vector3(c1 + x1, y1 + .06f, z1), new Vector3(c0 + x1, y0 + .06f, z0), c, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero); }
                 m.Skin(Surf.Paint, MeshData.Glow); foreach (float r0 in road) { Line(r0 - 4.6f, r0 - 4.3f, za, zb, 0xFF58B0); Line(r0 + 4.3f, r0 + 4.6f, za, zb, 0x35D8E6); Line(r0 - .15f, r0 + .15f, za + 1, za + 5, 0xFFD766); }

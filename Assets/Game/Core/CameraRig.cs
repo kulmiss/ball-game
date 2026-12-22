@@ -63,7 +63,7 @@ namespace BallGame.Core
             if (_intro < 1)
             {
                 // Flies in over the track. The first swipe makes it hurry.
-                _intro = Math.Min(1, _intro + dt * (s.State == SimState.Ready ? .5f : 2.4f)); float k = 1 - M.Smooth(_intro); var f = s.Level.At(a + 30 * k); Pos = Vector3.Lerp(Pos, f.P + side * (7f * k) + Vector3.UnitY * (4f + 7 * k) - flat * 5, k > .999f ? 1 : M.Smooth(k * 1.3f)); Look = Vector3.Lerp(Look, _focus + flat * (6 + 34 * k), M.Smooth(k));
+                _intro = Math.Min(1, _intro + dt * (s.State == SimState.Ready ? .5f : 2.4f)); float k = 1 - M.Smooth(_intro); var f = s.Level.At(a + 42 * k); Pos = Vector3.Lerp(Pos, f.P + side * (2.6f * M.Sin(k * M.PI)) + Vector3.UnitY * (4f + 8 * k) - flat * 5, k > .999f ? 1 : M.Smooth(k * 1.3f)); Look = Vector3.Lerp(Look, s.Level.At(a + 42 * k + 20).P + Vector3.UnitY * 1.5f, M.Smooth(k));
             }
             UpDir = M.Norm(Vector3.UnitY + side * _lean);
             if (Shake > 0.001f) { float q = Shake * Shake * .16f + Shake * .06f; Pos += (side * M.Sin(_t * 71) + Vector3.UnitY * M.Sin(_t * 83)) * q; UpDir = M.Norm(UpDir + side * (M.Sin(_t * 57) * Shake * .012f)); Shake *= M.Exp(-dt * 6f); }
