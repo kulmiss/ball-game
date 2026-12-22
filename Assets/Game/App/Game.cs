@@ -33,7 +33,7 @@ namespace BallGame
         void Awake()
         {
             Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null);
+            Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null); Remind(false);
             // In the editor ads are only pretended, so that the play test never waits for one.
             var ads = Application.isEditor ? null : Services.MakeAds?.Invoke(); Ads = ads ?? (Debug.isDebugBuild ? new PretendAds() : (IAds)new NoAds()); if (!Application.isEditor) Store = Services.MakeStore?.Invoke(GiveOrder) ?? Store;
             var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane = 0.2f;
@@ -51,14 +51,20 @@ namespace BallGame
         /// <summary>Hands out a purchase once and saves. True also if this order was handled before, so that the store can close it.</summary>
         bool GiveOrder(string product, string order) { if (order != null && Data.Orders.Contains(order)) return true; if (!Rules.Deliver(product, order)) return false; Save(); return true; }
         public void Save() => SaveStore.Write(Data);
-        void OnApplicationPause(bool away) { if (!away || Data == null) return; Save(); if (Now == Mode.Playing && !_ending) Pause(); }
+        void OnApplicationPause(bool away) { if (Data == null) return; Remind(away); if (!away) return; Save(); if (Now == Mode.Playing && !_ending) Pause(); }
         void OnApplicationQuit() { if (Data != null) Save(); }
 
-        /// <summary>0 = weak phones, 1 = normal, 2 = strong phones.</summary>
+        /// <summary>Plans the message for tomorrow when the player leaves, and takes it back when they return.</summary>
+        void Remind(bool leaving) { if (leaving && Data.Reminder) Reminder.Plan(Progress.ReminderAt(DateTime.Now), GameInfo.Title, "Your daily reward is ready. Come and collect it!"); else Reminder.Cancel(); }
+        SpeedGuard _guard; public void NewGuard() => _guard = null;
+        /// <summary>Lowers the detail during play when the phone is too slow for it.</summary>
+        void WatchSpeed() { if (!Data.AutoQuality || Robot != null) return; _guard ??= new SpeedGuard(Data.Detail); if (_guard.Frame(Time.unscaledDeltaTime)) { Data.Detail = _guard.Detail; ApplyQuality(); Debug.Log("[Speed] detail " + Data.Detail); } }
         public void ApplyQuality()
         {
-            int q = Data.Quality; View.Sun.shadows = q == 0 ? LightShadows.None : LightShadows.Soft; if (_pipe == null) return;
-            _pipe.renderScale = q == 0 ? 0.75f : q == 1 ? 0.9f : 1f; _pipe.msaaSampleCount = q == 0 ? 1 : 4; _pipe.shadowDistance = q == 2 ? 55 : 38;
+            // Low, medium and high are steps 1, 3 and 4 of the automatic detail.
+            int d = Data.AutoQuality ? Data.Detail : Data.Quality == 0 ? 1 : Data.Quality == 1 ? 3 : 4; Critters.Reach = d == 0 ? .6f : d == 1 ? .75f : 1; View.Far = d == 0 ? .75f : 1;
+            View.Sun.shadows = d <= 1 ? LightShadows.None : LightShadows.Soft; if (_pipe == null) return;
+            _pipe.renderScale = new[] { .65f, .75f, .85f, .9f, 1f }[d]; _pipe.msaaSampleCount = d == 0 ? 1 : d <= 2 ? 2 : 4; _pipe.shadowDistance = d == 4 ? 55 : d == 3 ? 38 : 28;
         }
         public int Today => Progress.DayOf(DateTime.Now);
         public bool DailyReady => Rules.DailyReady(Today);
@@ -76,8 +82,8 @@ namespace BallGame
         System.Collections.IEnumerator LoadThenPlay()
         {
             Now = Mode.Over; yield return null; yield return null;     // lets the loading screen appear first
-            Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
-            if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else Begin();
+            _guard?.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
+            if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else if (Level == 1 && !Data.SeenIntro) { Data.SeenIntro = true; Save(); _ui.Intro(Begin); } else Begin();
         }
         public void Begin() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; _ui.Hud(); }
         public void Restart() { View.Sim.Restart(); View.Rig.Snap(); Begin(); }
@@ -93,6 +99,7 @@ namespace BallGame
             {
                 var steps = new Queue<Action<Action>>(); var r = Reward;
                 if (r.FinishedGame) steps.Enqueue(_ui.GameFinished); else if (r.OpenedWorld) steps.Enqueue(_ui.WorldOpen);
+                if (GameInfo.InStore && !Data.AskedReview && LevelBuilder.KindOf(Level) == LevelKind.Boss) { Data.AskedReview = true; Save(); steps.Enqueue(_ui.Rate); }
                 foreach (var id in r.NewBalls) { var b = id; steps.Enqueue(d => _ui.NewBall(b, d)); }
                 void Run() { if (steps.Count > 0) steps.Dequeue()(Run); else if (Level < LevelBuilder.LevelCount) Play(Level + 1); else ShowMenu(); }
                 Run();
@@ -113,7 +120,7 @@ namespace BallGame
             var s = _swipe * Data.Swipe; _swipe = Vector2.zero; float k = 1;
             if (Robot == null) k = sim.Advance(dt * View.Rig.Pace(dt), new System.Numerics.Vector2(s.x, s.y)); else for (int i = 0; i < 3; i++) sim.Step(Robot());
             foreach (var e in sim.Events) { View.Rig.On(e); On(e); } sim.Events.Clear();
-            View.Draw(k, dt, true); if (Now == Mode.Playing) _ui.TickHud(sim); Sound.Roll(sim.Ball.V.Length(), sim.Ball.Grounded && sim.State == SimState.Rolling);
+            View.Draw(k, dt, true); if (Now == Mode.Playing) _ui.TickHud(sim); WatchSpeed(); Sound.Roll(sim.Ball.V.Length(), sim.Ball.Grounded && sim.State == SimState.Rolling);
             if (_ending && (_endT -= dt) <= 0) { _ending = false; End(); }
         }
         /// <summary>Shows a ball of the shop in the 3D world behind the menu.</summary>

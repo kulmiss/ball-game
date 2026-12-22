@@ -18,7 +18,33 @@ namespace BallGame.Core
         bool HasRiver => lv.World == 0 || lv.World == 4;
         float[] _gy, _gx; int _placed; float _z0; int _nz;
 
-        public WorldMesh(LevelData level) { lv = level; th = Theme.All[level.World]; r = new Rng((uint)level.Number * 31u + 7u); BuildTrack(); BuildGround(); BuildProps(); }
+        public WorldMesh(LevelData level) { lv = level; th = Theme.All[level.World]; r = new Rng((uint)level.Number * 31u + 7u); BuildTrack(); BuildGround(); BuildProps(); DropHidden(); }
+
+        /// <summary>Takes out the faces of the scenery that no camera can ever see, such as the far sides of the houses. Faces near the track that catch the sun stay, because they make the shadows.</summary>
+        void DropHidden()
+        {
+            if (!Rich) return; float yaw = (180 - th.SunYaw) * M.Deg, pit = th.SunPitch * M.Deg; var sun = -new Vector3(M.Sin(yaw) * M.Cos(pit), -M.Sin(pit), M.Cos(yaw) * M.Cos(pit));
+            // The places the camera can come to, and which way it looks. Around the finish it looks everywhere.
+            var eyes = new List<(Vector3 P, Vector3 F, bool All)>(); for (float s = 0; s < lv.FinishS + 10; s += 7) { var f = lv.At(s); eyes.Add((f.P + Vector3.UnitY * 5, f.F, s > lv.FinishS - 14)); } foreach (var q in lv.Pads) eyes.Add((q.F.P + Vector3.UnitY * 5, q.F.F, true));
+            foreach (var m in Scenery)
+            {
+                var keep = new List<int>(m.T.Count); var near = new List<(Vector3 P, Vector3 F, bool All)>(); float lo = 1e9f, hi = -1e9f; foreach (var v in m.V) { lo = Math.Min(lo, v.Z); hi = Math.Max(hi, v.Z); }
+                foreach (var e in eyes) if (e.P.Z > lo - th.FogEnd - 10 && e.P.Z < hi + (e.All ? 200 : 30)) near.Add(e);
+                for (int i = 0, size; i < m.T.Count; i += size)
+                {
+                    // A leaf or a flag has two faces on the same corners. They stay or go together.
+                    bool two = i + 5 < m.T.Count && m.T[i + 3] == m.T[i] && m.T[i + 4] == m.T[i + 2] && m.T[i + 5] == m.T[i + 1]; size = two ? 6 : 3;
+                    Vector3 a = m.V[m.T[i]], b = m.V[m.T[i + 1]], c = m.V[m.T[i + 2]], n = M.Norm(Vector3.Cross(b - a, c - a)); float room = M.Abs(n.X) * 10 + M.Abs(n.Y) * 8 + M.Abs(n.Z) * 11, best = 1e9f; bool see = false;
+                    foreach (var e in near)
+                    {
+                        var d = a - e.P; float l = d.X * d.X + d.Z * d.Z; best = Math.Min(best, l); if (see || (!two && Vector3.Dot(n, d) > room)) continue;
+                        see = e.All || l < 20 * 20 || Vector3.Dot(d, e.F) > .45f * (float)Math.Sqrt(l + d.Y * d.Y); if (see && best < 34 * 34) break;
+                    }
+                    if (see || (best < 34 * 34 && (two || Vector3.Dot(n, sun) > 0))) for (int j = 0; j < size; j++) keep.Add(m.T[i + j]);
+                }
+                m.T.Clear(); m.T.AddRange(keep); m.Compact();
+            }
+        }
 
         // ---------- track ----------
         void BuildTrack()
@@ -261,7 +287,7 @@ namespace BallGame.Core
             {
                 if (b.Style != 0) continue; for (int i = 6; i < b.Pts.Count - 4; i += 11)
                 {
-                    float s = b.S[i]; if (s < 32 || !Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
+                    float s = b.S[i]; if (s < 42 || !Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
                 }
             }
             if (lv.Boss == BossKind.None) for (int k = 0; k < Gates; k++) for (float s = lv.FinishS * (.3f + k * .7f / Gates), e = s + 60; s < e; s += 4)
@@ -295,7 +321,8 @@ namespace BallGame.Core
         {
             var perch = Props.Perch(); for (int q = -1; q <= 1; q += 2)
             {
-                float s = q < 0 ? 25f : 28f; var f = lv.At(s); if (M.Abs(f.F.Y) > .4f) continue; bool big = q < 0; var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
+                // So far ahead that a narrow phone screen shows them whole.
+                float s = M.Clamp((lv.At(28).W + (q < 0 ? 4.7f : 4f)) / .24f - 5, 22, 40); var f = lv.At(s); if (M.Abs(f.F.Y) > .4f) continue; bool big = q < 0; var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
                 Animals.Add(new Critter { Kind = k, Habit = Habit.Cheer, Home = at, Yaw = (float)Math.Atan2(-f.R.X * q - f.F.X * 1.6f, -f.R.Z * q - f.F.Z * 1.6f), Scale = k == Beast.Monkey ? 1.7f : k == Beast.Gorilla ? 1.5f : k == Beast.Flamingo ? 1.4f : .9f, Phase = .3f + q * .2f, Started = 1 });
             }
         }
@@ -327,7 +354,7 @@ namespace BallGame.Core
                 for (int i = Math.Max(0, used.Count - 14); i < used.Count; i++) { var u = used[i]; float ddx = u.X - px, ddz = u.Z - z; if (ddx * ddx + ddz * ddz < (u.Y + rad) * (u.Y + rad) * .7f) return; }
                 foreach (var g in lv.Guide) { if (M.Abs(g.P.Z - z) > rad + 14) continue; float ax = g.P.X - px, az = g.P.Z - z, need = rad + 8.2f; if (ax * ax + az * az < need * need) return; }
                 float yaw = faceTrack ? (dx > 0 ? -110 : 110) * M.Deg + r.Range(-.4f, .4f) : r.Range(0, 6.28f); used.Add(new Vector3(px, rad, z)); _placed++;
-                Chunk(z).Add(m, new Vector3(px, Height(dx, z, y) - sink, z), M.AxisAngle(Vector3.UnitY, yaw), sc);
+                Chunk(z).Add(M.Abs(dx) > 30 ? ModelBank.Far(m) : m, new Vector3(px, Height(dx, z, y) - sink, z), M.AxisAngle(Vector3.UnitY, yaw), sc);
             }
             if (Rich) { RichProps(Get, Place, zEnd); return; }
             float gapZ = lv.World == 3 ? 4.5f : 3.6f;

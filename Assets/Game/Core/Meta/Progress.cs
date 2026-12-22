@@ -74,11 +74,18 @@ namespace BallGame.Core
         }
         public bool UseTrail(int i) { if (!Data.Trails.Contains(Trails[i].Id)) return false; Data.Trail = Trails[i].Id; return true; }
 
+        static readonly (string Id, int Stars)[] StarBalls = { ("lion", 35), ("elephant", 100), ("rainbow", 200) };
+        /// <summary>How far the player is towards an earned ball. False for balls without a number to reach.</summary>
+        public bool Goal(string ball, out int have, out int need)
+        {
+            have = need = 0; if (ball == "goldlion") { need = 7; have = Math.Min(7, Data.DailyClaims); return true; }
+            foreach (var g in StarBalls) if (g.Id == ball) { need = g.Stars; have = Math.Min(need, TotalStars); return true; } return false;
+        }
         /// <summary>Gives every ball whose goal is reached. New ones are added to the list.</summary>
         public void Award(List<string> fresh)
         {
             void Give(string id, bool ok) { if (ok && !Data.Balls.Contains(id)) { Data.Balls.Add(id); fresh?.Add(id); } }
-            int s = TotalStars; Give("lion", s >= 35); Give("elephant", s >= 100); Give("rainbow", s >= 200); Give("goldlion", Data.DailyClaims >= 7);
+            int s = TotalStars; foreach (var g in StarBalls) Give(g.Id, s >= g.Stars); Give("goldlion", Data.DailyClaims >= 7);
             string[] l = { "sunset", "wave", "cloth", "neon", "ice" }; for (int i = 0; i < 5; i++) Give(l[i], Data.Lanterns[i]);
         }
 
@@ -91,6 +98,9 @@ namespace BallGame.Core
         {
             if (!DailyReady(today)) return 0; int c = Daily[Data.DailyIndex]; Data.LastDaily = today; Data.DailyIndex = (Data.DailyIndex + 1) % 7; Data.DailyClaims++; AddCoins(c); Award(fresh); return c;
         }
+
+        /// <summary>When the next reminder comes: six in the evening of the next day, so never on a day the player was here.</summary>
+        public static DateTime ReminderAt(DateTime now) => now.Date.AddDays(1).AddHours(18);
 
         // ---------- ads and purchases ----------
         /// <summary>Whether a full-screen ad may follow the score screen of the level just finished.</summary>

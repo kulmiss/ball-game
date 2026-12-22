@@ -11,7 +11,7 @@ namespace BallGame.PlayTests
     public sealed class PlayThrough
     {
         static IEnumerator Shot(string n) { Directory.CreateDirectory("Builds/Shots"); yield return null; yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes("Builds/Shots/" + n + ".png", t.EncodeToPNG()); Object.Destroy(t); }
-        static void Open(string screen, params object[] with) { foreach (var x in Resources.FindObjectsOfTypeAll<Screens>()) typeof(Screens).GetMethod(screen, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(x, with); }
+        static void Open(string screen, params object[] with) { foreach (var x in Resources.FindObjectsOfTypeAll<Screens>()) typeof(Screens).GetMethod(screen, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public).Invoke(x, with); }
         static long Triangles()
         {
 #if UNITY_EDITOR
@@ -34,8 +34,8 @@ namespace BallGame.PlayTests
             string save = Path.Combine(Application.persistentDataPath, "save.json"), keep = save + ".test-keep"; if (File.Exists(save)) File.Copy(save, keep, true);
             try
             {
-                yield return new WaitForSeconds(1); var g = Find(); Assert.IsNotNull(g, "The game did not start"); Assert.AreEqual(Game.Mode.Menu, g.Now); yield return Shot("menu"); g.Data.Unlocked = 100;
-                Open("Map"); yield return new WaitForSeconds(.6f); yield return Shot("map-top"); Open("Shop", 0); yield return new WaitForSeconds(1.2f); yield return Shot("shop-balls"); g.ShowMenu(); yield return new WaitForSeconds(.6f);
+                yield return new WaitForSeconds(1); var g = Find(); Assert.IsNotNull(g, "The game did not start"); Assert.AreEqual(Game.Mode.Menu, g.Now); yield return Shot("menu"); g.Data.Unlocked = 100; g.Data.SeenIntro = true;
+                Open("Map"); yield return new WaitForSeconds(.6f); yield return Shot("map-top"); Open("Shop", 0); yield return new WaitForSeconds(1.2f); yield return Shot("shop-balls"); System.Action none = () => { }; Open("Levels", 0); yield return new WaitForSeconds(.4f); yield return Shot("levels"); Open("Settings", none); yield return new WaitForSeconds(.5f); yield return Shot("settings"); Open("AskReminder"); yield return new WaitForSeconds(.5f); yield return Shot("reminder"); Open("Intro", none); yield return new WaitForSeconds(1.6f); yield return Shot("intro"); Open("Rate", none); yield return new WaitForSeconds(.5f); yield return Shot("rate"); g.ShowMenu(); yield return new WaitForSeconds(.6f);
                 var table = new System.Text.StringBuilder("level,ms per frame at the start (this PC, no limit),triangles at the start,most triangles,most draw calls\n");
                 foreach (int n in new[] { 1, 4, 8, 9, 20, 25, 45, 47, 65, 67, 85, 87 })
                 {

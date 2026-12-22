@@ -23,6 +23,12 @@ namespace BallGame.Tests
         [Test] public void ShopNeedsEnoughCoinsAndSellsOnce()
         { var p = New(299); int i = Balls.IndexOf("football"); Assert.AreEqual(Buy.NotEnoughCoins, p.BuyBall(i)); p.AddCoins(1); Assert.AreEqual(Buy.Ok, p.BuyBall(i)); Assert.AreEqual(0, p.Data.Coins); Assert.AreEqual("football", p.Data.Ball); Assert.AreEqual(Buy.AlreadyOwned, p.BuyBall(i)); Assert.AreEqual(Buy.NotForSale, p.BuyBall(Balls.IndexOf("lion"))); Assert.IsFalse(p.UseBall(Balls.IndexOf("gold"))); }
         [Test] public void GoalsGiveBalls() { var p = New(); var got = new List<string>(); for (int i = 1; i <= 13; i++) p.Data.Stars[i] = 3; p.Award(got); Assert.Contains("lion", got); p.Data.Lanterns[2] = true; got.Clear(); p.Award(got); Assert.AreEqual(new[] { "cloth" }, got.ToArray()); }
+        [Test] public void EarnedBallsShowHowFarYouAre()
+        {
+            var p = New(); for (int i = 1; i <= 8; i++) p.Data.Stars[i] = 3; Assert.IsTrue(p.Goal("lion", out int have, out int need)); Assert.AreEqual((24, 35), (have, need)); p.Data.DailyClaims = 9; Assert.IsTrue(p.Goal("goldlion", out have, out need)); Assert.AreEqual((7, 7), (have, need)); Assert.IsFalse(p.Goal("football", out _, out _)); Assert.IsFalse(p.Goal("sunset", out _, out _));
+        }
+        [Test] public void ReminderComesTheNextEvening()
+        { Assert.AreEqual(new DateTime(2027, 1, 6, 18, 0, 0), Progress.ReminderAt(new DateTime(2027, 1, 5, 0, 10, 0))); Assert.AreEqual(new DateTime(2027, 1, 1, 18, 0, 0), Progress.ReminderAt(new DateTime(2026, 12, 31, 23, 59, 0))); }
         [Test] public void DailyRewardFollowsTheCalendar()
         {
             var p = New(); int d = Progress.DayOf(new DateTime(2027, 1, 5, 23, 59, 0)), sum = 0; Assert.AreEqual(d + 1, Progress.DayOf(new DateTime(2027, 1, 6, 0, 1, 0)));

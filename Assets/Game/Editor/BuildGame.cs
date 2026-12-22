@@ -32,15 +32,25 @@ namespace BallGame.EditorTools
         }
     }
 
-    /// <summary>Adds the permission for short vibrations.</summary>
-    public sealed class AndroidPermissions : IPostGenerateGradleAndroidProject
+    /// <summary>Adds what the phone features need to the app: two permissions, the reminder and its small icon.</summary>
+    public sealed class AndroidExtras : IPostGenerateGradleAndroidProject
     {
+        const string Ns = "http://schemas.android.com/apk/res/android";
         public int callbackOrder => 10;
         public void OnPostGenerateGradleAndroidProject(string path)
         {
-            const string ns = "http://schemas.android.com/apk/res/android"; string f = Path.Combine(path, "src/main/AndroidManifest.xml"); var d = new XmlDocument(); d.Load(f); const string want = "android.permission.VIBRATE";
-            foreach (XmlElement e in d.GetElementsByTagName("uses-permission")) if (e.GetAttribute("name", ns) == want) return;
-            var p = d.CreateElement("uses-permission"); p.SetAttribute("name", ns, want); d.DocumentElement.AppendChild(p); d.Save(f);
+            string f = Path.Combine(path, "src/main/AndroidManifest.xml"); var d = new XmlDocument(); d.Load(f); var root = d.DocumentElement;
+            Add(d, root, "uses-permission", "android.permission.VIBRATE"); Add(d, root, "uses-permission", "android.permission.POST_NOTIFICATIONS");
+            var app = root["application"]; if (app == null) { app = d.CreateElement("application"); root.AppendChild(app); }
+            Add(d, app, "receiver", "com.myapk.ballgame.DailyReminder")?.SetAttribute("exported", Ns, "false"); d.Save(f);
+            string icons = Path.Combine(path, "src/main/res/drawable"); Directory.CreateDirectory(icons);
+            File.WriteAllText(Path.Combine(icons, "ic_reminder.xml"), "<vector xmlns:android=\"" + Ns + "\" android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\"><path android:fillColor=\"#FFFFFFFF\" android:pathData=\"M12,2 L15,8.6 L22,9.3 L16.8,14 L18.2,21 L12,17.4 L5.8,21 L7.2,14 L2,9.3 L9,8.6 Z\"/></vector>\n");
+        }
+        /// <summary>Adds an entry with this name, or returns null if it is already there.</summary>
+        static XmlElement Add(XmlDocument d, XmlElement parent, string tag, string name)
+        {
+            foreach (XmlNode n in parent.ChildNodes) if (n is XmlElement e && e.Name == tag && e.GetAttribute("name", Ns) == name) return null;
+            var p = d.CreateElement(tag); p.SetAttribute("name", Ns, name); parent.AppendChild(p); return p;
         }
     }
 }
