@@ -13,7 +13,7 @@ namespace BallGame
         Material _world, _glow, _sky, _ball, _fx, _shield; Transform _level, _pool, _skyT, _blob, _bubble; MeshRenderer _ballR; MeshFilter _extra; Mesh _coin; readonly Mesh[] _power = new Mesh[3]; Mesh _lanternM;
         readonly List<Mesh> _levelMeshes = new List<Mesh>(); readonly List<Transform> _coins = new List<Transform>(), _powers = new List<Transform>(); Transform _lantern; readonly List<Part> _parts = new List<Part>();
         sealed class Group { public Mesh Mesh; public readonly List<Transform> Items = new List<Transform>(); public int Used; }
-        readonly Dictionary<int, Group> _groups = new Dictionary<int, Group>(); readonly List<Mesh> _backs = new List<Mesh> { null, null, null, null, null }; Texture2D _paint; int _ballId = -1; ParticleSystem _spark, _trail, _confetti, _dust, _air; WorldMesh _scene; readonly List<Renderer> _chunks = new List<Renderer>(); float _haze, _dustT, _airT, _partyT; Color32 _dustC; TrailDef _trailDef;
+        readonly Dictionary<int, Group> _groups = new Dictionary<int, Group>(); readonly List<Mesh> _backs = new List<Mesh> { null, null, null, null, null }; Texture2D _paint; int _ballId = -1; ParticleSystem _spark, _trail, _confetti, _dust, _air; WorldMesh _scene; TrailRenderer _streak; readonly List<Renderer> _chunks = new List<Renderer>(); float _haze, _dustT, _airT, _partyT; Color32 _dustC; TrailDef _trailDef;
 
         public void Setup()
         {
@@ -27,6 +27,7 @@ namespace BallGame
             var q = new Mesh(); q.SetVertices(new List<Vector3> { new Vector3(-.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f), new Vector3(.5f, 0, -.5f) }); q.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }); q.SetColors(new List<Color32> { new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90) }); q.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); q.RecalculateBounds();
             _blob = Make("Shadow", q, _fx, transform, false).transform; _blob.localScale = Vector3.one * 1.35f; var bm = UnityBridge.BallMesh(20, 12, 0.72f); var cs = new Color32[bm.vertexCount]; for (int i = 0; i < cs.Length; i++) cs[i] = Color.white; bm.colors32 = cs; _bubble = Make("Shield", bm, _shield, transform, false).transform;
             _spark = Particles("Sparks", 0.45f, 0.6f, 5f, 0.6f); _dust = Particles("Dust", 0.5f, 0.8f, 0.9f, -0.05f); _air = Particles("Air", 0.16f, 3.2f, 0.35f, -0.01f); var star = new Material(_fx) { mainTexture = UnityBridge.Star }; _spark.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; _air.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; { var z = _dust.sizeOverLifetime; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .6f, 1, 1.6f)); var c = _dust.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); c.color = g; } _confetti = Particles("Confetti", 0.22f, 2.2f, 9f, 0.9f); _trail = Particles("Trail", 0.35f, 0.7f, 0.4f, -0.05f);
+            _streak = New("Streak", transform).gameObject.AddComponent<TrailRenderer>(); _streak.sharedMaterial = new Material(_fx) { mainTexture = UnityBridge.Band }; _streak.time = .30f; _streak.widthCurve = new AnimationCurve(new Keyframe(0, .95f), new Keyframe(1, .12f)); _streak.minVertexDistance = .15f; _streak.numCapVertices = 0; _streak.shadowCastingMode = ShadowCastingMode.Off; _streak.receiveShadows = false; _streak.emitting = false;
         }
         static Transform New(string n, Transform p) { var t = new GameObject(n).transform; t.SetParent(p, false); return t; }
         static GameObject Make(string n, Mesh m, Material mat, Transform p, bool shadow)
@@ -87,7 +88,11 @@ namespace BallGame
             {
                 _partyT = 0; int[] c = { 0xFFC421, 0xF0458A, 0x3FB8FF, 0x5BE07A }; Burst(p.U() + new Vector3(Random.Range(-7f, 7f), Random.Range(4f, 8f), Random.Range(-7f, 7f)), c[Random.Range(0, 4)], 22);
             }
-            float speed = Sim.Ball.V.Length(); if (_trailDef == null && dt > 0 && speed > 10 && (Sim.State == SimState.Rolling || Sim.State == SimState.Jumping)) { _trail.transform.position = p.U(); var c = Sim.BoostT > 0 ? new Color(.5f, .91f, 1f) : new Color(1f, .87f, .5f); c.a = Mathf.Min(.5f, (speed - 10) * .09f); _trail.Emit(new ParticleSystem.EmitParams { startColor = c, startSize = .6f, startLifetime = .34f, velocity = Vector3.zero, applyShapeToPosition = false }, 1); } if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
+            float speed = Sim.Ball.V.Length(); 
+            // A smooth streak of light behind a fast ball. It is one ribbon, so it has no gaps on a slow phone.
+            bool fast = _trailDef == null && speed > 9 && (Sim.State == SimState.Rolling || Sim.State == SimState.Jumping); _streak.transform.position = p.U() - Vector3.up * .05f; if (Sim.State == SimState.Ready) _streak.Clear(); _streak.emitting = fast;
+            { var c = Sim.BoostT > 0 ? new Color(.5f, .91f, 1f) : new Color(1f, .87f, .5f); c.a = Mathf.Clamp01((speed - 9) * .08f) * .55f; _streak.startColor = c; c.a = 0; _streak.endColor = c; }
+            if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
         }
         void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
         void Place(in Part q)
@@ -103,7 +108,7 @@ namespace BallGame
         {
             _shopK = Mathf.MoveTowards(_shopK, ShopLook ? 1 : 0, Time.deltaTime * 3.5f); float z = Mathf.SmoothStep(0, 1, _shopK);
             var f = Sim.Level.At(Sim.Ball.S); float a = Mathf.Sin(t * .25f) * .5f; var dir = (f.F.U() * Mathf.Cos(a) + f.R.U() * Mathf.Sin(a)).normalized; var b = Ball.position;
-            Cam.transform.position = b - dir * Mathf.Lerp(5.2f, 3.3f, z) + Vector3.up * Mathf.Lerp(1.6f, .75f, z); Cam.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(b + dir * 2f + Vector3.up * 0.2f, b + Vector3.down * .72f, z) - Cam.transform.position); Cam.fieldOfView = 55; Ball.rotation = Quaternion.Euler(0, 180 + Mathf.Lerp(Mathf.Sin(t * .8f) * 28, Mathf.Sin(t * 1.1f) * 70, z) + Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 0);
+            Cam.transform.position = b - dir * Mathf.Lerp(5.2f, 4.1f, z) + Vector3.up * Mathf.Lerp(1.6f, .85f, z); Cam.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(b + dir * 2f + Vector3.up * 0.2f, b + Vector3.down * .86f, z) - Cam.transform.position); Cam.fieldOfView = 55; Ball.rotation = Quaternion.Euler(0, 180 + Mathf.Lerp(Mathf.Sin(t * .8f) * 28, Mathf.Sin(t * 1.1f) * 70, z) + Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 0);
         }
     }
 }

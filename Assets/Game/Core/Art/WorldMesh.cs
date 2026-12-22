@@ -397,7 +397,7 @@ namespace BallGame.Core
             }
             // One herd that runs beside the ball, and a few birds in the sky.
             { float z = lv.Guide[lv.Guide.Count / 4].P.Z; int q = r.Range(0, 2) * 2 - 1; for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Zebra, Habit = Habit.Herd, Home = new Vector3(q * (6.1f + (i & 1) * 1.7f), 0, z + 22 + i * 2.3f), Phase = i * .23f, Scale = 1.1f - i * .04f }); }
-            for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 15, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
+            for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 21, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
             for (float z = z0; z < zEnd; z += 3.1f, step++)
             {
                 side = -side; int v = r.Range(0, 100); float near = side * r.Range(9.5f, 17f), mid = side * r.Range(15f, 30f), far = side * r.Range(30f, 62f);
@@ -418,7 +418,7 @@ namespace BallGame.Core
             if (w == 1) for (float z = z0 + 30; z < zEnd - 60; z += 21, side = -side) { int v = r.Range(0, 3); if (v < 2) for (int i = 0; i < 2; i++) Animals.Add(new Critter { Kind = Beast.Dolphin, Habit = Habit.Leap, Home = new Vector3(TrackX(z) + side * (9.5f + i * 2.6f), GroundAt(TrackX(z), z), z + i * 2), Phase = z * .017f + i * .09f, Scale = 1.25f, Side = 1 }); else for (int i = 0; i < 3; i++) Animal(Beast.Flamingo, Habit.Graze, .5f, side * (9.4f + i * 1.7f), z + i * 1.9f, 1.25f, -.3f); }
             if (w == 2) for (float z = z0 + 24; z < zEnd - 60; z += 17, side = -side) { int v = r.Range(0, 10); if (v < 3) Animal(Beast.Camel, Habit.Graze, 2f, side * r.Range(9.6f, 13f), z, 1.2f); else if (v < 6) Animal(Beast.Camel, Habit.Wander, 4.8f, side * r.Range(13f, 16f), z, 1.15f); else for (int i = 0; i < 2; i++) Animal(Beast.Monkey, i == 0 ? Habit.Graze : Habit.Wander, i == 0 ? .8f : 4.2f, side * (9.2f + i * 5), z + i * 3, 1.35f); }
             if (w == 4) for (float z = z0 + 24; z < zEnd - 60; z += 19, side = -side) { int v = r.Range(0, 10); if (v < 4) { Animal(Beast.Gorilla, Habit.Graze, 1.2f, side * r.Range(9f, 12f), z, 1.6f); Animal(Beast.Gorilla, Habit.Wander, 4.6f, side * r.Range(14f, 17f), z + 5, 1.35f); } else if (v < 7) Animal(Beast.Gorilla, Habit.Wander, 4.6f, side * r.Range(12f, 16f), z, 1.7f); else Animal(Beast.Elephant, Habit.Graze, 3f, side * r.Range(10f, 14f), z, 1.15f); }
-            if (w != 3) for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 15, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
+            if (w != 3) for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 21, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
             float gap = w == 3 ? 5.2f : w == 1 ? 6.4f : w == 2 ? 4.2f : 3.6f;
             for (float z = z0; z < zEnd; z += gap, step++)
             {

@@ -54,7 +54,7 @@ namespace BallGame
         public void Menu()
         {
             var p = Page(Menu, () => Application.Quit(), Clear); var top = Box(p, true).Pad(20, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; Square(top, "gear", () => Settings(Menu)); var pill = CoinPill(top, D.Coins).parent; pill.RegisterCallback<ClickEvent>(_ => Shop(2));
-            Logo(p, GameInfo.Title, 56).Pad(6, 14); var b = Box(p).At(24, NA, 24, 30).Arrive(0, 140); int n = D.Unlocked; Pulse(Btn(b, Gold, 88, "Play", 38, () => _g.Play(n), "play", Theme.All[LevelBuilder.WorldOf(n)].Name + ", level " + n));
+            Logo(p, GameInfo.Title, 50).Pad(0, 14); var b = Box(p).At(24, NA, 24, 30).Arrive(0, 140); int n = D.Unlocked; Pulse(Btn(b, Gold, 88, "Play", 38, () => _g.Play(n), "play", Theme.All[LevelBuilder.WorldOf(n)].Name + ", level " + n));
             var r = Box(b, true).Gap(14); Tile(r, "map", "Map", Teal, Map); Tile(r, "shop", "Shop", Red, () => Shop(0)).style.marginLeft = 10; var d = Tile(r, "reward", "Reward", Blue, Daily); d.style.marginLeft = 10; if (_g.DailyReady) { var dot = new VisualElement().Size(18, 18).Round(9).Bg(Gold).Border(2, Ink).At(NA, 5, 5, NA); d.Add(dot); Pulse(dot, .22f, 6); }
         }
         static VisualElement Tile(VisualElement p, string icon, string text, Color c, Action click) { var b = Btn(p, c, 78, click, 20).Grow().Pad(6, 4); b.style.paddingBottom = 11; b.style.flexDirection = FlexDirection.Column; Icon(b, icon, 26, Color.white).style.marginBottom = 4; Text(b, text, 18, Color.white, true); return b; }
