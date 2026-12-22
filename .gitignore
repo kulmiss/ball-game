@@ -22,3 +22,6 @@ google-services.json
 /Assets/ThirdPartyLocal/
 tools/web/wwwroot/audio/
 tools/web/wwwroot/look/
+# Unity scratch files
+/.utmp/
+/build/
