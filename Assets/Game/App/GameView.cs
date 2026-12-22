@@ -13,7 +13,7 @@ namespace BallGame
         Material _world, _glow, _sky, _ball, _fx, _shield; Transform _level, _pool, _skyT, _blob, _bubble; MeshRenderer _ballR; MeshFilter _extra; Mesh _coin; readonly Mesh[] _power = new Mesh[3]; Mesh _lanternM;
         readonly List<Mesh> _levelMeshes = new List<Mesh>(); readonly List<Transform> _coins = new List<Transform>(), _powers = new List<Transform>(); Transform _lantern; readonly List<Part> _parts = new List<Part>();
         sealed class Group { public Mesh Mesh; public readonly List<Transform> Items = new List<Transform>(); public int Used; }
-        readonly Dictionary<int, Group> _groups = new Dictionary<int, Group>(); readonly List<Mesh> _backs = new List<Mesh> { null, null, null, null, null }; Texture2D _paint; int _ballId = -1; ParticleSystem _spark, _trail, _confetti, _dust, _air; WorldMesh _scene; readonly List<Renderer> _chunks = new List<Renderer>(); float _haze, _dustT, _airT; Color32 _dustC; TrailDef _trailDef;
+        readonly Dictionary<int, Group> _groups = new Dictionary<int, Group>(); readonly List<Mesh> _backs = new List<Mesh> { null, null, null, null, null }; Texture2D _paint; int _ballId = -1; ParticleSystem _spark, _trail, _confetti, _dust, _air; WorldMesh _scene; readonly List<Renderer> _chunks = new List<Renderer>(); float _haze, _dustT, _airT, _partyT; Color32 _dustC; TrailDef _trailDef;
 
         public void Setup()
         {
@@ -58,7 +58,7 @@ namespace BallGame
             if (_backs[lv.World] == null) _backs[lv.World] = UnityBridge.ToMesh(WorldMesh.Backdrop(lv.World), "Backdrop"); _skyT.GetComponent<MeshFilter>().sharedMesh = _backs[lv.World];
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = UnityBridge.Rgb(th.Fog); RenderSettings.fogStartDistance = th.FogStart; RenderSettings.fogEndDistance = th.FogEnd; RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight; Color amb = UnityBridge.Rgb(th.Ambient); RenderSettings.ambientSkyColor = Color.Lerp(Color.white, amb, .45f) * .62f; RenderSettings.ambientEquatorColor = Color.Lerp(Color.white, amb, .75f) * .52f; RenderSettings.ambientGroundColor = amb * .42f;
-            Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.64f; Look(th); _haze = th.FogEnd + 5; _dustC = UnityBridge.Rgb(new[] { 0xE8C48A, 0xF4E3BE, 0xD9C2A8, 0xC9B8E0, 0xFFFFFF }[lv.World], 110); Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.SkyLow); Cam.farClipPlane = 520; Rig.Snap();
+            Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.64f; Look(th); _haze = th.FogEnd + 5; _dustC = UnityBridge.Rgb(new[] { 0xE8C48A, 0xF4E3BE, 0xD9C2A8, 0xC9B8E0, 0xFFFFFF }[lv.World], 110); Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.SkyLow); Cam.farClipPlane = 520; Rig.Snap(true);
         }
 
         /// <summary>Hands the light of a world to the shaders.</summary>
@@ -74,7 +74,7 @@ namespace BallGame
         public void Draw(float k, float dt, bool followCamera)
         {
             var p = System.Numerics.Vector3.Lerp(Sim.PrevP, Sim.Ball.P, k); Ball.SetPositionAndRotation(p.U(), Sim.Spin.U());
-            if (followCamera) { Rig.Update(Sim, p, dt); Cam.transform.position = Rig.Pos.U(); Cam.transform.rotation = Quaternion.LookRotation(Rig.Look.U() - Rig.Pos.U()); Cam.fieldOfView = Rig.Fov; }
+            if (followCamera) { Rig.Update(Sim, p, dt); Cam.transform.position = Rig.Pos.U(); Cam.transform.rotation = Quaternion.LookRotation(Rig.Look.U() - Rig.Pos.U(), Rig.UpDir.U()); Cam.fieldOfView = Rig.Fov; }
             _skyT.position = Cam.transform.position - Vector3.up * 4; var f = Sim.Level.At(Sim.Ball.S);
             _blob.gameObject.SetActive(Sim.Ball.Grounded); _blob.SetPositionAndRotation(p.U() - f.U.U() * 0.475f, f.Rot.U()); _bubble.gameObject.SetActive(Sim.Shield || Sim.GhostT > 0.4f); _bubble.position = p.U();
             for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.Time * 170 + i * 17); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.Time * 110);
@@ -83,7 +83,11 @@ namespace BallGame
             foreach (var q in _parts) Place(q); foreach (var g in _groups.Values) for (int i = g.Used; i < g.Items.Count; i++) if (g.Items[i].gameObject.activeSelf) g.Items[i].gameObject.SetActive(false);
             if (dt > 0 && Sim.State == SimState.Rolling && Sim.Ball.Grounded && (_dustT += dt * Sim.Ball.V.Length() * 2.6f) > 1) { _dustT = 0; if (Sim.Ball.V.Length() > 6) Puff(p.U(), 1); }
             if (dt > 0 && (_airT += dt * 14) > 1) { _airT = 0; _air.transform.position = p.U() + new Vector3(Random.Range(-11f, 11f), Random.Range(1f, 7f), Random.Range(4f, 30f)); _air.Emit(new ParticleSystem.EmitParams { startColor = new Color32(255, 243, 184, 230), applyShapeToPosition = true }, 1); }
-            float speed = Sim.Ball.V.Length(); if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
+            if (dt > 0 && Sim.State == SimState.Won && (_partyT += dt * 5) > 1)
+            {
+                _partyT = 0; int[] c = { 0xFFC421, 0xF0458A, 0x3FB8FF, 0x5BE07A }; Burst(p.U() + new Vector3(Random.Range(-7f, 7f), Random.Range(4f, 8f), Random.Range(-7f, 7f)), c[Random.Range(0, 4)], 22);
+            }
+            float speed = Sim.Ball.V.Length(); if (_trailDef == null && dt > 0 && speed > 10 && (Sim.State == SimState.Rolling || Sim.State == SimState.Jumping)) { _trail.transform.position = p.U(); var c = Sim.BoostT > 0 ? new Color(.5f, .91f, 1f) : new Color(1f, .87f, .5f); c.a = Mathf.Min(.5f, (speed - 10) * .09f); _trail.Emit(new ParticleSystem.EmitParams { startColor = c, startSize = .6f, startLifetime = .34f, velocity = Vector3.zero, applyShapeToPosition = false }, 1); } if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
         }
         void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
         void Place(in Part q)

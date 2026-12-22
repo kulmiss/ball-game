@@ -26,21 +26,32 @@ namespace BallGame.Core
             var pads = new MeshData(); int[] c = { 0x1766C2, 0x1F9A50, 0xFFC421, 0xF07A2B, 0xD8303A };
             foreach (var p in lv.Pads)
             {
-                int k = c[p.Mult - 1]; pads.Push().Move(p.F.P.X, p.F.P.Y - .3f, p.F.P.Z); var piece = new MeshData(); piece.Box(10, .6f, p.HalfLen * 2 - .08f, Col.Dark(k, .3f), .05f, k);
-                PadText(piece, p.Mult); pads.Add(piece, Vector3.Zero, p.F.Rot, 1); pads.Pop();
+                int k = c[p.Mult - 1]; float L = p.HalfLen * 2 - .12f; var piece = new MeshData();
+                piece.Push().Move(0, -.3f, 0).Box(10, .6f, L, Col.Dark(k, .3f), .16f, k).Pop(); piece.Push().Move(0, .004f, 0).Box(9.3f, .012f, L - .7f, Col.Light(k, .55f), 0).Move(0, .006f, 0).Box(8.9f, .014f, L - 1.1f, k, 0).Pop();
+                if (p.Mult == 5) for (int i = -3; i <= 3; i++) if (i != 0) { float zz = i * 2.9f; piece.Quad(new Vector3(-4, .032f, zz - .9f), new Vector3(0, .032f, zz + .5f), new Vector3(0, .032f, zz), new Vector3(-4, .032f, zz - 1.4f), 0xFFC421); piece.Quad(new Vector3(0, .032f, zz + .5f), new Vector3(4, .032f, zz - .9f), new Vector3(4, .032f, zz - 1.4f), new Vector3(0, .032f, zz), 0xFFC421); }
+                PadText(piece, p.Mult, Math.Min(1.35f, L / 3.4f)); pads.Add(piece, p.F.P, p.F.Rot, 1);
             }
             Track.Add(pads);
             var arch = new MeshData(); var f = lv.At(lv.FinishS); arch.Add(Props.FinishArch(), f.P, f.Rot, 1);
             for (int i = 0; i < 12; i++) for (int j = 0; j < 2; j++) { float w = f.W * 2 / 12; arch.Add(new MeshData().Box(w, .02f, .5f, ((i + j) & 1) == 0 ? 0xFFFFFF : 0x24120C, 0), f.At(-f.W + (i + .5f) * w, .015f, j * .5f - .25f), f.Rot, 1); }
             Track.Add(arch);
         }
-        static readonly string[] Digits = { "010110010010111", "111001111100111", "111001111001111", "101101111001001", "111100111001111" };
-        static void PadText(MeshData m, int n)
+        /// <summary>A big round "x2" painted on a landing pad, white with a dark edge.</summary>
+        static void PadText(MeshData m, int n, float size)
         {
-            // "x" and a digit made of raised blocks.
-            const float s = .55f; string d = Digits[n - 1];
-            for (int i = 0; i < 15; i++) if (d[i] == '1') m.Push().Move(.7f + (i % 3) * s, .31f, (2 - i / 3) * s).Box(s, .05f, s, 0xFFFFFF, 0).Pop();
-            for (int i = 0; i < 5; i++) { m.Push().Move(-1.7f + i * .38f, .31f, -.75f + i * .38f).Box(.5f, .05f, .5f, 0xFFFFFF, 0).Pop(); m.Push().Move(-1.7f + i * .38f, .31f, .77f - i * .38f).Box(.5f, .05f, .5f, 0xFFFFFF, 0).Pop(); }
+            var lines = new List<List<Vector2>>(); List<Vector2> L(params float[] p) { var l = new List<Vector2>(); for (int i = 0; i < p.Length; i += 2) l.Add(new Vector2(p[i], p[i + 1])); lines.Add(l); return l; }
+            void Arc(List<Vector2> l, float x, float y, float r, float from, float to) { for (int i = 0; i <= 10; i++) { float a = M.Lerp(from, to, i / 10f) * M.Deg; l.Add(new Vector2(x + r * M.Cos(a), y + r * M.Sin(a))); } }
+            L(-1.35f, .35f, -.55f, 1.2f); L(-1.35f, 1.2f, -.55f, .35f);
+            if (n == 1) L(.25f, 1.25f, .65f, 1.6f, .65f, 0); else if (n == 2) { var l = L(); Arc(l, .65f, 1.13f, .47f, 175, -38); l.Add(new Vector2(.15f, 0)); l.Add(new Vector2(1.2f, 0)); } else if (n == 3) { Arc(L(), .6f, 1.2f, .4f, 150, -90); Arc(L(), .6f, .4f, .42f, 90, -150); } else if (n == 4) L(.95f, 0, .95f, 1.6f, .15f, .5f, 1.25f, .5f); else { var l = L(1.15f, 1.6f, .35f, 1.6f, .27f, .88f); Arc(l, .65f, .5f, .5f, 125, -145); }
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float w = pass == 0 ? .27f : .17f, y = pass == 0 ? .05f : .065f; int c = pass == 0 ? 0x3A1407 : 0xFFFFFF; Vector3 P(Vector2 v) => new Vector3(v.X * size, y, (v.Y - .8f) * size);
+                foreach (var l in lines) for (int i = 0; i < l.Count; i++)
+                {
+                    m.Push().Move(P(l[i]).X, y - .01f, P(l[i]).Z).Lathe(new[] { new Vector2(w * size, 0), new Vector2(w * size, .01f), new Vector2(0, .01f) }, 12, (a, b) => c).Pop(); if (i == 0) continue;
+                    Vector3 a0 = P(l[i - 1]), a1 = P(l[i]), d = M.Norm(a1 - a0), r = new Vector3(d.Z, 0, -d.X) * (w * size); m.Quad(a0 - r, a1 - r, a1 + r, a0 + r, c);
+                }
+            }
         }
 
         MeshData RibbonMesh(Ribbon b, int from, int to)
@@ -52,8 +63,20 @@ namespace BallGame.Core
                 Frame a = b.Pts[i], z = b.Pts[i + 1]; float e = Math.Min(bw, a.W * .3f); int top = (((int)b.S[i] / 4) & 1) == 0 ? c0 : c1;
                 if (b.Style == 1 || b.Style == 2) top = ((int)b.S[i] & 1) == 0 ? c0 : c1;
                 float v0 = b.S[i] * .5f, v1 = v0 + Vector3.Distance(a.P, z.P) * .5f;
-                if (Rich) { m.Surf = Surf.Planks; top = Col.Mix(top, (i * 7 % 5) < 2 ? 0xFFE0A0 : 0xB8683A, (i * 13 % 7) * .035f); }
-                m.Quad(a.At(-a.W + e, 0), z.At(-z.W + e, 0), z.At(z.W - e, 0), a.At(a.W - e, 0), top, new Vector2((-a.W + e) * .5f, v0), new Vector2((-z.W + e) * .5f, v1), new Vector2((z.W - e) * .5f, v1), new Vector2((a.W - e) * .5f, v0)); m.Surf = Surf.Paint;
+                if (Rich)
+                {
+                    // Three strips of planks: darker beside the rails, as if the rail kept the light away. Now and then a painted band.
+                    m.Surf = Surf.Planks; top = Col.Mix(top, (i * 7 % 5) < 2 ? 0xFFE0A0 : 0xB8683A, (i * 13 % 7) * .035f); int band = b.Style == 0 ? ((int)b.S[i] + 9) % 28 : 9; if (band == 0 || band == 3) top = 0xD8382E; else if (band == 1 || band == 2) top = 0x128F84;
+                    float w0 = a.W - e, w1 = z.W - e, k0 = w0 - Math.Min(.8f, w0 * .4f), k1 = w1 - Math.Min(.8f, w1 * .4f); int edge = Col.Mix(top, 0x5A2A14, .42f); float[] x0 = { -w0, -k0, k0, w0 }, x1 = { -w1, -k1, k1, w1 };
+                    for (int q = 0; q < 3; q++)
+                    {
+                        int cl = q == 0 ? edge : top, cr = q == 2 ? edge : top; int p0 = m.Raw(a.At(x0[q], 0), a.U, cl, new Vector2(x0[q] * .5f, v0)), p1 = m.Raw(z.At(x1[q], 0), z.U, cl, new Vector2(x1[q] * .5f, v1)), p2 = m.Raw(z.At(x1[q + 1], 0), z.U, cr, new Vector2(x1[q + 1] * .5f, v1)), p3 = m.Raw(a.At(x0[q + 1], 0), a.U, cr, new Vector2(x0[q + 1] * .5f, v0));
+                        m.T.AddRange(new[] { p0, p1, p2, p0, p2, p3 });
+                    }
+                    if (band == 1 || band == 0 || band == 2) { m.Surf = Surf.Paint; int n = 5; for (int q = 0; q < n; q++) { float c = (q + .5f) / n * 2 - 1, h = .72f / n; var o = a.U * .012f; if (band == 1) { var lf = Vector3.Lerp(a.At((c - h) * w0, 0), z.At((c - h) * w1, 0), 1f) + o; var rt = z.At((c + h) * w1, 0) + o; var bk = a.At(c * w0, 0) + o; m.Face(bk, lf, rt, 0xFFC421); } else if (band == 2) { var lf = a.At((c - h) * w0, 0) + o; var rt = a.At((c + h) * w0, 0) + o; var fr = z.At(c * w1, 0) + o; m.Face(lf, fr, rt, 0xFFC421); } } }
+                }
+                else m.Quad(a.At(-a.W + e, 0), z.At(-z.W + e, 0), z.At(z.W - e, 0), a.At(a.W - e, 0), top);
+                m.Surf = Surf.Paint;
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float rl0 = s < 0 ? b.RailL[i] : b.RailR[i], rl1 = s < 0 ? b.RailL[i + 1] : b.RailR[i + 1];
@@ -97,7 +120,15 @@ namespace BallGame.Core
         {
             float k = M.Clamp((z - _z0) / 4f, 0, _nz - 1.01f); int i = (int)k; y = M.Lerp(_gy[i], _gy[i + 1], k - i); x = M.Lerp(_gx[i], _gx[i + 1], k - i);
         }
+        /// <summary>The river winds through the plain and goes under the track. Distance from the track line.</summary>
+        float River(float z) => 21f * M.Sin(z * .023f + lv.Number * 1.3f) + 5f * M.Sin(z * .061f + lv.Number);
+        const float Water = -1.45f;
         float Height(float dx, float z, float baseY)
+        {
+            if (Rich) { float d = M.Abs(dx - River(z)), dry = M.Smooth((d - 4.2f) / 5.5f); return M.Lerp(baseY - 2.7f, Land(dx, z, baseY), dry); }
+            return Land(dx, z, baseY);
+        }
+        float Land(float dx, float z, float baseY)
         {
             float a = M.Abs(dx), n = M.Sin(dx * .13f + z * .05f) + M.Sin(z * .11f - dx * .07f);
             float far = M.Smooth((a - 22) / 50f);
@@ -141,11 +172,11 @@ namespace BallGame.Core
         int GroundColor(float x, float z, float dx)
         {
             float green = M.Smooth(.5f + .9f * Wave(x, z, .055f, 1)), dirt = M.Smooth(Wave(x, z, .10f, 4) * 2.2f - .9f), light = Wave(x, z, .19f, 2) * .5f + .5f;
-            int c = Col.Mix(th.Ground, th.Ground2, green * .9f); c = Col.Mix(c, 0xC98A4C, dirt * .75f); c = Col.Mix(c, 0xFFE08A, light * .22f); return Col.Mix(c, 0x6E7A3A, M.Clamp01(1 - M.Abs(dx) / 5f) * .5f);
+            int c = Col.Mix(th.Ground, th.Ground2, green * .9f); c = Col.Mix(c, 0xC98A4C, dirt * .75f); c = Col.Mix(c, 0xFFE08A, light * .22f); float rv = M.Abs(dx - River(z)); c = Col.Mix(c, 0x7FB03E, M.Clamp01(1 - (rv - 8) / 9f) * .8f); c = Col.Mix(c, 0xF0D49A, M.Clamp01((9.2f - rv) / 2f)); return Col.Mix(c, 0x6E7A3A, M.Clamp01(1 - M.Abs(dx) / 5f) * .35f);
         }
         void RichGround()
         {
-            float[] xs = { -150, -110, -84, -64, -50, -40, -32, -25, -19, -14, -9.5f, -5, 0, 5, 9.5f, 14, 19, 25, 32, 40, 50, 64, 84, 110, 150 };
+            float[] xs = { -150, -110, -84, -64, -50, -42, -37, -33, -29, -26, -23, -20, -17, -14, -11, -8, -5, -2, 2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 33, 37, 42, 50, 64, 84, 110, 150 };
             for (int i = 0; i < _nz - 2; i++)
             {
                 var m = Chunk(_z0 + i * 4); m.Surf = Surf.Grass; m.Sway = 0; int[] row = new int[xs.Length * 2];
@@ -155,13 +186,19 @@ namespace BallGame.Core
                     row[e * xs.Length + j] = m.Raw(new Vector3(x, h, z), n, GroundColor(x, z, xs[j]), new Vector2(x, z) * .17f);
                 }
                 for (int j = 0; j < xs.Length - 1; j++) { int a = row[j], b = row[xs.Length + j], c = row[xs.Length + j + 1], d = row[j + 1]; m.T.AddRange(new[] { a, b, c, a, c, d }); }
+                // Water: light in the middle of the stream, clear at the banks.
+                m.Surf = Surf.Metal; for (int e = 0; e < 2; e++) for (int j = 0; j < 5; j++)
+                {
+                    float z = _z0 + (i + e) * 4; Along(z, out var y, out var cx); float q = j - 2, x = cx + River(z) + q * 3.6f, wv = Wave(x, z, .5f, 3) * .5f + .5f; int c = M.Abs(q) > 1.5f ? 0xBFEFE6 : Col.Mix(0x2AA7C4, 0x6FD6DE, wv);
+                    int v = m.Raw(new Vector3(x, y + Water, z), Vector3.UnitY, c, new Vector2(x, z) * .2f); if (e == 1 && j > 0) m.T.AddRange(new[] { v - 6, v - 1, v, v - 6, v, v - 5 });
+                }
                 m.Surf = Surf.Paint;
             }
             // Tufts of long grass that sway, and some flowers.
             var g = new Rng((uint)lv.Number * 77u + 3u); float end = _z0 + (_nz - 40) * 4; int[] petals = { 0xFF6A3D, 0xFFF3DA, 0xF0457F, 0xFFD23A, 0x9A6BE8 };
             for (float z = _z0 + 20; z < end; z += .36f)
             {
-                float d = 3.2f + 30f * M.Abs(g.Range(-1f, 1f)) * g.Range(.25f, 1f); if (g.Range(0, 2) == 0) d = -d; Along(z, out var y, out var cx); float x = cx + d, h = Height(d, z, y); var m = Chunk(z); m.Surf = Surf.Paint; int c = GroundColor(x, z, d); bool flower = g.Range(0, 9) == 0; float tall = g.Range(.5f, 1.15f) * (flower ? .8f : 1);
+                float d = 3.2f + 30f * M.Abs(g.Range(-1f, 1f)) * g.Range(.25f, 1f); if (g.Range(0, 2) == 0) d = -d; Along(z, out var y, out var cx); if (M.Abs(d - River(z)) < 7.5f) continue; float x = cx + d, h = Height(d, z, y); var m = Chunk(z); m.Surf = Surf.Paint; int c = GroundColor(x, z, d); bool flower = g.Range(0, 9) == 0; float tall = g.Range(.5f, 1.15f) * (flower ? .8f : 1);
                 int blades = flower ? 2 : 5; int petal = petals[g.Range(0, 5)];
                 for (int b = 0; b < blades; b++)
                 {
@@ -169,6 +206,35 @@ namespace BallGame.Core
                     int v0 = m.Raw(new Vector3(x + ox - w, h - .05f, z + oz), n, low, Vector2.Zero, 0), v1 = m.Raw(tip, n, top, Vector2.Zero, 30), v2 = m.Raw(new Vector3(x + ox + w, h - .05f, z + oz), n, low, Vector2.Zero, 0); m.T.AddRange(new[] { v0, v1, v2 });
                     if (flower) for (int k = 0; k < 5; k++) { float a0 = k * 1.2566f; Vector3 O(float a, float d) => tip + new Vector3(M.Sin(a) * d, M.Cos(a) * d * .85f, -.03f - d * .2f); int p0 = m.Raw(O(a0 - .5f, .15f), n, petal, Vector2.Zero, 30), p1 = m.Raw(O(a0 + .5f, .15f), n, petal, Vector2.Zero, 30), p2 = m.Raw(tip + new Vector3(0, 0, -.06f), n, 0xFFE27A, Vector2.Zero, 30); m.T.AddRange(new[] { p2, p0, p1 }); }
                 }
+            }
+        }
+        /// <summary>Flags beside the track, rock arches over it, balloons above it, and the crowd at the end.</summary>
+        void Extras()
+        {
+            bool Free(float s, float room) { foreach (var o in lv.Obstacles) if (M.Abs(o.S - s) < room) return false; return s < lv.FinishS - room; }
+            var flags = new MeshData[6]; for (int i = 0; i < 6; i++) flags[i] = Props.Flag(i); int n = 0;
+            foreach (var b in lv.Ribbons)
+            {
+                if (b.Style != 0) continue; for (int i = 6; i < b.Pts.Count - 4; i += 11)
+                {
+                    float s = b.S[i]; if (!Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
+                }
+            }
+            if (lv.Boss == BossKind.None) for (int k = 0; k < 2; k++) for (float s = lv.FinishS * (.3f + k * .38f), e = s + 60; s < e; s += 4)
+            {
+                if (!Free(s, 13)) continue; var f = lv.At(s); int roads = 0; foreach (var b in lv.Ribbons) if (s > b.S0 && s < b.S1) roads++; if (roads != 1 || f.W > 4.4f || M.Abs(f.F.Y) > .25f) continue;
+                Chunk(f.P.Z).Add(ModelBank.Get("arch"), f.P, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(f.F.X, f.F.Z)), 1); break;
+            }
+            float zs = lv.Guide[0].P.Z, ze = lv.At(lv.FinishS).P.Z; int c = 0; for (float z = zs + 55; z < ze + 120; z += 48, c++) { float q = (c & 1) == 0 ? 1 : -1, d = r.Range(19f, 46f); Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Float, Home = new Vector3(TrackX(z) + q * d, GroundAt(TrackX(z), z) + r.Range(15f, 25f), z), Phase = M.Frac(c * .29f + lv.Number * .13f), Scale = r.Range(.9f, 1.5f) }); }
+            if (lv.Pads.Count < 5) return; Beast[] crowd = { Beast.Elephant, Beast.Zebra, Beast.Giraffe, Beast.Zebra, Beast.Elephant }; var stand = Props.Stand();
+            for (int q = -1; q <= 1; q += 2)
+            {
+                for (int g = 0; g < 2; g++)
+                {
+                var f = lv.Pads[1 + g * 3].F; if (g == 1) f.P -= f.F * 1.5f; Chunk(f.P.Z).Add(stand, f.At(q * 8.2f, 0), q > 0 ? f.Rot : M.Then(M.AxisAngle(Vector3.UnitY, M.PI), f.Rot), 1);
+                for (int i = g * 2; i < 3 + g * 2; i++) { bool big = crowd[i] != Beast.Zebra; var d = new Vector3(q * (big ? 11.8f : 8.4f), big ? .85f : -.05f, (i - 1 - g * 2) * 4.4f); var h = f.At(d.X, d.Y, d.Z); Animals.Add(new Critter { Kind = crowd[i], Habit = Habit.Cheer, Home = h, Yaw = (float)Math.Atan2(-f.R.X * q, -f.R.Z * q) - q * .35f, Scale = crowd[i] == Beast.Elephant ? 1f : 1.05f, Phase = i * .23f + (q > 0 ? .4f : 0) }); }
+                }
+                for (int i = 0; i < 5; i++) { var g = lv.Pads[i].F; Chunk(g.P.Z).Add(flags[(i * 2 + (q > 0 ? 1 : 0)) % 6], g.At(q * 5.2f, 0, 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1.15f); }
             }
         }
         /// <summary>Wooden legs under the track, so that it stands on the ground and does not float.</summary>
@@ -195,7 +261,7 @@ namespace BallGame.Core
             float zEnd = lv.Guide[lv.Guide.Count - 1].P.Z + 90; int side = 1, step = 0; var used = new List<Vector3>();
             void Place(MeshData m, float rad, float dx, float z, float sc, bool faceTrack = false, float sink = .15f)
             {
-                Along(z, out var y, out var x); float px = x + dx;
+                Along(z, out var y, out var x); float px = x + dx; if (Rich && M.Abs(dx - River(z)) < rad + 6.5f) return;
                 for (int i = Math.Max(0, used.Count - 14); i < used.Count; i++) { var u = used[i]; float ddx = u.X - px, ddz = u.Z - z; if (ddx * ddx + ddz * ddz < (u.Y + rad) * (u.Y + rad) * .7f) return; }
                 foreach (var g in lv.Guide) { if (M.Abs(g.P.Z - z) > rad + 14) continue; float ax = g.P.X - px, az = g.P.Z - z, need = rad + 8.2f; if (ax * ax + az * az < need * need) return; }
                 float yaw = faceTrack ? (dx > 0 ? -110 : 110) * M.Deg + r.Range(-.4f, .4f) : r.Range(0, 6.28f); used.Add(new Vector3(px, rad, z)); _placed++;
@@ -251,7 +317,7 @@ namespace BallGame.Core
         delegate void Placer(MeshData m, float rad, float dx, float z, float sc, bool faceTrack = false, float sink = .15f);
         void RichProps(Func<string, Func<MeshData>, MeshData> get, Placer place, float zEnd)
         {
-            Legs(); var hut = get("hut", Props.Hut); int step = 0, side = 1; float z0 = lv.Guide[0].P.Z - 10;
+            Legs(); Extras(); var hut = get("hut", Props.Hut); int step = 0, side = 1; float z0 = lv.Guide[0].P.Z - 10;
             int lastKind = -1; int Kind(int v) => v < 4 ? 0 : v < 8 ? 1 : 2; // never the same animal twice in a row
             // Animals first, so that nothing grows on top of them.
             void Animal(Beast k, Habit h, float rad, float dx, float z, float sc)

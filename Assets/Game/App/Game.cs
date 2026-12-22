@@ -65,7 +65,7 @@ namespace BallGame
         {
             Now = Mode.Menu; Prepare(Data.Unlocked); View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
-        void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(); return; } View.Load(level); _loadedFor = level; }
+        void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(true); return; } View.Load(level); _loadedFor = level; }
         public void Play(int level)
         {
             if (!Rules.CanPlay(level)) return; Level = level; _ui.Loading(); StartCoroutine(LoadThenPlay());
@@ -108,8 +108,8 @@ namespace BallGame
             if (Now == Mode.Menu) { View.Draw(1, dt, false); _menuT += dt; View.MenuCamera(_menuT); Sound.Roll(0, false); return; }
             if (Now == Mode.Paused || (Now == Mode.Over && !_ending)) { Sound.Roll(0, false); return; }
             var s = _swipe * Data.Swipe; _swipe = Vector2.zero; float k = 1;
-            if (Robot == null) k = sim.Advance(dt, new System.Numerics.Vector2(s.x, s.y)); else for (int i = 0; i < 3; i++) sim.Step(Robot());
-            foreach (var e in sim.Events) On(e); sim.Events.Clear();
+            if (Robot == null) k = sim.Advance(dt * View.Rig.Pace(dt), new System.Numerics.Vector2(s.x, s.y)); else for (int i = 0; i < 3; i++) sim.Step(Robot());
+            foreach (var e in sim.Events) { View.Rig.On(e); On(e); } sim.Events.Clear();
             View.Draw(k, dt, true); if (Now == Mode.Playing) _ui.TickHud(sim); Sound.Roll(sim.Ball.V.Length(), sim.Ball.Grounded && sim.State == SimState.Rolling);
             if (_ending && (_endT -= dt) <= 0) { _ending = false; End(); }
         }
@@ -121,21 +121,21 @@ namespace BallGame
             switch (e.Kind)
             {
                 case Ev.Coin: Sound.Coin(); View.Burst(p, 0xFFD23A, 5); break;
-                case Ev.Hit: Sound.Play("hit"); Buzz(35); View.Burst(p, 0xFFF6E0, 12); View.Rig.Shake = 1; break;
+                case Ev.Hit: Sound.Play("hit"); Buzz(35); View.Burst(p, 0xFFF6E0, 12); break;
                 case Ev.Bump: Sound.Play("bump", 0.5f); break;
                 case Ev.Land: if (e.Amount > 4) { Sound.Play("land", Mathf.Clamp01(e.Amount / 14)); View.Puff(p, 12); } break;
                 case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.1f); break;
-                case Ev.Caught: Sound.Play("caught"); Buzz(90); View.Rig.Shake = 1.6f; _ui.Toast("Caught!"); Finishing(1.2f); break;
+                case Ev.Caught: Sound.Play("caught"); Buzz(90); _ui.Toast("Caught!"); Finishing(1.2f); break;
                 case Ev.Checkpoint: Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
                 case Ev.Power: Sound.Play("power"); View.Burst(p, 0x5AC0F0, 16); break;
                 case Ev.ShieldBreak: Sound.Play("shield"); Buzz(30); View.Burst(p, 0x7AC8FF, 20); break;
                 case Ev.TileCrack: Sound.Play("crack", 0.7f); break;
                 case Ev.Lantern: Sound.Play("lantern"); Buzz(40); View.Burst(p, 0xFFB31A, 30); _ui.Toast("Lantern piece!"); break;
                 case Ev.Finish: Sound.Play("jump"); View.Cheer(p); _ui.Toast("Swipe!"); break;
-                case Ev.PadLand: Sound.Play("win"); Buzz(50); View.Cheer(p); _ui.Toast("x" + (int)e.Amount + "!"); Finishing(1.7f); break;
+                case Ev.PadLand: Sound.Play("win"); Buzz(50); View.Cheer(p); _ui.Toast("x" + (int)e.Amount + "!"); Finishing(2.6f); break;
                 case Ev.TimeUp: Sound.Play("win"); _ui.Toast("Time up!"); Finishing(1.4f); break;
             }
-            if (View.Sim.State == SimState.Won) Finishing(1.7f);
+            if (View.Sim.State == SimState.Won) Finishing(2.6f);
         }
         void End()
         {

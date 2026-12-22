@@ -24,19 +24,35 @@ namespace BallGame.Core
             var m = New();
             switch (id)
             {
-                case MeshId.Beam: m.Box(1, 1, 1, Navy, 0); break;
-                case MeshId.Post: m.Push().Move(0, -.5f, 0).Cyl(.5f, .5f, 1, Navy, 8).Pop(); break;
-                case MeshId.Rod: m.Push().Move(0, -.5f, 0).Cyl(.5f, .5f, 1, Gold, 8).Pop(); break;
+                case MeshId.Beam:
+                {
+                    // A painted log lying along X, with gold caps.
+                    m.Push().Turn(0, 0, 90).Move(0, -.5f, 0); int[] k = { Red, Cream, Teal, Cream, Gold, Cream, Teal, Cream, Red }; var p = new Vector2[10]; for (int i = 0; i < 10; i++) p[i] = new Vector2(.5f, .035f + i * .93f / 9);
+                    m.Skin(Surf.Planks).Lathe(p, 14, (i, s) => k[i]); m.Skin(Surf.Metal); foreach (float y in new[] { 0f, .955f }) m.Lathe(new[] { new Vector2(0, y - .006f), new Vector2(.42f, y - .004f), new Vector2(.6f, y + .006f), new Vector2(.6f, y + .039f), new Vector2(.42f, y + .049f), new Vector2(0, y + .051f) }, 14, (i, s) => 0xFFC93A); m.Pop(); break;
+                }
+                case MeshId.Post:
+                {
+                    var p = new Vector2[6]; for (int i = 0; i < 6; i++) p[i] = new Vector2(.5f, -.5f + i * .2f); m.Skin(Surf.Planks).Lathe(p, 14, (i, s) => (i & 1) == 0 ? Teal : 0x12A79A);
+                    m.Skin(Surf.Metal); for (int i = 0; i < 4; i++) { float y = -.3f + i * .2f; m.Lathe(new[] { new Vector2(.5f, y - .014f), new Vector2(.6f, y - .008f), new Vector2(.6f, y + .008f), new Vector2(.5f, y + .014f) }, 14, (a, s) => 0xFFC93A); } break;
+                }
+                case MeshId.Rod: { var p = new Vector2[9]; for (int i = 0; i < 9; i++) p[i] = new Vector2(.5f, -.5f + i / 8f); m.Skin(Surf.Metal).Lathe(p, 10, (i, s) => (i & 1) == 0 ? 0xFFC93A : 0xE99A1A); break; }
                 case MeshId.HammerHead:
                 {
-                    int c = v % 3 == 0 ? Red : v % 3 == 1 ? 0xF07A2B : 0x7A3CC8; m.Push().Turn(0, 0, 90).Move(0, -1.35f, 0);
-                    m.Lathe(new[] { new Vector2(0, 0), new Vector2(.72f, 0), new Vector2(.8f, .12f), new Vector2(.8f, .5f), new Vector2(.82f, .5f), new Vector2(.82f, .85f), new Vector2(.8f, .85f), new Vector2(.8f, 1.85f), new Vector2(.82f, 1.85f), new Vector2(.82f, 2.2f), new Vector2(.8f, 2.2f), new Vector2(.8f, 2.58f), new Vector2(.72f, 2.7f), new Vector2(0, 2.7f) },
-                        14, (i, s) => i == 0 || i == 12 ? Cream : (i >= 3 && i <= 5) || (i >= 7 && i <= 9) ? Cream : c); m.Pop(); break;
+                    // A big painted drum with round shoulders, gold hoops and a target on each end.
+                    int c = v % 3 == 0 ? Red : v % 3 == 1 ? 0xF07A2B : 0x7A3CC8, d = Col.Dark(c, .18f); m.Push().Turn(0, 0, 90).Move(0, -1.35f, 0); var p = new System.Collections.Generic.List<Vector2>();
+                    for (int i = 0; i <= 4; i++) { float a = i * M.PI / 8; p.Add(new Vector2(.60f + .22f * M.Sin(a), .22f - .22f * M.Cos(a))); } for (int i = 1; i <= 5; i++) p.Add(new Vector2(.82f + .05f * M.Sin(i * M.PI / 6), .22f + i * 2.26f / 6)); for (int i = 4; i >= 0; i--) { float a = i * M.PI / 8; p.Add(new Vector2(.60f + .22f * M.Sin(a), 2.48f + .22f * M.Cos(a))); }
+                    m.Skin(Surf.Paint).Lathe(p.ToArray(), 22, (i, s) => i < 4 || i > 9 ? d : i == 6 || i == 7 ? Cream : c);
+                    m.Skin(Surf.Metal); foreach (float y in new[] { .32f, .97f, 1.73f, 2.38f }) m.Push().Move(0, y, 0).Ring(.86f, .06f, 0xFFC93A, 22, 6).Pop();
+                    m.Skin(Surf.Paint); for (int e = 0; e < 2; e++) { m.Push(); if (e == 1) m.Move(0, 2.7f, 0).Turn(180, 0, 0); int[] k = { Gold, c, Cream }; for (int i = 0; i < 3; i++) { float a = .2f * i, b = .2f * (i + 1); m.Lathe(new[] { new Vector2(a, 0), new Vector2(b, 0) }, 22, (q, s) => k[i]); } m.Pop(); } m.Pop(); break;
                 }
-                case MeshId.SpinPost: m.Cyl(.62f, .5f, .35f, Navy, 12).Push().Move(0, .35f, 0).Cyl(.42f, .36f, .6f, Navy, 12, Gold).Pop(); m.Push().Move(0, 1f, 0).Ball(.26f, Gold, 10).Pop(); break;
+                case MeshId.SpinPost: m.Skin(Surf.Paint).Lathe(new[] { new Vector2(0, 0), new Vector2(.72f, 0), new Vector2(.7f, .12f), new Vector2(.5f, .22f), new Vector2(.4f, .34f), new Vector2(.4f, .8f) }, 18, (i, s) => i == 1 ? Red : Teal); m.Skin(Surf.Metal).Push().Move(0, .24f, 0).Ring(.5f, .06f, 0xFFC93A, 18, 6).Pop().Push().Move(0, .84f, 0).Ring(.38f, .07f, 0xFFC93A, 18, 6).Pop().Push().Move(0, .98f, 0).Ball(.33f, 0xFFC93A, 14).Pop(); break;
                 case MeshId.SpinBar:
-                    for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 6; i++)
-                        m.Push().Move(s * (i + .5f) / 6f, 0, 0).Turn(0, 0, 90).Move(0, -1 / 12f, 0).Cyl(.28f, .28f, 1 / 6f, (i & 1) == 0 ? 0xF0458A : Cream, 9).Pop(); break;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        m.Push().Size(s, 1, 1).Turn(0, 0, -90); var p = new Vector2[17]; for (int i = 0; i < 17; i++) { float y = i / 16f; p[i] = new Vector2(.28f * (i == 16 ? 0 : i == 15 ? .72f : 1) * (1 + .05f * M.Sin(i * M.PI / 2)), y); }
+                        m.Skin(Surf.Paint).Lathe(p, 14, (i, q) => ((i / 2) & 1) == 0 ? 0xF0357F : Cream); m.Pop();
+                    }
+                    break;
                 case MeshId.Zebra: Zebra(m); break;
                 case MeshId.Deck: m.Skin(Surf.Planks).Box(1, 1, 1, Wood, 0, 0xD9A05C); break;
                 case MeshId.Platform: m.Box(1, 1, 1, 0x8A5A2C, 0, 0xE0B070); for (int i = 0; i < 5; i++) m.Push().Move(0, .52f, -.4f + i * .2f).Box(.98f, .06f, .03f, 0xA8743C, 0).Pop();
@@ -68,9 +84,35 @@ namespace BallGame.Core
                     m.Face(P(0, -.03f, .55f), P(0, .06f, 1), P(-.38f, .08f, .55f), b); m.Face(P(.38f, .08f, .55f), P(0, .06f, 1), P(0, -.03f, .55f), b); break;
                 }
                 case MeshId.Rhino: Rhino(m); break;
+                case MeshId.Balloon: Balloon(m, v); break;
                 case MeshId.Model: m.Add(ModelBank.Get(v)); break;
             }
             return m;
+        }
+
+        static void Balloon(MeshData m, int v)
+        {
+            int[][] sets = { new[] { Red, Cream, Gold }, new[] { 0x1766C2, Cream, 0x25C0D8 }, new[] { 0x7A3CC8, Gold, 0xF0458A }, new[] { 0x1F9A50, Gold, Cream } }; var k = sets[v & 3]; var p = new Vector2[13];
+            for (int i = 0; i < 13; i++) { float t = i / 12f, a = t * M.PI; p[i] = new Vector2(i == 12 ? 0 : 3.4f * M.Sin(.13f + a * .92f) * (t < .35f ? M.Lerp(.5f, 1, M.Smooth(t / .35f)) : 1), 1.9f + 7.2f * (1 - M.Cos(a)) * .5f); }
+            m.Lathe(p, 24, (i, s) => i == 6 || i == 7 ? ((s & 1) == 0 ? k[2] : k[1]) : (s / 2 % 3) == 0 ? k[0] : (s / 2 % 3) == 1 ? k[1] : k[2]);
+            m.Skin(Surf.Thatch).Lathe(new[] { new Vector2(0, -.9f), new Vector2(.6f, -.9f), new Vector2(.75f, .1f), new Vector2(.6f, .1f), new Vector2(0, -.2f) }, 10, (i, s) => 0xC9853E); m.Skin(Surf.Paint); for (int i = 0; i < 4; i++) m.Push().Turn(0, i * 90 + 45, 0).Move(0, 0, .68f).Turn(10, 0, 0).Cyl(.03f, .03f, 2.2f, Ink, 4).Pop();
+        }
+        /// <summary>A pole with a long flag that waves in the wind.</summary>
+        public static MeshData Flag(int v)
+        {
+            int[] k = { Red, Gold, 0x1F9A50, 0x1766C2, 0xF0458A, 0xF07A2B }; int c = k[v % 6], d = v % 2 == 0 ? Cream : Gold; var m = New().Skin(Surf.Planks); m.Push().Move(0, -.9f, 0).Cyl(.07f, .055f, 4.1f, 0xF0D9A8, 8).Pop(); m.Skin(Surf.Metal).Push().Move(0, 3.28f, 0).Ball(.13f, 0xFFC93A, 9).Pop(); m.Skin(Surf.Cloth);
+            const int n = 6; for (int f = 0; f < 2; f++) for (int i = 0; i < n; i++)
+            {
+                float a = i / (float)n, b = (i + 1) / (float)n; Vector3 P(float t, float y) => new Vector3(.05f + t * 1.7f, 3.1f - .15f * t - y * (1 - t * .75f), .10f * M.Sin(t * 6)); int col = i % 2 == 0 ? c : d; int s0 = (int)(a * 31), s1 = (int)(b * 31); var nr = new Vector3(0, .35f, f == 0 ? -1 : 1); nr = M.Norm(nr);
+                int q0 = m.Raw(P(a, 0), nr, col, new Vector2(a, 0), s0), q1 = m.Raw(P(b, 0), nr, col, new Vector2(b, 0), s1), q2 = m.Raw(P(b, 1.05f), nr, col, new Vector2(b, .5f), s1), q3 = m.Raw(P(a, 1.05f), nr, col, new Vector2(a, .5f), s0); m.T.AddRange(f == 0 ? new[] { q0, q1, q2, q0, q2, q3 } : new[] { q0, q2, q1, q0, q3, q2 });
+            }
+            return m;
+        }
+        /// <summary>Wooden steps where animals stand and cheer.</summary>
+        public static MeshData Stand()
+        {
+            var m = New(); for (int i = 0; i < 2; i++) { m.Skin(Surf.Planks).Push().Move(i * 3.4f, -.3f + i * .9f, 0).Box(3.4f, .5f, 17, 0xE0A864, .08f, 0xF2C684).Pop(); m.Skin(Surf.Cloth).Push().Move(i * 3.4f - 1.72f, -.32f + i * .9f, 0).Box(.06f, .5f, 17, Red, 0).Pop(); m.Skin(Surf.Paint); for (int k = 0; k < 14; k++) m.Push().Move(i * 3.4f - 1.77f, -.32f + i * .9f, -7.8f + k * 1.2f).Turn(45, 0, 0).Box(.05f, .28f, .28f, k % 2 == 0 ? Gold : Cream, 0).Pop(); }
+            m.Skin(Surf.Planks); for (int i = 0; i < 6; i++) m.Push().Move((i & 1) * 5 - .7f, -8.4f, (i / 2 - 1) * 7.5f).Cyl(.22f, .22f, 8.2f, 0x9A5E38, 8).Pop(); m.Skin(Surf.Paint); return m;
         }
 
         static void Zebra(MeshData m)
@@ -252,9 +294,9 @@ namespace BallGame.Core
         public static MeshData LanternPiece() { var m = New(); m.Lathe(new[] { new Vector2(0, -.5f), new Vector2(.3f, -.45f), new Vector2(.3f, -.35f), new Vector2(.24f, -.3f), new Vector2(.36f, 0), new Vector2(.24f, .3f), new Vector2(.32f, .35f), new Vector2(.12f, .55f), new Vector2(0, .58f) }, 12, (i, s) => i == 3 || i == 4 ? (s % 3 == 0 ? 0xE08A10 : 0xFFF0A0) : 0xC96A12); m.Push().Move(0, .66f, 0).Turn(90, 0, 0).Ring(.12f, .03f, 0xC96A12, 12, 5).Pop(); return m; }
         public static MeshData FinishArch()
         {
-            var m = New(); for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 6; i++) m.Push().Move(s * 3.9f, -1 + i, 0).Cyl(.3f, .3f, 1, (i & 1) == 0 ? Red : Cream, 10).Pop();
-            m.Push().Move(0, 4.9f, 0).Box(8.8f, 1.3f, .4f, Red, .08f).Pop(); for (int f = -1; f <= 1; f += 2) for (int i = 0; i < 16; i++) for (int j = 0; j < 2; j++) m.Push().Move(-4.125f + i * .55f, 4.4f + j * 1f, f * .21f).Box(.52f, .26f, .02f, ((i + j) & 1) == 0 ? Cream : Ink, 0).Pop();
-            for (int s = -1; s <= 1; s += 2) m.Push().Move(s * 3.9f, 5.8f, 0).Ball(.42f, Gold, 10).Pop(); return m;
+            var m = New(); for (int s = -1; s <= 1; s += 2) { for (int i = 0; i < 9; i++) m.Push().Move(s * 3.9f, -1 + i, 0).Cyl(.36f, .36f, 1, (i & 1) == 0 ? Red : Cream, 16).Pop(); m.Skin(Surf.Metal); for (int i = 0; i < 8; i++) m.Push().Move(s * 3.9f, i, 0).Ring(.36f, .06f, 0xFFC93A, 16, 6).Pop(); m.Skin(Surf.Paint); }
+            m.Push().Move(0, 8.1f, 0).Box(8.8f, 1.3f, .4f, Red, .08f).Pop(); for (int f = -1; f <= 1; f += 2) for (int i = 0; i < 16; i++) for (int j = 0; j < 2; j++) m.Push().Move(-4.125f + i * .55f, 7.6f + j * 1f, f * .21f).Box(.52f, .26f, .02f, ((i + j) & 1) == 0 ? Cream : Ink, 0).Pop();
+            for (int s = -1; s <= 1; s += 2) m.Skin(Surf.Metal).Push().Move(s * 3.9f, 9.0f, 0).Ball(.5f, 0xFFC93A, 16).Pop(); return m;
         }
     }
 }

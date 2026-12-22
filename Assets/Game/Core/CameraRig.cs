@@ -1,31 +1,71 @@
+using System;
 using System.Numerics;
 
 namespace BallGame.Core
 {
-    /// <summary>The follow camera: behind and above the ball, turning smoothly with the track.</summary>
+    /// <summary>The follow camera: low behind the ball, leaning into turns, wider when fast. It flies in at the start and circles the ball after a win.</summary>
     public sealed class CameraRig
     {
-        public Vector3 Pos, Look; public float Fov = 58f, Shake;
-        Vector3 _dir = Vector3.UnitZ, _focus; float _t; bool _set;
-        public float Back = 6.6f, Up = 4.3f, Ahead = 5.5f;
+        public Vector3 Pos, Look, UpDir = Vector3.UnitY; public float Fov = 58f, Shake;
+        Vector3 _dir = Vector3.UnitZ, _focus; float _t, _lean, _dip, _orbit, _intro = 1, _hold, _slow, _pace = 1; bool _set;
+        public float Back = 6.1f, Up = 3.7f, Ahead = 6.2f;
 
-        public void Snap() => _set = false;
+        /// <summary>Starts again right behind the ball. With intro the camera first flies in from the front.</summary>
+        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _hold = _slow = Shake = 0; _pace = 1; }
+
+        /// <summary>How fast the game should run right now, from real time. Hits freeze it for a moment, big jumps slow it down.</summary>
+        public float Pace(float dt)
+        {
+            if (_hold > 0) { _hold -= dt; _pace = .06f; return _pace; }
+            float want = 1; if (_slow > 0) { _slow -= dt; want = .38f; }
+            return _pace = want < _pace ? want : _pace + (want - _pace) * (1 - M.Exp(-dt * 7f));
+        }
+        /// <summary>Reacts to what just happened. Bigger hits shake more.</summary>
+        public void On(in SimEvent e)
+        {
+            switch (e.Kind)
+            {
+                case Ev.Hit: Shake = M.Clamp(.5f + e.Amount * .06f, .6f, 1.5f); _hold = M.Clamp(e.Amount * .006f, .03f, .085f); break;
+                case Ev.Bump: Shake = Math.Max(Shake, .4f); break;
+                case Ev.Land: if (e.Amount > 4) { _dip = Math.Min(1, e.Amount / 14); Shake = Math.Max(Shake, _dip * .5f); } break;
+                case Ev.ShieldBreak: Shake = .8f; _hold = .05f; break;
+                case Ev.Caught: Shake = 1.7f; _hold = .1f; break;
+                case Ev.Finish: _slow = .55f; break;
+                case Ev.PadLand: Shake = 1.1f; _dip = 1; _hold = .06f; _slow = .5f; break;
+            }
+        }
+
         public void Update(Sim s, Vector3 ball, float dt)
         {
-            float a = s.Ball.S; var want = M.Norm(s.Level.At(a + 7).P - s.Level.At(a - 1).P); want.Y *= 0.55f; want = M.Norm(want);
+            float a = s.Ball.S; var want = M.Norm(s.Level.At(a + 8).P - s.Level.At(a - 1).P); want.Y *= 0.6f; want = M.Norm(want);
             var focus = ball; _t += dt;
             // Small hops should not shake the view, and a falling ball leaves the view.
             if (!_set) { _dir = want; _focus = focus; _set = true; }
             if (s.State == SimState.Fell) { focus = _focus + (ball - _focus) * new Vector3(0.6f, 0.12f, 0.6f); }
-            _dir = M.Norm(Vector3.Lerp(_dir, want, 1 - M.Exp(-dt * 3.2f)));
+            var before = _dir; _dir = M.Norm(Vector3.Lerp(_dir, want, 1 - M.Exp(-dt * 3.6f)));
             _focus.X += (focus.X - _focus.X) * (1 - M.Exp(-dt * 10f)); _focus.Z += (focus.Z - _focus.Z) * (1 - M.Exp(-dt * 22f));
             _focus.Y += (focus.Y - _focus.Y) * (1 - M.Exp(-dt * (M.Abs(focus.Y - _focus.Y) > 2f ? 12f : 7f)));
-            float speed = s.Ball.V.Length(), fov = 56f + M.Clamp((speed - 8f) * 0.7f, 0, 11f); if (s.BoostT > 0) fov += 5;
-            Fov += (fov - Fov) * (1 - M.Exp(-dt * 3f));
-            bool chase = s.BossOn; float back = Back + (chase ? 7f : 0) + (s.State == SimState.Jumping ? 1.5f : 0), up = Up + (chase ? 4.2f : 0) + (s.State == SimState.Jumping ? 1.2f : 0);
-            var flat = M.Norm(new Vector3(_dir.X, 0, _dir.Z));
-            Pos = _focus - _dir * back + Vector3.UnitY * up; Look = _focus + flat * Ahead + Vector3.UnitY * (_dir.Y * Ahead + 0.4f);
-            if (Shake > 0.001f) { Pos += new Vector3(M.Sin(_t * 71), M.Sin(_t * 83), 0) * (Shake * 0.22f); Shake *= M.Exp(-dt * 7f); }
+            float speed = s.Ball.V.Length(), fast = M.Clamp01((speed - 7f) / 11f), fov = 55f + 15f * fast; if (s.BoostT > 0) fov += 7; if (s.State == SimState.Won) fov = 52;
+            Fov += (fov - Fov) * (1 - M.Exp(-dt * 3.5f));
+            bool chase = s.BossOn, jump = s.State == SimState.Jumping; float back = Back + (chase ? 7.4f : 0) + (jump ? 1.8f : 0) - fast * .5f, up = Up + (chase ? 4.8f : 0) + (jump ? 1.6f : 0) - fast * .25f;
+            var flat = M.Norm(new Vector3(_dir.X, 0, _dir.Z)); var side = Vector3.Cross(Vector3.UnitY, flat);
+            // Lean into the turn and a little with the ball.
+            float turn = dt > 1e-4f ? Vector3.Dot(_dir - before, side) / dt : 0, lean = s.State == SimState.Rolling ? M.Clamp(turn * .16f + Vector3.Dot(s.Ball.V, side) * .006f, -.10f, .10f) : 0; _lean += (lean - _lean) * (1 - M.Exp(-dt * 4f));
+            _dip *= M.Exp(-dt * 6f); float dip = _dip * M.Sin(Math.Min(1, (1 - _dip) * 2.2f) * M.PI) * .5f;
+            Pos = _focus - _dir * back + Vector3.UnitY * (up - dip); Look = _focus + flat * Ahead + Vector3.UnitY * (_dir.Y * Ahead + 0.7f - dip * .5f);
+            if (s.State == SimState.Won)
+            {
+                // A slow circle around the ball, so that the cheering animals come into view.
+                _orbit += dt; float k = M.Smooth(_orbit / 1.4f), w = k * (.95f + _orbit * .22f); var d = flat * M.Cos(w) + side * M.Sin(w); Pos = Vector3.Lerp(Pos, _focus - d * 8.4f + Vector3.UnitY * 3.6f, k); Look = Vector3.Lerp(Look, _focus + Vector3.UnitY * .55f + d * 1.5f, k);
+            }
+            else _orbit = 0;
+            if (_intro < 1)
+            {
+                // Flies in over the track. The first swipe makes it hurry.
+                _intro = Math.Min(1, _intro + dt * (s.State == SimState.Ready ? .5f : 2.4f)); float k = 1 - M.Smooth(_intro); var f = s.Level.At(a + 30 * k); Pos = Vector3.Lerp(Pos, f.P + side * (7f * k) + Vector3.UnitY * (4f + 7 * k) - flat * 5, k > .999f ? 1 : M.Smooth(k * 1.3f)); Look = Vector3.Lerp(Look, _focus + flat * (6 + 34 * k), M.Smooth(k));
+            }
+            UpDir = M.Norm(Vector3.UnitY + side * _lean);
+            if (Shake > 0.001f) { float q = Shake * Shake * .16f + Shake * .06f; Pos += (side * M.Sin(_t * 71) + Vector3.UnitY * M.Sin(_t * 83)) * q; UpDir = M.Norm(UpDir + side * (M.Sin(_t * 57) * Shake * .012f)); Shake *= M.Exp(-dt * 6f); }
         }
     }
 }
