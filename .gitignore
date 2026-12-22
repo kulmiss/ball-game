@@ -1,0 +1,22 @@
+# Unity
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/Builds/
+/obj/
+*.csproj.user
+/*.csproj
+*.sln
+*.slnx
+# Tools
+tools/**/bin/
+tools/**/obj/
+# Secrets: never commit
+*.keystore
+*.jks
+*.p12
+secrets*
+google-services.json
+# Assets that may not be shared
+/Assets/ThirdPartyLocal/
