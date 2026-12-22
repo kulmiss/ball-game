@@ -25,3 +25,4 @@ tools/web/wwwroot/look/
 # Unity scratch files
 /.utmp/
 /build/
+*.whl
