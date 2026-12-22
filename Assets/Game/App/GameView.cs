@@ -34,7 +34,7 @@ namespace BallGame
         ParticleSystem Particles(string n, float size, float life, float speed, float gravity)
         {
             var g = New(n, transform).gameObject; var p = g.AddComponent<ParticleSystem>(); p.Stop(); var m = p.main; m.playOnAwake = false; m.loop = false; m.simulationSpace = ParticleSystemSimulationSpace.World; m.startSize = new ParticleSystem.MinMaxCurve(size * .6f, size); m.startLifetime = new ParticleSystem.MinMaxCurve(life * .6f, life); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * .4f, speed); m.gravityModifier = gravity; m.maxParticles = 160;
-            var e = p.emission; e.enabled = false; var s = p.shape; s.shapeType = ParticleSystemShapeType.Sphere; s.radius = 0.2f; var z = p.sizeOverLifetime; z.enabled = true; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0)); var r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = _fx; r.shadowCastingMode = ShadowCastingMode.Off; return p;
+            var e = p.emission; e.enabled = false; var s = p.shape; s.shapeType = ParticleSystemShapeType.Sphere; s.radius = 0.2f; var z = p.sizeOverLifetime; z.enabled = true; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0)); var r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = _fx; r.maxParticleSize = .06f; r.shadowCastingMode = ShadowCastingMode.Off; return p;
         }
         public void Burst(Vector3 p, int color, int n) { _spark.transform.position = p; var e = new ParticleSystem.EmitParams { startColor = UnityBridge.Rgb(color), applyShapeToPosition = true }; _spark.Emit(e, n); }
         public void Cheer(Vector3 p) { _confetti.transform.position = p + Vector3.up; int[] c = { 0xFFC421, 0xD8303A, 0x1F9A50, 0x1766C2, 0xF0458A }; foreach (int k in c) _confetti.Emit(new ParticleSystem.EmitParams { startColor = UnityBridge.Rgb(k), applyShapeToPosition = true }, 16); }
@@ -81,7 +81,7 @@ namespace BallGame
             if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.Time * 85);
             foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, Time.time, _parts); float far = Cam.transform.position.z + _haze; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
             foreach (var q in _parts) Place(q); foreach (var g in _groups.Values) for (int i = g.Used; i < g.Items.Count; i++) if (g.Items[i].gameObject.activeSelf) g.Items[i].gameObject.SetActive(false);
-            if (dt > 0 && Sim.State == SimState.Rolling && Sim.Ball.Grounded && (_dustT += dt * Sim.Ball.V.Length() * 2.6f) > 1) { _dustT = 0; if (Sim.Ball.V.Length() > 6) Puff(p.U(), 1); }
+            if (dt > 0 && Sim.State == SimState.Rolling && Sim.Ball.Grounded && (_dustT += dt * Sim.Ball.V.Length() * 2.6f) > 1) { _dustT = 0; if (Sim.Ball.V.Length() > 6) { _dust.transform.position = p.U() + new Vector3(Random.value < .5f ? -.34f : .34f, -.3f, 0); var q = _dustC; q.a = 66; _dust.Emit(new ParticleSystem.EmitParams { startColor = q, startSize = .3f, applyShapeToPosition = true }, 1); } }
             if (dt > 0 && (_airT += dt * 14) > 1) { _airT = 0; _air.transform.position = p.U() + new Vector3(Random.Range(-11f, 11f), Random.Range(1f, 7f), Random.Range(4f, 30f)); _air.Emit(new ParticleSystem.EmitParams { startColor = new Color32(255, 243, 184, 230), applyShapeToPosition = true }, 1); }
             if (dt > 0 && Sim.State == SimState.Won && (_partyT += dt * 5) > 1)
             {

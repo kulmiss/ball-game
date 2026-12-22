@@ -23,6 +23,9 @@ namespace BallGame.Core
         public Surf Surf = Surf.Paint; public int Sway;
         public MeshData Skin(Surf s, int sway = 0) { Surf = s; Sway = sway; return this; }
 
+        /// <summary>Sway 1 does not move. It means that the surface shines by itself, like a lit window.</summary>
+        public const int Glow = 1;
+
         Matrix4x4 _m = Matrix4x4.Identity; readonly Stack<Matrix4x4> _st = new Stack<Matrix4x4>();
         public MeshData Push() { _st.Push(_m); return this; }
         public MeshData Pop() { _m = _st.Pop(); return this; }

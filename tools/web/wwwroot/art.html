@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><canvas id="c"></canvas><canvas id="d"></canvas><script type="module">
 // Renders the pictures that the Unity project uses: ball icons, map islands, coin, app icon.
-import { make, api, THREE, geo } from './view.js'; const S = make(document.getElementById('c'), true); S.load(1); S.r.shadowMap.enabled = false;
-const sc = new THREE.Scene(), root = new THREE.Group(); root.scale.z = -1; sc.add(root); sc.add(new THREE.HemisphereLight(0xffffff, 0xd8b090, 2.1)); const l = new THREE.DirectionalLight(0xfff4e0, 2.1); l.position.set(-2, 4, 4); sc.add(l); const mat = new THREE.MeshLambertMaterial({ vertexColors: true }); const cam = new THREE.PerspectiveCamera(28, 1, .1, 200);
+import { make, api, THREE, geo, dress } from './view.js'; const S = make(document.getElementById('c'), true); S.load(1); S.r.shadowMap.enabled = false;
+const sc = new THREE.Scene(), root = new THREE.Group(); root.scale.z = -1; sc.add(root); sc.add(new THREE.HemisphereLight(0xffffff, 0xd8b090, 1.7)); const l = new THREE.DirectionalLight(0xfff4e0, 2.3); l.position.set(-2, 4, 4); sc.add(l); const mat = dress(new THREE.MeshLambertMaterial({ vertexColors: true })); const cam = new THREE.PerspectiveCamera(28, 1, .1, 200);
 const shot = () => { S.r.setClearColor(0, 0); S.r.render(sc, cam); return S.r.domElement.toDataURL('image/png'); };
 const faces = [16,17,18,21,22,27,28,30], setBall = (i, hd) => { root.clear(); S.ball(i, hd); const g = S.ballMesh.parent; g.position.set(0, 0, 0); g.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)); S.ballMesh.castShadow = false; const f = faces.includes(i); root.rotation.set(f ? .06 : .3, f ? .32 : -.42, f ? 0 : .22); root.add(g); };
 window.ballIcon = i => { S.size(192, 192); setBall(i); cam.position.set(0, .05, i === 28 ? 3.45 : 3.05); cam.lookAt(0, .05, 0); return shot(); };

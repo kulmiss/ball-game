@@ -203,7 +203,7 @@ namespace BallGame.Core
         public override void Parts(float t, List<Part> o) => o.Add(new Part(MeshId.Platform, Pos(t), F.Rot, new Vector3(2 * W, 0.6f, Len)));
     }
 
-    /// <summary>A sailing boat beside the track whose pole sweeps over it.</summary>
+    /// <summary>A wooden tower beside the track whose pole sweeps over it.</summary>
     public sealed class BoatBoom : Obstacle
     {
         readonly float _len;
@@ -226,7 +226,7 @@ namespace BallGame.Core
         public override void Step(float t, float dt, in Ball b) { Pose(t, out var p, out var q); Shapes[0].Set(p, q); }
         public override void Parts(float t, List<Part> o)
         {
-            o.Add(new Part(MeshId.Boat, F.At(Side * (W + 2.2f), -1.2f + 0.12f * M.Sin(t * 1.7f)), F.Rot, new Vector3(Side, 1, 1)));
+            o.Add(new Part(MeshId.Boat, F.At(Side * (W + 2.2f), -1.2f), M.AxisAngle(Vector3.UnitY, (float)System.Math.Atan2(F.F.X, F.F.Z)), new Vector3(Side, 1, 1)));
             Pose(t, out var p, out var q);
             o.Add(new Part(MeshId.Boom, p, q, new Vector3(_len, 1, 1)));
         }

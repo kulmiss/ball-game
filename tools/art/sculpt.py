@@ -110,7 +110,7 @@ def leaves(m, count, size, col, lift=.0):
         p, d = m["v"][i], m["n"][i]
         if d[1] < -.35: continue
         s = np.cross(d, rng.normal(size=3)); s /= np.linalg.norm(s) + 1e-9; q = np.cross(d, s); L = size * rng.uniform(.7, 1.3); o = p - d * size * .25; out = d * .75 + q * rng.uniform(-.7, .7) + V(0, lift, 0); b = len(v)
-        k = np.clip(m["c"][i] * rng.uniform(.9, 1.22) + rgb(col) * .06, 0, 255); v += [o - s * L * .42, o + out * L, o + s * L * .42]; n += [d] * 3; c += [k * .82, k * 1.12, k * .9]; u += [m["u"][i]] * 3; a += [int(m["a"][i]) | 12, LEAF * 32 + 26, int(m["a"][i]) | 12]; t += [[b, b + 1, b + 2], [b, b + 2, b + 1]]
+        k = np.clip(m["c"][i] * rng.uniform(.88, 1.06) + rgb(col) * .02, 0, 255); v += [o - s * L * .42, o + out * L * .8, o + s * L * .42]; n += [d] * 3; c += [k * .92, k * 1.04, k * .95]; u += [m["u"][i]] * 3; a += [int(m["a"][i]) | 12, LEAF * 32 + 26, int(m["a"][i]) | 12]; t += [[b, b + 1, b + 2], [b, b + 2, b + 1]]
     return join(m, dict(v=np.array(v), n=np.array(n), c=np.clip(np.array(c), 0, 255), u=np.array(u), a=np.array(a), t=np.array(t)))
 
 
@@ -184,6 +184,68 @@ def bird():
         for s, q in ((-1, "l"), (1, "r")): add(f"{n}_wing{q}", mesh(Clay(.06).ball((s*.38, .02, .02), (.36, .028, .15), c).ball((s*.68, .02, -.06), (.24, .022, .1), 0x4A4458), 70, 60))
 
 
+def camel():
+    y, d, l = 0xDDA35E, 0xB97C40, 0xF3CF98
+    body = Clay(.3).ball((0, 1.75, -.15), (.5, .52, 1.0), y).ball((0, 2.3, -.2), (.34, .5, .42), d).ball((0, 1.8, .55), (.42, .48, .42), y).ball((0, 1.7, -.85), (.44, .46, .4), y); legs = {}
+    for n, x, z in (("fl", -.27, .52), ("fr", .27, .52), ("bl", -.27, -.82), ("br", .27, -.82)): legs[n] = Clay(.1).limb((x, 1.65, z), (x, .85, z), .2, .12, y).limb((x, .85, z), (x, .2, z), .13, .09, l).limb((x, .16, z), (x, .07, z + .05), .1, .17, d)
+    neck = Clay(.18).limb((0, 1.95, .6), (0, 1.75, 1.15), .3, .24, y).limb((0, 1.75, 1.15), (0, 2.85, 1.55), .24, .17, y); head = Clay(.14).ball((0, 2.98, 1.68), (.24, .24, .28), y).limb((0, 2.94, 1.8), (0, 2.8, 2.15), .19, .16, l).ball((0, 2.78, 2.22), (.18, .14, .13), l)
+    head.both(lambda s: head.ball((s*.2, 3.2, 1.55), (.07, .13, .06), y, .05).ball((s*.07, 2.85, 2.33), .03, 0x5A3020, .01)); tail = Clay(.05).limb((0, 1.9, -1.15), (0, 1.15, -1.35), .05, .035, y).ball((0, 1.05, -1.37), (.08, .16, .08), d); wh = Clay(.2); wh.items = body.items + neck.items + sum((q.items for q in legs.values()), [])
+    cloth = Clay(.1).ball((0, 1.95, -.2), (.56, .5, .55), 0xD8303A); fringe = lambda P, C, n: np.where((np.sin(P[:, 1:2] * 24) > .2), rgb(0xFFC421), C)
+    add("cam_body", join(mesh(body, 620, whole=wh), mesh(cloth, 260, paint=fringe, surf=CLOTH))); [add("cam_" + n, mesh(q, 170, whole=wh)) for n, q in legs.items()]; add("cam_neck", mesh(neck, 300, 80, whole=wh)); add("cam_head", eyes(mesh(head, 460, 90), .19, 3.04, 1.8, .095)); add("cam_tail", mesh(tail, 70, 46))
+
+
+def ape(pre, f, skin, belly, big):
+    """A monkey, or a gorilla when big is above zero."""
+    b = big; body = Clay(.2).ball((0, .95, 0), (.40 + .28*b, .48 + .1*b, .36 + .16*b), f).ball((0, .62, 0), (.38 + .12*b, .32, .36 + .1*b), f).ball((0, .85, .16 + .12*b), (.29 + .15*b, .38, .26), belly)
+    head = Clay(.16).ball((0, 1.62 + .06*b, .04 + .1*b), (.40, .38 + .06*b, .38), f).ball((0, 1.56, .24 + .12*b), (.31, .27, .22), skin).ball((0, 1.47, .38 + .14*b), (.2, .14, .14), skin); head.both(lambda s: head.ball((s*.42, 1.64, .02), (.09, .15 - .05*b, .13 - .04*b), skin, .05).ball((s*.05, 1.51, .52 + .14*b), .022, 0x4A2A1E, .01)); head.limb((-.08, 1.41, .49 + .14*b), (.08, 1.41, .49 + .14*b), .016, .016, 0x7A3A2E, .01)
+    wh = Clay(.2); wh.items = body.items + head.items; add(pre + "_body", mesh(body, 420, whole=wh)); add(pre + "_head", eyes(mesh(head, 620, 90, whole=wh), .14, 1.68, .37 + .13*b, .095, .25))
+    for s, n in ((-1, "l"), (1, "r")):
+        x = s * (.38 + .27*b); add(f"{pre}_arm{n}", mesh(Clay(.08).limb((x, 1.2, 0), (x + s*.1, .8, .05), .13 + .08*b, .11 + .06*b, f).limb((x + s*.1, .8, .05), (x + s*.08, .42, .12), .1 + .06*b, .09 + .06*b, f).ball((x + s*.08, .34, .14), .11 + .04*b, skin), 190, 60))
+        x = s * .2; add(f"{pre}_{'b' + n}", mesh(Clay(.08).limb((x, .55, 0), (x + s*.04, .15, .05), .15 + .05*b, .11 + .04*b, f).ball((x + s*.04, .08, .14), (.12, .08, .19), skin), 150, 56))
+    if not b: pts = [(0, .6, -.3), (0, .5, -.62), (0, .72, -.88), (0, 1.1, -.92), (0, 1.32, -.76)]; t = Clay(.05); [t.limb(pts[i], pts[i+1], .07, .065, f) for i in range(4)]; add(pre + "_tail", mesh(t, 130, 60))
+
+
+def seaside():
+    p, d = 0xFF8FA8, 0xE85C84; body = Clay(.12).ball((0, 1.32, 0), (.3, .29, .46), p).ball((0, 1.36, -.42), (.18, .14, .26), d); wing = lambda P, C, n: np.where(((np.abs(P[:, 0:1]) > .22) & (P[:, 1:2] > 1.25)), rgb(0xF56A8C), C); add("fla_body", mesh(body, 260, paint=wing))
+    for n, x in (("bl", -.1), ("br", .1)): add("fla_" + n, mesh(Clay(.03).limb((x, 1.15, 0), (x, .62, -.05), .04, .03, d).ball((x, .6, -.05), .045, d).limb((x, .6, -.05), (x, .06, 0), .03, .028, d).ball((x, .04, .07), (.08, .03, .12), d), 90, 60))
+    pts = [V(0, 1.42, .36), V(0, 1.62, .62), V(0, 1.95, .6), V(0, 2.22, .46), V(0, 2.45, .5)]; neck = Clay(.06); [neck.limb(pts[i], pts[i+1], .095 - i*.012, .085 - i*.012, p) for i in range(4)]; neck.ball((0, 2.5, .56), (.12, .12, .15), p).limb((0, 2.48, .66), (0, 2.36, .84), .06, .045, 0xFFE8D8, .02).limb((0, 2.36, .84), (0, 2.27, .85), .045, .02, 0x33262A, .02); add("fla_neck", eyes(mesh(neck, 420, 90), .095, 2.53, .6, .045))
+    b, w = 0x4E8FC7, 0xEAF6FF; body = Clay(.2).ball((0, 0, .1), (.36, .38, 1.0), b).ball((0, -.12, .25), (.28, .27, .8), w).ball((0, .06, .95), (.27, .27, .32), b).limb((0, -.03, 1.15), (0, -.05, 1.5), .13, .08, b, .1).limb((0, .3, -.05), (0, .68, -.35), .13, .03, b, .1); body.both(lambda s: body.limb((s*.28, -.12, .35), (s*.68, -.32, .02), .11, .03, b, .08)); add("dol_body", eyes(mesh(body, 620, 80), .22, .08, 1.08, .065)); tail = Clay(.1).limb((0, 0, -.7), (0, .03, -1.45), .23, .08, b); tail.both(lambda s: tail.limb((0, .03, -1.4), (s*.45, .05, -1.72), .09, .04, b, .08)); add("dol_tail", mesh(tail, 220, 60))
+
+
+def palms():
+    for v in range(2):
+        lean = (1.2, -.7)[v]; H = (5.2, 4.2)[v]; pts = [V(lean * (k/6)**2, H * k/6 - .2, 0) for k in range(7)]; t = Clay(.05); [t.limb(pts[i], pts[i+1], .27 - i*.022, .235 - i*.022, 0xB98B5C) for i in range(6)]; rings = lambda P, C, n: C * (1 - .25 * (np.sin(P[:, 1:2] * 15) > .55)); top = pts[-1]; m = [mesh(t, 260, 90, bump=lambda Q: .018 * np.sin(Q[..., 1] * 15), paint=rings, surf=ROCK, whole=t)]
+        for i in range(3): a = i * 2.1 + .5; m.append(blob(top + V(np.cos(a)*.24, -.22, np.sin(a)*.24), .19, 0x7A4A26, 7, 5))
+        vv, n, c, u, aa, tt = [], [], [], [], [], []
+        for i in range(10):
+            az = i * 2*np.pi/10 + .2*v; droop = (.55, .95)[i % 2]; L = (2.9, 2.5)[i % 2]; f = V(np.sin(az), 0, np.cos(az)); r = V(f[2], 0, -f[0]); g = rgb((0x58B04A, 0x3F9A44)[i % 2]); b0 = len(vv)
+            for k in range(7):
+                q = k / 6; mid = top + f * L * q * (1 - .16*q) + V(0, .55*np.sin(q*2.2) - droop*2.0*q*q, 0); w = .5 * np.sin(np.pi * min(1, q*.9 + .12)) + .02; col = np.clip(g * (.75 + .45*q) + rgb(0xFFE36A) * .12 * q, 0, 255); sw = LEAF*32 + int(4 + 24*q)
+                for side in (-1, 0, 1): vv.append(mid + r*side*w + V(0, -.32*w*abs(side), 0)); n.append((V(0, 1, 0) + r*side*.5) / 1.118); c.append(col * (1.1 if side == 0 else .92)); u.append([side*.5, q*2]); aa.append(sw)
+            for k in range(6):
+                for side in range(2): a, b_, c_, d = b0 + k*3 + side, b0 + k*3 + 3 + side, b0 + k*3 + 4 + side, b0 + k*3 + 1 + side; tt += [[a, b_, c_], [a, c_, b_], [a, c_, d], [a, d, c_]]
+        m.append(dict(v=np.array(vv), n=np.array(n), c=np.clip(np.array(c), 0, 255), u=np.array(u), a=np.array(aa), t=np.array(tt))); add(f"palm{v}", join(*m))
+def isle(P, C, n): k = np.clip((P[:, 1:2] - .12) * 5, 0, 1); g = np.clip((P[:, 1:2] - .75) * 3, 0, 1); return (rgb(0xE8C98A) * (1 - k) + rgb(0xFFEBB8) * k) * (1 - g) + rgb(0x8CC152) * g
+def islands():
+    c = Clay(1.2).ball((0, -.7, 0), (5.2, 1.7, 4.4), 0xFFEBB8).ball((1.5, -.2, -.6), (2.4, 1.4, 2.0), 0xFFEBB8); add("island", mesh(c, 420, 60, bump=lambda Q: .12 * wave(Q, V(.9, .4, 1.1)), paint=isle, surf=ROCK, uvscale=.3))
+    c = Clay(.6).limb((0, -2, 0), (.2, 3.2, .1), 2.0, 1.2, 0xD9A878).limb((1.7, -2, .6), (1.5, 1.5, .4), 1.2, .8, 0xD9A878).ball((.2, 3.5, .1), (1.5, .6, 1.4), 0x7DB648)
+    add("seastack", mesh(c, 520, 64, bump=lambda Q: .13 * np.sin(Q[..., 1] * 3.2 + np.sin(Q[..., 0])) + .1 * wave(Q, V(1.6, .7, 2)), paint=lambda P, C, n: np.where(n[:, 1:2] * .6 + (P[:, 1:2] - 3) * .8 > .55, rgb(0x86BE4C), C * (1 - .2 * (np.sin(P[:, 1:2] * 3.2 + np.sin(P[:, 0:1])) > .3))), surf=ROCK, uvscale=.4, ao=.5))
+def snowland():
+    def snow(at, base): return lambda P, C, n: np.where(n[:, 1:2] > at, rgb(0xFBFDFF) - 16 * (1 - n[:, 1:2]) * V(1.6, 1, .3), rgb(base) * (.72 + .3 * np.clip(P[:, 1:2] / 4, 0, 1)))
+    for v in range(2):
+        H = (4.6, 3.8)[v]; m = [mesh(Clay(.1).limb((0, -.3, 0), (0, 1.2, 0), .26, .2, 0x8A5E3E), 60, 40, surf=ROCK)]
+        for i in range(4):
+            y = .8 + i * (H - 1) / 4; r = 1.55 - i * .36; vv, n, c, u, a, t = [], [], [], [], [], []; A = 11; turn = i * .4 + v
+            for k, (rr, yy, col) in enumerate(((0, .02, 0x1E5F50), (r, -.14, 0x246B58), (r, -.14, 0x2F8468), (r * .97, .02, 0x3E9C7C), (r * .60, .55, 0x4FAE8C), (r * .56, .60, 0xF4FAFF), (.02, 1.5, 0xFFFFFF))):
+                for s in range(A + 1): q = s * 2*np.pi/A + turn; wob = 1 + .14 * ((s % 2) * 2 - 1) * (k in (1, 2, 3)); drip = -.13 * (s % 2) * (k in (1, 2, 3)); vv.append(V(np.sin(q)*rr*wob, y + yy + drip, np.cos(q)*rr*wob)); d = V(np.sin(q), (.55, -.9)[k < 2], np.cos(q)); n.append(d / np.linalg.norm(d)); c.append(rgb(col)); u.append([s * .4, k * .4]); a.append((LEAF if col not in (0xF4FAFF, 0xFFFFFF) else PAINT) * 32)
+            for k in range(6):
+                for s in range(A): q = k * (A + 1) + s; t += [[q, q + A + 1, q + A + 2], [q, q + A + 2, q + 1]]
+            vv, n, t = np.array(vv), np.array(n), np.array(t); g = np.cross(vv[t[:, 1]] - vv[t[:, 0]], vv[t[:, 2]] - vv[t[:, 0]]); mid = vv[t].mean(1) - V(0, y + .45, 0); bad = np.einsum("ij,ij->i", g, mid) < 0; t[bad] = t[bad][:, ::-1]; keep = np.linalg.norm(g, axis=1) > 1e-6; m.append(dict(v=vv, n=n, c=np.array(c), u=np.array(u), a=np.array(a), t=t[keep]))
+        add(f"pine{v}", join(*m))
+    q = np.random.default_rng(77); c = Clay(.15); [c.ball((q.uniform(-.7, .7), q.uniform(.1, .5), q.uniform(-.5, .5)), q.uniform(.4, .75, 3), 0x8E9CC0) for _ in range(5)]; add("snowrock", mesh(c, 240, 48, bump=lambda Q: .1 * np.abs(wave(Q, V(3.1, 2, 1.4))), paint=snow(.45, 0x8E9CC0), surf=ROCK, uvscale=.6))
+    m = MODELS["arch"]; k = np.clip((m["n"][:, 1:2] - .35) * 4, 0, 1); lum = m["c"].mean(1, keepdims=True) / 190; add("icearch", {**m, "c": np.clip(rgb(0xB4E4FF) * (lum * .6 + .5) * (1 - k) + rgb(0xFCFEFF) * k, 0, 255), "a": np.full(len(m["v"]), PAINT * 32), "t": m["t"]})
+
+
 def lump(a, f): return lambda Q: a * wave(Q, V(f, f*.8, f*.3)) * wave(Q, V(-f*.3, f*.7, f), 1.3)
 def trees():
     for v in range(3):
@@ -223,4 +285,4 @@ def save():
     print(sum(len(m["t"]) for m in MODELS.values()), "triangles,", os.path.getsize(OUT) // 1024, "KB")
 
 
-if __name__ == "__main__": elephant(); giraffe(); zebra(); rhino(); bird(); trees(); save()
+if __name__ == "__main__": elephant(); giraffe(); zebra(); rhino(); bird(); trees(); camel(); ape('mon', 0x9A5A30, 0xF6CDA0, 0xF0C493, 0); ape('gor', 0x3E4356, 0x7C7F92, 0x565C74, 1); seaside(); palms(); islands(); snowland(); save()

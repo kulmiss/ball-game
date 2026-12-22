@@ -51,13 +51,13 @@ namespace BallGame.Tests
                     Assert.AreEqual(MeshId.Model, p.Mesh); Assert.GreaterOrEqual(p.Variant, 0, b + " has a missing part"); var m = ModelBank.Get(p.Variant); Assert.Greater(m.T.Count, 0);
                     foreach (var v in m.V) { var w = p.P + Vector3.Transform(v, p.Q); Assert.Less(w.Length(), 6.5f, b + " falls apart"); low = System.Math.Min(low, w.Y); }
                 }
-                if (b != Beast.Bird) { Assert.Greater(low, -.2f, b + " sinks"); Assert.Less(low, .35f, b + " floats"); }
+                if (b != Beast.Bird && b != Beast.Dolphin) { Assert.Greater(low, -.2f, b + " sinks"); Assert.Less(low, .35f, b + " floats"); }
             }
         }
         [Test] public void AnimalsKeepOffTheTrack()
         {
             LoadModels(); int seen = 0; var o = new List<Part>();
-            for (int n = 1; n <= 20; n++)
+            for (int n = 1; n <= 100; n += n < 20 ? 1 : 4)
             {
                 var lv = LevelBuilder.Build(n); var w = new WorldMesh(lv); foreach (var c in w.Animals) if (c.Habit == Habit.Graze || c.Habit == Habit.Wander) { seen++; foreach (var f in lv.Guide) { var d = f.P - c.Home; d.Y = 0; Assert.Greater(d.Length(), f.W + (c.Habit == Habit.Wander ? 3.4f : 1), $"level {n}: {c.Kind} on the track"); } }
                 var s = new Sim(lv); o.Clear(); Critters.Scene(s, w, 3, o); foreach (var p in o) Assert.IsFalse(float.IsNaN(p.P.X + p.P.Y + p.P.Z + p.Q.W), "level " + n);

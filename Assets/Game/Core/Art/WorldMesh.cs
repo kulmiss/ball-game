@@ -13,8 +13,9 @@ namespace BallGame.Core
         /// <summary>Animals that move. They are drawn every frame by Critters.Scene.</summary>
         public readonly List<Critter> Animals = new List<Critter>();
         readonly LevelData lv; readonly Theme th; Rng r;
-        /// <summary>The first world has the new, richer look. The others follow.</summary>
-        bool Rich => lv.World == 0 && ModelBank.Loaded;
+        /// <summary>True when the sculpted models are there. Without them the simple look is used.</summary>
+        bool Rich => ModelBank.Loaded;
+        bool HasRiver => lv.World == 0 || lv.World == 4;
         float[] _gy, _gx; int _placed; float _z0; int _nz;
 
         public WorldMesh(LevelData level) { lv = level; th = Theme.All[level.World]; r = new Rng((uint)level.Number * 31u + 7u); BuildTrack(); BuildGround(); BuildProps(); }
@@ -66,14 +67,16 @@ namespace BallGame.Core
                 if (Rich)
                 {
                     // Three strips of planks: darker beside the rails, as if the rail kept the light away. Now and then a painted band.
-                    m.Surf = Surf.Planks; top = Col.Mix(top, (i * 7 % 5) < 2 ? 0xFFE0A0 : 0xB8683A, (i * 13 % 7) * .035f); int band = b.Style == 0 ? ((int)b.S[i] + 9) % 28 : 9; if (band == 0 || band == 3) top = 0xD8382E; else if (band == 1 || band == 2) top = 0x128F84;
-                    float w0 = a.W - e, w1 = z.W - e, k0 = w0 - Math.Min(.8f, w0 * .4f), k1 = w1 - Math.Min(.8f, w1 * .4f); int edge = Col.Mix(top, 0x5A2A14, .42f); float[] x0 = { -w0, -k0, k0, w0 }, x1 = { -w1, -k1, k1, w1 };
+                    bool wood = th.Deck == Surf.Planks; m.Surf = b.Style == 0 ? th.Deck : Surf.Planks; if (wood) top = Col.Mix(top, (i * 7 % 5) < 2 ? 0xFFE0A0 : 0xB8683A, (i * 13 % 7) * .035f); int band = b.Style == 0 ? ((int)b.S[i] + 9) % 28 : 9; if (band == 0 || band == 3) top = th.BandA; else if (band == 1 || band == 2) top = th.BandB;
+                    float w0 = a.W - e, w1 = z.W - e, k0 = w0 - Math.Min(.8f, w0 * .4f), k1 = w1 - Math.Min(.8f, w1 * .4f); int edge = Col.Mix(top, th.Edge, .42f); float[] x0 = { -w0, -k0, k0, w0 }, x1 = { -w1, -k1, k1, w1 };
                     for (int q = 0; q < 3; q++)
                     {
                         int cl = q == 0 ? edge : top, cr = q == 2 ? edge : top; int p0 = m.Raw(a.At(x0[q], 0), a.U, cl, new Vector2(x0[q] * .5f, v0)), p1 = m.Raw(z.At(x1[q], 0), z.U, cl, new Vector2(x1[q] * .5f, v1)), p2 = m.Raw(z.At(x1[q + 1], 0), z.U, cr, new Vector2(x1[q + 1] * .5f, v1)), p3 = m.Raw(a.At(x0[q + 1], 0), a.U, cr, new Vector2(x0[q + 1] * .5f, v0));
                         m.T.AddRange(new[] { p0, p1, p2, p0, p2, p3 });
                     }
-                    if (band == 1 || band == 0 || band == 2) { m.Surf = Surf.Paint; int n = 5; for (int q = 0; q < n; q++) { float c = (q + .5f) / n * 2 - 1, h = .72f / n; var o = a.U * .012f; if (band == 1) { var lf = Vector3.Lerp(a.At((c - h) * w0, 0), z.At((c - h) * w1, 0), 1f) + o; var rt = z.At((c + h) * w1, 0) + o; var bk = a.At(c * w0, 0) + o; m.Face(bk, lf, rt, 0xFFC421); } else if (band == 2) { var lf = a.At((c - h) * w0, 0) + o; var rt = a.At((c + h) * w0, 0) + o; var fr = z.At(c * w1, 0) + o; m.Face(lf, fr, rt, 0xFFC421); } } }
+                    // The city track has two lines of light.
+                    if (lv.World == 3) { m.Skin(Surf.Paint, MeshData.Glow); var up = a.U * .014f; for (int q = -1; q <= 1; q += 2) { float g0 = q * (w0 - .30f), g1 = q * (w1 - .30f); int lc = q < 0 ? 0x35F0E6 : 0xFF58B0; m.Quad(a.At(g0 - .07f, 0) + up, z.At(g1 - .07f, 0) + up, z.At(g1 + .07f, 0) + up, a.At(g0 + .07f, 0) + up, lc, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero); } m.Skin(Surf.Paint); }
+                    if (band == 1 || band == 0 || band == 2) { m.Surf = Surf.Paint; int n = 5; for (int q = 0; q < n; q++) { float c = (q + .5f) / n * 2 - 1, h = .72f / n; var o = a.U * .012f; if (band == 1) { var lf = Vector3.Lerp(a.At((c - h) * w0, 0), z.At((c - h) * w1, 0), 1f) + o; var rt = z.At((c + h) * w1, 0) + o; var bk = a.At(c * w0, 0) + o; m.Face(bk, lf, rt, th.Gem); } else if (band == 2) { var lf = a.At((c - h) * w0, 0) + o; var rt = a.At((c + h) * w0, 0) + o; var fr = z.At(c * w1, 0) + o; m.Face(lf, fr, rt, th.Gem); } } }
                 }
                 else m.Quad(a.At(-a.W + e, 0), z.At(-z.W + e, 0), z.At(z.W - e, 0), a.At(a.W - e, 0), top);
                 m.Surf = Surf.Paint;
@@ -93,7 +96,7 @@ namespace BallGame.Core
                         if (Rich)
                         {
                             // Rounded wooden rail with the grain along it.
-                            m.Surf = Surf.Planks; Vector2 G(float l, float w) => new Vector2(l, .035f + w);
+                            m.Surf = th.Rail; Vector2 G(float l, float w) => new Vector2(l, .035f + w);
                             void W(Vector3 p, Vector3 q, Vector3 u, Vector3 v, int c, float w0, float w1) { if (s > 0) m.Quad(p, q, u, v, c, G(v0, w0), G(v1, w0), G(v1, w1), G(v0, w1)); else m.Quad(v, u, q, p, c, G(v0, w1), G(v1, w1), G(v1, w0), G(v0, w0)); }
                             W(A(a.W, 0), Z(z.W, 0), Z(z.W + .02f, rl1 * .8f), A(a.W + .02f, rl0 * .8f), Col.Dark(cc, .22f), 0, .05f); W(A(a.W + .02f, rl0 * .8f), Z(z.W + .02f, rl1 * .8f), Z(z.W + .1f, rl1), A(a.W + .1f, rl0), Col.Light(cc, .12f), .05f, .09f);
                             W(A(a.W + .1f, rl0), Z(z.W + .1f, rl1), Z(z.W + .27f, rl1), A(a.W + .27f, rl0), Col.Light(cc, .2f), .09f, .16f); W(A(a.W + .27f, rl0), Z(z.W + .27f, rl1), Z(z.W + th0, rl1 * .75f), A(a.W + th0, rl0 * .75f), cc, .16f, .2f); m.Surf = Surf.Paint; Q(A(a.W + th0, rl0 * .75f), Z(z.W + th0, rl1 * .75f), Z(z.W + th0, 0), A(a.W + th0, 0), Col.Dark(cc, .2f)); rl0 = rl1 = 0;
@@ -125,7 +128,7 @@ namespace BallGame.Core
         const float Water = -1.45f;
         float Height(float dx, float z, float baseY)
         {
-            if (Rich) { float d = M.Abs(dx - River(z)), dry = M.Smooth((d - 4.2f) / 5.5f); return M.Lerp(baseY - 2.7f, Land(dx, z, baseY), dry); }
+            if (Rich && HasRiver) { float d = M.Abs(dx - River(z)), dry = M.Smooth((d - 4.2f) / 5.5f); return M.Lerp(baseY - 2.7f, Land(dx, z, baseY), dry); }
             return Land(dx, z, baseY);
         }
         float Land(float dx, float z, float baseY)
@@ -135,7 +138,7 @@ namespace BallGame.Core
             switch (lv.World)
             {
                 case 1: case 3: return baseY;
-                case 4: return baseY + n * .8f + far * 14f;
+                case 4: return baseY + n * .8f + far * 9f;
                 default: return baseY + n * .55f + far * 5f;
             }
         }
@@ -171,15 +174,55 @@ namespace BallGame.Core
         /// <summary>Ground colour: golden grass with greener places and bare earth, without hard edges.</summary>
         int GroundColor(float x, float z, float dx)
         {
+            if (lv.World == 2)
+            {
+                float worn = M.Smooth(.5f + .8f * Wave(x, z, .07f, 1)), pale = Wave(x, z, .17f, 3) * .5f + .5f, weed = M.Smooth(Wave(x, z, .09f, 5) * 2.4f - 1.1f); int e = Col.Mix(0xE9AE70, 0xD08A52, worn); e = Col.Mix(e, 0xFFDFA8, pale * .4f); return Col.Mix(e, 0xA8AE4E, weed * .6f);
+            }
+            if (lv.World == 4)
+            {
+                float shade = M.Smooth(.5f + .7f * Wave(x, z, .06f, 2)), sun = Wave(x, z, .15f, 4) * .5f + .5f; int e = Col.Mix(0xF4F8FF, 0xD3E2F8, shade * .8f); e = Col.Mix(e, 0xFFF4EC, sun * .4f); return Col.Mix(e, 0xBFDDF5, M.Clamp01((9.5f - M.Abs(dx - River(z))) / 3f));
+            }
             float green = M.Smooth(.5f + .9f * Wave(x, z, .055f, 1)), dirt = M.Smooth(Wave(x, z, .10f, 4) * 2.2f - .9f), light = Wave(x, z, .19f, 2) * .5f + .5f;
             int c = Col.Mix(th.Ground, th.Ground2, green * .9f); c = Col.Mix(c, 0xC98A4C, dirt * .75f); c = Col.Mix(c, 0xFFE08A, light * .22f); float rv = M.Abs(dx - River(z)); c = Col.Mix(c, 0x7FB03E, M.Clamp01(1 - (rv - 8) / 9f) * .8f); c = Col.Mix(c, 0xF0D49A, M.Clamp01((9.2f - rv) / 2f)); return Col.Mix(c, 0x6E7A3A, M.Clamp01(1 - M.Abs(dx) / 5f) * .35f);
         }
+        /// <summary>The sea: deep and light places, with small waves that catch the sun.</summary>
+        void Sea()
+        {
+            float[] xs = { -230, -150, -105, -75, -56, -44, -36, -30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30, 36, 44, 56, 75, 105, 150, 230 };
+            for (int i = 0; i < _nz - 2; i++)
+            {
+                var m = Chunk(_z0 + i * 4); m.Surf = Surf.Metal; m.Sway = 0; int b0 = m.V.Count;
+                for (int e = 0; e < 2; e++) foreach (float dx in xs)
+                {
+                    float z = _z0 + (i + e) * 4; Along(z, out var y, out var cx); float x = cx + dx, deep = M.Smooth(.5f + .8f * Wave(x, z, .045f, 1)), foam = M.Clamp01(Wave(x, z, .33f, 2) * 2.6f - 1.5f); int c = Col.Mix(0x3FD4D2, 0x0F86B8, deep); c = Col.Mix(c, 0xE8FFFB, foam * .5f);
+                    var n = M.Norm(new Vector3(.16f * Wave(x, z, .4f, 5), 1, .16f * Wave(x, z, .47f, 8))); m.Raw(new Vector3(x, y, z), n, c, new Vector2(x, z) * .2f);
+                }
+                for (int j = 0; j < xs.Length - 1; j++) { int a = b0 + j, b = a + xs.Length; m.T.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 }); }
+                m.Surf = Surf.Paint;
+            }
+        }
+        /// <summary>Wet streets that mirror the night sky, with glowing lines and bright side streets.</summary>
+        void Streets()
+        {
+            float[] xs = { -230, -130, -80, -50, -30, -14, 0, 14, 30, 50, 80, 130, 230 }; float[] road = { -26, 26, -72, 72 };
+            for (int i = 0; i < _nz - 3; i += 2)
+            {
+                var m = Chunk(_z0 + i * 4); m.Surf = Surf.Metal; m.Sway = 0; int b0 = m.V.Count; float za = _z0 + i * 4, zb = za + 8;
+                foreach (float z in new[] { za, zb }) foreach (float dx in xs) { Along(z, out var y, out var cx); float x = cx + dx; m.Raw(new Vector3(x, y, z), Vector3.UnitY, Col.Mix(0x2C1C66, 0x43267E, Wave(x, z, .06f, 2) * .5f + .5f), new Vector2(x, z) * .2f); }
+                for (int j = 0; j < xs.Length - 1; j++) { int a = b0 + j, b = a + xs.Length; m.T.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 }); }
+                void Line(float x0, float x1, float z0, float z1, int c) { Along(z0, out var y0, out var c0); Along(z1, out var y1, out var c1); m.Quad(new Vector3(c0 + x0, y0 + .06f, z0), new Vector3(c1 + x0, y1 + .06f, z1), new Vector3(c1 + x1, y1 + .06f, z1), new Vector3(c0 + x1, y0 + .06f, z0), c, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero); }
+                m.Skin(Surf.Paint, MeshData.Glow); foreach (float r0 in road) { Line(r0 - 4.6f, r0 - 4.3f, za, zb, 0xFF58B0); Line(r0 + 4.3f, r0 + 4.6f, za, zb, 0x35D8E6); Line(r0 - .15f, r0 + .15f, za + 1, za + 5, 0xFFD766); }
+                if (i % 12 == 0) foreach (float q in new[] { 1f, 6f }) Line(-120, 120, za + q, za + q + .35f, 0x8E5CF0);
+                m.Skin(Surf.Paint);
+            }
+        }
         void RichGround()
         {
+            if (lv.World == 1) { Sea(); return; } if (lv.World == 3) { Streets(); return; }
             float[] xs = { -150, -110, -84, -64, -50, -42, -37, -33, -29, -26, -23, -20, -17, -14, -11, -8, -5, -2, 2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 33, 37, 42, 50, 64, 84, 110, 150 };
             for (int i = 0; i < _nz - 2; i++)
             {
-                var m = Chunk(_z0 + i * 4); m.Surf = Surf.Grass; m.Sway = 0; int[] row = new int[xs.Length * 2];
+                var m = Chunk(_z0 + i * 4); m.Surf = lv.World == 0 ? Surf.Grass : lv.World == 2 ? Surf.Rock : Surf.Paint; m.Sway = 0; int[] row = new int[xs.Length * 2];
                 for (int e = 0; e < 2; e++) for (int j = 0; j < xs.Length; j++)
                 {
                     float z = _z0 + (i + e) * 4; Along(z, out var y, out var cx); float x = cx + xs[j], h = Height(xs[j], z, y); var n = M.Norm(new Vector3(Height(xs[j] - 1, z, y) - Height(xs[j] + 1, z, y), 2, Height(xs[j], z - 1, y) - Height(xs[j], z + 1, y)));
@@ -187,18 +230,18 @@ namespace BallGame.Core
                 }
                 for (int j = 0; j < xs.Length - 1; j++) { int a = row[j], b = row[xs.Length + j], c = row[xs.Length + j + 1], d = row[j + 1]; m.T.AddRange(new[] { a, b, c, a, c, d }); }
                 // Water: light in the middle of the stream, clear at the banks.
-                m.Surf = Surf.Metal; for (int e = 0; e < 2; e++) for (int j = 0; j < 5; j++)
+                if (HasRiver) for (int e = 0; e < 2; e++) for (int j = 0; j < 5; j++)
                 {
-                    float z = _z0 + (i + e) * 4; Along(z, out var y, out var cx); float q = j - 2, x = cx + River(z) + q * 3.6f, wv = Wave(x, z, .5f, 3) * .5f + .5f; int c = M.Abs(q) > 1.5f ? 0xBFEFE6 : Col.Mix(0x2AA7C4, 0x6FD6DE, wv);
+                    float z = _z0 + (i + e) * 4; Along(z, out var y, out var cx); float q = j - 2, x = cx + River(z) + q * 3.6f, wv = Wave(x, z, .5f, 3) * .5f + .5f; int c = lv.World == 4 ? Col.Mix(0x8CCBF2, 0xDDF3FF, wv) : M.Abs(q) > 1.5f ? 0xBFEFE6 : Col.Mix(0x2AA7C4, 0x6FD6DE, wv); m.Surf = Surf.Metal;
                     int v = m.Raw(new Vector3(x, y + Water, z), Vector3.UnitY, c, new Vector2(x, z) * .2f); if (e == 1 && j > 0) m.T.AddRange(new[] { v - 6, v - 1, v, v - 6, v, v - 5 });
                 }
                 m.Surf = Surf.Paint;
             }
             // Tufts of long grass that sway, and some flowers.
-            var g = new Rng((uint)lv.Number * 77u + 3u); float end = _z0 + (_nz - 40) * 4; int[] petals = { 0xFF6A3D, 0xFFF3DA, 0xF0457F, 0xFFD23A, 0x9A6BE8 };
-            for (float z = _z0 + 20; z < end; z += .36f)
+            if (lv.World == 4) return; float gap = lv.World == 0 ? .36f : 1.5f; var g = new Rng((uint)lv.Number * 77u + 3u); float end = _z0 + (_nz - 40) * 4; int[] petals = { 0xFF6A3D, 0xFFF3DA, 0xF0457F, 0xFFD23A, 0x9A6BE8 };
+            for (float z = _z0 + 20; z < end; z += gap)
             {
-                float d = 3.2f + 30f * M.Abs(g.Range(-1f, 1f)) * g.Range(.25f, 1f); if (g.Range(0, 2) == 0) d = -d; Along(z, out var y, out var cx); if (M.Abs(d - River(z)) < 7.5f) continue; float x = cx + d, h = Height(d, z, y); var m = Chunk(z); m.Surf = Surf.Paint; int c = GroundColor(x, z, d); bool flower = g.Range(0, 9) == 0; float tall = g.Range(.5f, 1.15f) * (flower ? .8f : 1);
+                float d = 3.2f + 30f * M.Abs(g.Range(-1f, 1f)) * g.Range(.25f, 1f); if (g.Range(0, 2) == 0) d = -d; Along(z, out var y, out var cx); if (HasRiver && M.Abs(d - River(z)) < 7.5f) continue; float x = cx + d, h = Height(d, z, y); var m = Chunk(z); m.Surf = Surf.Paint; int c = lv.World == 2 ? 0xA9A84C : GroundColor(x, z, d); bool flower = g.Range(0, 9) == 0; float tall = g.Range(.5f, 1.15f) * (flower ? .8f : 1);
                 int blades = flower ? 2 : 5; int petal = petals[g.Range(0, 5)];
                 for (int b = 0; b < blades; b++)
                 {
@@ -209,6 +252,7 @@ namespace BallGame.Core
             }
         }
         /// <summary>Flags beside the track, rock arches over it, balloons above it, and the crowd at the end.</summary>
+        int Gates => lv.World == 2 ? 5 : lv.World == 3 ? 3 : 2;
         void Extras()
         {
             bool Free(float s, float room) { foreach (var o in lv.Obstacles) if (M.Abs(o.S - s) < room) return false; return s < lv.FinishS - room; }
@@ -220,34 +264,42 @@ namespace BallGame.Core
                     float s = b.S[i]; if (!Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
                 }
             }
-            if (lv.Boss == BossKind.None) for (int k = 0; k < 2; k++) for (float s = lv.FinishS * (.3f + k * .38f), e = s + 60; s < e; s += 4)
+            if (lv.Boss == BossKind.None) for (int k = 0; k < Gates; k++) for (float s = lv.FinishS * (.3f + k * .7f / Gates), e = s + 60; s < e; s += 4)
             {
                 if (!Free(s, 13)) continue; var f = lv.At(s); int roads = 0; foreach (var b in lv.Ribbons) if (s > b.S0 && s < b.S1) roads++; if (roads != 1 || f.W > 4.4f || M.Abs(f.F.Y) > .25f) continue;
-                Chunk(f.P.Z).Add(ModelBank.Get("arch"), f.P, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(f.F.X, f.F.Z)), 1); break;
+                Chunk(f.P.Z).Add(lv.World == 4 ? ModelBank.Get("icearch") : lv.World == 3 ? Props.LanternGate() : lv.World == 2 ? Props.Bunting(k * 3) : ModelBank.Get("arch"), f.P, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(f.F.X, f.F.Z)), 1); break;
             }
-            float zs = lv.Guide[0].P.Z, ze = lv.At(lv.FinishS).P.Z; int c = 0; for (float z = zs + 55; z < ze + 120; z += 48, c++) { float q = (c & 1) == 0 ? 1 : -1, d = r.Range(19f, 46f); Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Float, Home = new Vector3(TrackX(z) + q * d, GroundAt(TrackX(z), z) + r.Range(15f, 25f), z), Phase = M.Frac(c * .29f + lv.Number * .13f), Scale = r.Range(.9f, 1.5f) }); }
-            if (lv.Pads.Count < 5) return; Beast[] crowd = { Beast.Elephant, Beast.Zebra, Beast.Giraffe, Beast.Zebra, Beast.Elephant }; var stand = Props.Stand();
+            float zs = lv.Guide[0].P.Z, ze = lv.At(lv.FinishS).P.Z; int c = 0; bool night = lv.World == 3; float step = night ? 13 : lv.World == 4 ? 90 : 48;
+            for (float z = zs + (night ? 20 : 55); z < ze + 120; z += step, c++)
+            {
+                float q = (c & 1) == 0 ? 1 : -1, d = night ? r.Range(9f, 30f) : r.Range(19f, 46f), y = lv.At(M.Clamp(z - zs, 0, lv.FinishS)).P.Y;
+                Animals.Add(new Critter { Kind = night ? Beast.Dolphin : Beast.Bird, Habit = Habit.Float, Started = night ? 3 : -1, Home = new Vector3(TrackX(z) + q * d, night ? y + r.Range(5f, 16f) : GroundAt(TrackX(z), z) + r.Range(15f, 25f), z), Phase = M.Frac(c * .29f + lv.Number * .13f), Scale = night ? r.Range(.7f, 1.3f) : r.Range(.9f, 1.5f) });
+            }
+            if (night) for (int i = 0; i < 12; i++) { float lane = i % 4 < 2 ? 26 : -26; float way = (i & 1) == 0 ? 1 : -1; Animals.Add(new Critter { Habit = Habit.Drive, Home = new Vector3(lane + way * 2.1f, 0, i * 29), Side = way, Phase = M.Frac(i * .37f), Scale = 1.15f }); }
+            if (lv.Pads.Count < 5) return; Beast[] crowd = lv.World == 0 ? new[] { Beast.Elephant, Beast.Zebra, Beast.Giraffe, Beast.Zebra, Beast.Elephant } : lv.World == 1 ? new[] { Beast.Monkey, Beast.Flamingo, Beast.Monkey, Beast.Flamingo, Beast.Elephant } : lv.World == 2 ? new[] { Beast.Camel, Beast.Monkey, Beast.Camel, Beast.Monkey, Beast.Elephant } : lv.World == 3 ? new[] { Beast.Giraffe, Beast.Monkey, Beast.Elephant, Beast.Monkey, Beast.Camel } : new[] { Beast.Gorilla, Beast.Zebra, Beast.Gorilla, Beast.Monkey, Beast.Elephant }; var stand = Props.Stand();
             for (int q = -1; q <= 1; q += 2)
             {
                 for (int g = 0; g < 2; g++)
                 {
                 var f = lv.Pads[1 + g * 3].F; if (g == 1) f.P -= f.F * 1.5f; Chunk(f.P.Z).Add(stand, f.At(q * 8.2f, 0), q > 0 ? f.Rot : M.Then(M.AxisAngle(Vector3.UnitY, M.PI), f.Rot), 1);
-                for (int i = g * 2; i < 3 + g * 2; i++) { bool big = crowd[i] != Beast.Zebra; var d = new Vector3(q * (big ? 11.8f : 8.4f), big ? .85f : -.05f, (i - 1 - g * 2) * 4.4f); var h = f.At(d.X, d.Y, d.Z); Animals.Add(new Critter { Kind = crowd[i], Habit = Habit.Cheer, Home = h, Yaw = (float)Math.Atan2(-f.R.X * q, -f.R.Z * q) - q * .35f, Scale = crowd[i] == Beast.Elephant ? 1f : 1.05f, Phase = i * .23f + (q > 0 ? .4f : 0) }); }
+                for (int i = g * 2; i < 3 + g * 2; i++) { bool big = (i & 1) == 0; var d = new Vector3(q * (big ? 11.8f : 8.4f), big ? .85f : -.05f, (i - 1 - g * 2) * 4.4f); var h = f.At(d.X, d.Y, d.Z); Animals.Add(new Critter { Kind = crowd[i], Habit = Habit.Cheer, Home = h, Yaw = (float)Math.Atan2(-f.R.X * q, -f.R.Z * q) - q * .35f, Scale = crowd[i] == Beast.Monkey || crowd[i] == Beast.Gorilla ? 1.55f : crowd[i] == Beast.Flamingo ? 1.25f : 1.03f, Phase = i * .23f + (q > 0 ? .4f : 0) });
+                    // A smaller friend on the other step.
+                    var pal = lv.World == 0 || i == 1 ? Beast.Monkey : lv.World == 1 ? Beast.Flamingo : lv.World == 4 ? Beast.Gorilla : Beast.Monkey; Animals.Add(new Critter { Kind = pal, Habit = Habit.Cheer, Home = f.At(q * (big ? 8.4f : 11.8f), big ? -.05f : .85f, d.Z + .4f), Yaw = (float)Math.Atan2(-f.R.X * q, -f.R.Z * q) - q * .35f, Scale = pal == Beast.Flamingo ? 1.2f : 1.3f, Phase = i * .31f + (q > 0 ? .7f : .1f) }); }
                 }
-                for (int i = 0; i < 5; i++) { var g = lv.Pads[i].F; Chunk(g.P.Z).Add(flags[(i * 2 + (q > 0 ? 1 : 0)) % 6], g.At(q * 5.2f, 0, 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1.15f); }
+                for (int i = 0; i < 5; i++) { var g = lv.Pads[i].F; Chunk(g.P.Z).Add(flags[(i * 2 + (q > 0 ? 1 : 0)) % 6], g.At(q * 5.2f, 0, 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), .5f); } // low, so that they never hide the ball from the winning camera
             }
         }
         /// <summary>Wooden legs under the track, so that it stands on the ground and does not float.</summary>
         void Legs()
         {
-            for (float s = 8; s < lv.FinishS; s += 9)
+            for (float s = 8; s < lv.FinishS; s += lv.World == 3 ? 18 : 9)
             {
                 var f = lv.At(s); if (f.U.Y < .8f) continue; var m = Chunk(f.P.Z); var top = new Vector3[2]; var foot = new Vector3[2]; bool ok = true;
-                for (int k = 0; k < 2; k++) { int q = k * 2 - 1; top[k] = f.At(q * (f.W - .25f), -.6f); var o = f.R * (q * .55f); foot[k] = new Vector3(top[k].X + o.X, 0, top[k].Z + o.Z); foot[k].Y = GroundAt(foot[k].X, foot[k].Z) - .3f; if (top[k].Y - foot[k].Y < 1.2f) ok = false; }
-                if (!ok) continue; m.Skin(Surf.Planks); Beam(m, foot[0], top[0], .17f, 0x9A5E38); Beam(m, foot[1], top[1], .17f, 0x9A5E38); Beam(m, Vector3.Lerp(foot[0], top[0], .25f), Vector3.Lerp(foot[1], top[1], .8f), .09f, 0xB87A4A); Beam(m, Vector3.Lerp(foot[0], top[0], .8f), Vector3.Lerp(foot[1], top[1], .25f), .09f, 0xB87A4A); Beam(m, top[0], top[1], .15f, 0x8A5030); m.Skin(Surf.Paint);
+                for (int k = 0; k < 2; k++) { int q = k * 2 - 1; top[k] = f.At(q * (f.W - .25f), -.6f); var o = f.R * (q * .55f); foot[k] = new Vector3(top[k].X + o.X, 0, top[k].Z + o.Z); foot[k].Y = GroundAt(foot[k].X, foot[k].Z) - 1.4f; if (top[k].Y - foot[k].Y < 1.2f) ok = false; }
+                if (!ok) continue; int lg = th.Leg; m.Skin(lv.World == 3 ? Surf.Metal : Surf.Planks); Beam(m, foot[0], top[0], .17f, lg); Beam(m, foot[1], top[1], .17f, lg); Beam(m, Vector3.Lerp(foot[0], top[0], .25f), Vector3.Lerp(foot[1], top[1], .8f), .09f, Col.Light(lg, .2f)); Beam(m, Vector3.Lerp(foot[0], top[0], .8f), Vector3.Lerp(foot[1], top[1], .25f), .09f, Col.Light(lg, .2f)); Beam(m, top[0], top[1], .15f, Col.Dark(lg, .15f)); m.Skin(Surf.Paint);
             }
         }
-        static void Beam(MeshData m, Vector3 a, Vector3 b, float r, int c)
+        internal static void Beam(MeshData m, Vector3 a, Vector3 b, float r, int c)
         {
             var d = M.Norm(b - a); var x = M.Norm(Vector3.Cross(M.Abs(d.Y) > .9f ? Vector3.UnitZ : Vector3.UnitY, d)); var y = Vector3.Cross(d, x); float L = Vector3.Distance(a, b) * .5f;
             Vector3[] q = { x * r + y * r, x * r - y * r, -x * r - y * r, -x * r + y * r };
@@ -261,7 +313,7 @@ namespace BallGame.Core
             float zEnd = lv.Guide[lv.Guide.Count - 1].P.Z + 90; int side = 1, step = 0; var used = new List<Vector3>();
             void Place(MeshData m, float rad, float dx, float z, float sc, bool faceTrack = false, float sink = .15f)
             {
-                Along(z, out var y, out var x); float px = x + dx; if (Rich && M.Abs(dx - River(z)) < rad + 6.5f) return;
+                Along(z, out var y, out var x); float px = x + dx; if (Rich && HasRiver && M.Abs(dx - River(z)) < rad + 6.5f) return;
                 for (int i = Math.Max(0, used.Count - 14); i < used.Count; i++) { var u = used[i]; float ddx = u.X - px, ddz = u.Z - z; if (ddx * ddx + ddz * ddz < (u.Y + rad) * (u.Y + rad) * .7f) return; }
                 foreach (var g in lv.Guide) { if (M.Abs(g.P.Z - z) > rad + 14) continue; float ax = g.P.X - px, az = g.P.Z - z, need = rad + 8.2f; if (ax * ax + az * az < need * need) return; }
                 float yaw = faceTrack ? (dx > 0 ? -110 : 110) * M.Deg + r.Range(-.4f, .4f) : r.Range(0, 6.28f); used.Add(new Vector3(px, rad, z)); _placed++;
@@ -317,7 +369,8 @@ namespace BallGame.Core
         delegate void Placer(MeshData m, float rad, float dx, float z, float sc, bool faceTrack = false, float sink = .15f);
         void RichProps(Func<string, Func<MeshData>, MeshData> get, Placer place, float zEnd)
         {
-            Legs(); Extras(); var hut = get("hut", Props.Hut); int step = 0, side = 1; float z0 = lv.Guide[0].P.Z - 10;
+            Legs(); Extras(); if (lv.World > 0) { OtherProps(get, place, zEnd); return; }
+            var hut = get("hut", Props.Hut); int step = 0, side = 1; float z0 = lv.Guide[0].P.Z - 10;
             int lastKind = -1; int Kind(int v) => v < 4 ? 0 : v < 8 ? 1 : 2; // never the same animal twice in a row
             // Animals first, so that nothing grows on top of them.
             void Animal(Beast k, Habit h, float rad, float dx, float z, float sc)
@@ -344,10 +397,45 @@ namespace BallGame.Core
             }
         }
 
+        void OtherProps(Func<string, Func<MeshData>, MeshData> get, Placer place, float zEnd)
+        {
+            int side = 1, step = 0, w = lv.World; float z0 = lv.Guide[0].P.Z - 10; MeshData B(string n) => ModelBank.Get(n);
+            void Animal(Beast k, Habit h, float rad, float dx, float z, float sc, float lift = 0)
+            {
+                int before = _placed; place(new MeshData(), rad, dx, z, sc); if (_placed == before) return; float x = TrackX(z) + dx; Animals.Add(new Critter { Kind = k, Habit = h, Home = new Vector3(x, GroundAt(x, z) + lift, z), Yaw = (dx > 0 ? -1 : 1) * r.Range(.6f, 2.3f), Scale = sc, Phase = r.Range(0f, 1f), Side = r.Range(0, 2) * 2 - 1 });
+            }
+            // Animals
+            if (w == 1) for (float z = z0 + 30; z < zEnd - 60; z += 21, side = -side) { int v = r.Range(0, 3); if (v < 2) for (int i = 0; i < 2; i++) Animals.Add(new Critter { Kind = Beast.Dolphin, Habit = Habit.Leap, Home = new Vector3(TrackX(z) + side * (9.5f + i * 2.6f), GroundAt(TrackX(z), z), z + i * 2), Phase = z * .017f + i * .09f, Scale = 1.25f, Side = 1 }); else for (int i = 0; i < 3; i++) Animal(Beast.Flamingo, Habit.Graze, .5f, side * (9.4f + i * 1.7f), z + i * 1.9f, 1.25f, -.3f); }
+            if (w == 2) for (float z = z0 + 24; z < zEnd - 60; z += 17, side = -side) { int v = r.Range(0, 10); if (v < 3) Animal(Beast.Camel, Habit.Graze, 2f, side * r.Range(9.6f, 13f), z, 1.2f); else if (v < 6) Animal(Beast.Camel, Habit.Wander, 4.8f, side * r.Range(13f, 16f), z, 1.15f); else for (int i = 0; i < 2; i++) Animal(Beast.Monkey, i == 0 ? Habit.Graze : Habit.Wander, i == 0 ? .8f : 4.2f, side * (9.2f + i * 5), z + i * 3, 1.35f); }
+            if (w == 4) for (float z = z0 + 24; z < zEnd - 60; z += 19, side = -side) { int v = r.Range(0, 10); if (v < 4) { Animal(Beast.Gorilla, Habit.Graze, 1.2f, side * r.Range(9f, 12f), z, 1.6f); Animal(Beast.Gorilla, Habit.Wander, 4.6f, side * r.Range(14f, 17f), z + 5, 1.35f); } else if (v < 7) Animal(Beast.Gorilla, Habit.Wander, 4.6f, side * r.Range(12f, 16f), z, 1.7f); else Animal(Beast.Elephant, Habit.Graze, 3f, side * r.Range(10f, 14f), z, 1.15f); }
+            if (w != 3) for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 15, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
+            float gap = w == 3 ? 5.2f : w == 1 ? 6.4f : w == 2 ? 4.2f : 3.6f;
+            for (float z = z0; z < zEnd; z += gap, step++)
+            {
+                side = -side; int v = r.Range(0, 100); float near = side * r.Range(10f, 19f), mid = side * r.Range(16f, 34f), far = side * r.Range(32f, 62f);
+                switch (w)
+                {
+                    case 1:
+                        if (v < 42) { int k = v % 6; place(get("isl" + k, () => Props.IslandOf(k)), 4.8f, side * r.Range(14f, 34f), z, r.Range(.95f, 1.4f)); } else if (v < 62) place(B("seastack"), 2.4f, mid, z, r.Range(1f, 2f), false, .6f); else if (v < 82) place(get("dhow", Props.Boat), 3.2f, mid, z, r.Range(1.1f, 1.6f), false, .5f); else place(B("rock" + v % 3), 1.4f, near, z, r.Range(1f, 2.2f), false, .4f);
+                        if (step % 7 == 2) place(get("light", () => { var m = new MeshData(); m.Add(B("island")); m.Push().Move(0, .8f, 0).Add(Props.Lighthouse()).Pop(); return m; }), 6f, side * r.Range(24f, 40f), z, 1.3f); if (step % 3 == 0) place(get("isl1", () => Props.IslandOf(1)), 7f, far, z, r.Range(1.7f, 2.5f)); break;
+                    case 2:
+                        if (v < 32) { int k = v % 4; place(get("st" + k, () => Props.Stall(k)), 2.2f, near, z, r.Range(1.25f, 1.5f), true); } else if (v < 42) { int k = v % 4; place(get("pa" + k, () => Props.Parasol(k)), 1.5f, near, z, r.Range(1.4f, 1.9f)); }
+                        else if (v < 70) { int k = v % 5; place(get("ho" + k, () => Props.House(k)), 3.4f, mid, z, r.Range(1.1f, 1.7f)); } else if (v < 80) place(B("palm" + v % 2), 1.5f, near, z, r.Range(1.2f, 1.7f)); else if (v < 88) place(B("acacia" + v % 3), 2.7f, mid, z, r.Range(1.1f, 1.5f)); else if (v < 95) place(get("drm", () => Props.For(MeshId.Drum, 0)), 1.4f, near, z, r.Range(1.3f, 1.9f), false, 0); else place(get("crt", () => Props.For(MeshId.Cart, 0)), 1.7f, near, z, 1.4f, true);
+                        if (step % 3 == 0) { int k = step / 3 % 5; place(get("ho" + k, () => Props.House(k)), 4.4f, far, z, r.Range(1.8f, 2.8f)); } break;
+                    case 3:
+                        { int k = v % 8; place(get("tw" + k, () => Props.Tower(k)), 3.4f, side * r.Range(12.5f, 18f), z, r.Range(1.0f, 1.3f), false, 0); int j = (v / 3) % 8; place(get("tw" + j, () => Props.Tower(j)), 4.6f, side * r.Range(36f, 60f), z, r.Range(1.6f, 2.4f), false, 0); } break;
+                    default:
+                        if (v < 56) place(B("pine" + v % 2), 1.7f, v % 3 == 0 ? near : mid, z, r.Range(1.2f, 2.1f)); else if (v < 68) { int k = v % 3; place(get("ice" + k, () => Props.Ice(k)), 1.3f, near, z, r.Range(1.2f, 2.2f)); } else if (v < 88) place(B("snowrock"), 1.3f, near, z, r.Range(1f, 2.4f)); else place(get("cab", Props.Cabin), 3f, mid, z, r.Range(1.2f, 1.5f), true);
+                        if (step % 2 == 0) place(B("pine" + step / 2 % 2), 2.6f, far, z, r.Range(1.9f, 3f)); break;
+                }
+            }
+            if (w == 3) { var g0 = Props.Lamp(0); var g1 = Props.Lamp(1); for (float s = 10; s < lv.FinishS; s += 20) { var f = lv.At(s); for (int q = -1; q <= 1; q += 2) Chunk(f.P.Z).Add((int)(s / 20) % 2 == 0 ? g0 : g1, f.At(q * (f.W + 1.0f), -.9f), Quaternion.Identity, .95f); } }
+        }
+
         /// <summary>The far background that travels with the camera, centred on the origin.</summary>
         public static MeshData Backdrop(int world)
         {
-            var t = Theme.All[world]; var m = new MeshData(); if (world == 0) return PlainsSky(t);
+            var t = Theme.All[world]; var m = new MeshData(); if (ModelBank.Loaded) return PaintedSky(t, world);
             // Sky dome in soft bands.
             int n = 14; for (int i = 0; i < n; i++)
             {
@@ -380,15 +468,15 @@ namespace BallGame.Core
             return m;
         }
         /// <summary>A painted sky with a soft glow around the sun, big clouds, and rows of hills below a snowy mountain.</summary>
-        static MeshData PlainsSky(Theme t)
+        static MeshData PaintedSky(Theme t, int world)
         {
-            var m = new MeshData(); var up = Vector3.UnitY; Vector3 Dir(float az, float el) => new Vector3(M.Cos(el) * M.Sin(az), M.Sin(el), M.Cos(el) * M.Cos(az)); var sun = Dir(-21 * M.Deg, 19 * M.Deg);
+            var m = new MeshData(); var up = Vector3.UnitY; Vector3 Dir(float az, float el) => new Vector3(M.Cos(el) * M.Sin(az), M.Sin(el), M.Cos(el) * M.Cos(az)); var sun = world == 3 ? Dir(20 * M.Deg, 17 * M.Deg) : Dir(-21 * M.Deg, 19 * M.Deg); int halo = world == 3 ? 0x8A5AD0 : 0xFFF4D6;
             const int NA = 48, NE = 22; for (int i = 0; i <= NE; i++) for (int s = 0; s <= NA; s++)
             {
                 float k = i / (float)NE, el = M.Lerp(-14, 90, k * k * .7f + k * .3f) * M.Deg; var d = Dir(s * 2 * M.PI / NA, el); float h = M.Clamp01(el / (46 * M.Deg)); int c = h < .2f ? Col.Mix(t.SkyLow, t.SkyMid, M.Smooth(h / .2f)) : Col.Mix(t.SkyMid, t.SkyTop, M.Smooth((h - .2f) / .8f));
-                float g = Math.Max(0, Vector3.Dot(d, sun)); c = Col.Mix(c, 0xFFF4D6, (float)Math.Pow(g, 14) * .4f + (float)Math.Pow(g, 80) * .5f); int v = m.Raw(d * 420, -d, c, Vector2.Zero); if (i < NE && s < NA) m.T.AddRange(new[] { v, v + NA + 1, v + NA + 2, v, v + NA + 2, v + 1 });
+                float g = Math.Max(0, Vector3.Dot(d, sun)); c = Col.Mix(c, halo, (float)Math.Pow(g, 14) * .4f + (float)Math.Pow(g, 80) * .5f); int v = m.Raw(d * 420, -d, c, Vector2.Zero); if (i < NE && s < NA) m.T.AddRange(new[] { v, v + NA + 1, v + NA + 2, v, v + NA + 2, v + 1 });
             }
-            { var r = M.Norm(Vector3.Cross(up, sun)); var u = Vector3.Cross(sun, r); int o = m.Raw(sun * 400, -sun, 0xFFFFF2, Vector2.Zero); for (int i = 0; i <= 28; i++) { float a = i * 2 * M.PI / 28; m.Raw(sun * 400 + (r * M.Cos(a) + u * M.Sin(a)) * 19, -sun, 0xFFF6C8, Vector2.Zero); if (i > 0) m.T.AddRange(new[] { o, o + i + 1, o + i }); } }
+            { var r = M.Norm(Vector3.Cross(up, sun)); var u = Vector3.Cross(sun, r); int o = m.Raw(sun * 400, -sun, 0xFFFFF2, Vector2.Zero); for (int i = 0; i <= 28; i++) { float a = i * 2 * M.PI / 28; m.Raw(sun * 400 + (r * M.Cos(a) + u * M.Sin(a)) * (world == 3 ? 24 : 19), -sun, 0xFFF6C8, Vector2.Zero); if (i > 0) m.T.AddRange(new[] { o, o + i + 1, o + i }); } }
             // Rows of hills, each one paler than the row in front of it.
             void Hills(float R, float low, Func<float, float> high, int top, int foot, int n)
             {
@@ -396,7 +484,16 @@ namespace BallGame.Core
                 for (int i = 0; i < n; i++) for (int k = 0; k < 2; k++) { int v = b + i * 3 + k; m.T.AddRange(new[] { v, v + 1, v + 4, v, v + 4, v + 3 }); }
             }
             float Hn(float a, float f, float p) => M.Sin(a * f + p) * .5f + M.Sin(a * (f * 2 + 1) + p * 3) * .28f + M.Sin(a * (f * 5 + 2) + p) * .12f;
-            Hills(396, -30, a => 34 + 15 * Hn(a, 5, 1), 0xA9C3DC, 0xF3E3C2, 120); Peak(m, 9 * M.Deg, 385); Hills(370, -30, a => 14 + 13 * Hn(a, 7, 2.4f), 0x9DB68C, 0xF2DFAC, 120); Hills(345, -30, a => 1 + 9 * Hn(a, 9, 4), 0xB4B056, 0xEBD08A, 120);
+            float Jag(float a, float f, float p) => M.Abs(M.Frac(a * f / 6.2832f + p) * 2 - 1) * .7f + M.Abs(M.Frac(a * f * 2.3f / 6.2832f + p * 3) * 2 - 1) * .3f;
+            switch (world)
+            {
+                case 0: Hills(396, -30, a => 34 + 15 * Hn(a, 5, 1), 0xA9C3DC, 0xF3E3C2, 120); Peak(m, 9 * M.Deg, 385, 70); Hills(370, -30, a => 14 + 13 * Hn(a, 7, 2.4f), 0x9DB68C, 0xF2DFAC, 120); Hills(345, -30, a => 1 + 9 * Hn(a, 9, 4), 0xB4B056, 0xEBD08A, 120); break;
+                case 1: Hills(390, -40, a => -1 + 26 * Math.Max(0, Hn(a, 4, .6f)), 0x8CC3D6, 0xD6F2F6, 160); Hills(360, -40, a => -5 + 22 * Math.Max(0, Hn(a, 6, 2.9f) - .1f), 0x5FAE8E, 0xCDEFEA, 160); break;
+                case 2: Hills(396, -30, a => 30 + 14 * Hn(a, 5, 2), 0xC9B8C4, 0xFFE2B4, 120); Hills(370, -30, a => 13 + 10 * Hn(a, 7, 1.4f), 0xDDA982, 0xFFDFA8, 120); Town(m, 350, 0xE2B07C, 0xF7D7A0, 9, 17); break;
+                case 3: Town(m, 390, 0x4A2A88, 0x6A348E, 26, 58); Town(m, 350, 0x32206E, 0x542880, 14, 38); Stars(m); break;
+                default: Hills(396, -30, a => 26 + 46 * Jag(a, 9, .2f), 0xC2D3F0, 0xE8EEFB, 180); Peak(m, 6 * M.Deg, 385, 104); Hills(365, -30, a => 9 + 26 * Jag(a, 13, .5f), 0xA9C0E6, 0xE4ECFB, 180); Hills(345, -30, a => 2 + 9 * Hn(a, 9, 4), 0xF1F6FF, 0xE2EAFA, 120); break;
+            }
+            if (world == 3) return m;
             // Clouds: white above, warm below.
             var q = new Rng(9); for (int i = 0; i < 13; i++)
             {
@@ -409,13 +506,27 @@ namespace BallGame.Core
             }
             return m;
         }
+        /// <summary>Roofs and towers far away.</summary>
+        static void Town(MeshData m, float R, int top, int foot, float low, float high)
+        {
+            var q = new Rng((uint)R); for (float a = 0; a < 6.28f;) { float w = q.Range(.03f, .085f), h = M.Lerp(low, high, q.Range(0f, 1f) * q.Range(0f, 1f)); Vector3 P(float x, float y) => new Vector3(M.Sin(x) * R, y, M.Cos(x) * R); int c = Col.Mix(top, foot, q.Range(0f, .25f)); var n = -Vector3.UnitZ; int v = m.Raw(P(a, -30), n, foot, Vector2.Zero); m.Raw(P(a, h), n, c, Vector2.Zero); m.Raw(P(a + w, h), n, c, Vector2.Zero); m.Raw(P(a + w, -30), n, foot, Vector2.Zero); m.T.AddRange(new[] { v, v + 1, v + 2, v, v + 2, v + 3 }); a += w * q.Range(.85f, 1f);
+                if (high > 30) for (float y = 2; y < h - 3; y += 4) for (float x = a - w * .8f; x < a - w * .2f; x += .011f) if (q.Chance(.35f)) { float d = R - 3; Vector3 L(float u, float t) => new Vector3(M.Sin(u) * d, t, M.Cos(u) * d); int k = m.Raw(L(x, y), n, 0xFFC96A, Vector2.Zero); m.Raw(L(x, y + 1.7f), n, 0xFFC96A, Vector2.Zero); m.Raw(L(x + .005f, y + 1.7f), n, 0xFFC96A, Vector2.Zero); m.Raw(L(x + .005f, y), n, 0xFFC96A, Vector2.Zero); m.T.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 }); } }
+        }
+        static void Stars(MeshData m)
+        {
+            var q = new Rng(4); for (int i = 0; i < 260; i++)
+            {
+                float az = q.Range(0f, 6.28f), el = q.Range(.12f, 1.4f), s = q.Range(.45f, 1.35f) * (i % 9 == 0 ? 1.7f : 1); var d = new Vector3(M.Cos(el) * M.Sin(az), M.Sin(el), M.Cos(el) * M.Cos(az)); var r = M.Norm(Vector3.Cross(Vector3.UnitY, d)); var u = Vector3.Cross(d, r); var c = d * 405; int k = i % 4 == 0 ? 0xFFE9B0 : i % 4 == 1 ? 0xCFE8FF : 0xFFFFFF;
+                int v = m.Raw(c - r * s, -d, k, Vector2.Zero); m.Raw(c + u * s, -d, k, Vector2.Zero); m.Raw(c + r * s, -d, k, Vector2.Zero); m.Raw(c - u * s, -d, k, Vector2.Zero); m.T.AddRange(new[] { v, v + 1, v + 2, v, v + 2, v + 3 });
+            }
+        }
         /// <summary>The snowy summit where the journey ends.</summary>
-        static void Peak(MeshData m, float az, float R)
+        static void Peak(MeshData m, float az, float R, float tall)
         {
             const int N = 72; float W = 31 * M.Deg; int b = m.V.Count; float[] rows = { 0, .3f, .55f, .74f, .78f, .9f, 1 };
             for (int i = 0; i <= N; i++)
             {
-                float x = i / (float)N * 2 - 1, a = az + x * W, ax = M.Abs(x), h = 70 * M.Smooth(M.Clamp01((1 - ax) / .82f)) * (1 - .06f * M.Sin(x * 9)) + 3 * M.Sin(x * 23) * M.Clamp01(.5f - ax) * 2; var d = new Vector3(M.Sin(a), 0, M.Cos(a)); float rib = M.Sin(x * 31 + 2 * M.Sin(x * 11)) * .5f + .5f, snow = 49 + 6 * M.Sin(x * 37 + 1) * M.Sin(x * 17);
+                float x = i / (float)N * 2 - 1, a = az + x * W, ax = M.Abs(x), h = tall * M.Smooth(M.Clamp01((1 - ax) / .82f)) * (1 - .06f * M.Sin(x * 9)) + 3 * M.Sin(x * 23) * M.Clamp01(.5f - ax) * 2; var d = new Vector3(M.Sin(a), 0, M.Cos(a)); float rib = M.Sin(x * 31 + 2 * M.Sin(x * 11)) * .5f + .5f, snow = tall * .7f + 6 * M.Sin(x * 37 + 1) * M.Sin(x * 17);
                 for (int k = 0; k < rows.Length; k++) { float y = rows[k] * h; if (k == 3) y = Math.Min(h, snow); if (k == 4) y = Math.Min(h, snow + 1.5f); int c = k >= 4 && y >= snow ? Col.Mix(0xC9DBF2, 0xFFFFFF, x < 0 ? .75f + rib * .25f : rib * .7f) : Col.Mix(Col.Mix(0x7C93BC, 0x9DB2D2, rib * .7f + (x < 0 ? .3f : 0)), 0xF3E3C2, M.Clamp01(.95f - y / 50)); m.Raw(d * R + Vector3.UnitY * (y - 22), -d, c, Vector2.Zero); }
             }
             for (int i = 0; i < N; i++) for (int k = 0; k < rows.Length - 1; k++) { int v = b + i * rows.Length + k; m.T.AddRange(new[] { v, v + 1, v + rows.Length + 1, v, v + rows.Length + 1, v + rows.Length }); }

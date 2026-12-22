@@ -4,8 +4,8 @@ using System.Numerics;
 
 namespace BallGame.Core
 {
-    public enum Beast { Elephant, Giraffe, Zebra, Rhino, Bird }
-    public enum Habit { Graze, Wander, Herd, Fly, Cheer, Float }
+    public enum Beast { Elephant, Giraffe, Zebra, Rhino, Bird, Camel, Monkey, Gorilla, Flamingo, Dolphin }
+    public enum Habit { Graze, Wander, Herd, Fly, Cheer, Float, Leap, Drive }
 
     /// <summary>An animal beside the track. It moves by turning its body parts around their joints.</summary>
     public sealed class Critter
@@ -34,6 +34,11 @@ namespace BallGame.Core
                 case Beast.Giraffe: r = new[] { B("gir_body", 0, 1.95f, 0, 'b'), B("gir_fl", 0, 1.8f, .48f, 'l', 0), B("gir_fr", 0, 1.8f, .48f, 'l', .5f), B("gir_bl", 0, 1.8f, -.78f, 'l', .75f), B("gir_br", 0, 1.8f, -.78f, 'l', .25f), B("gir_neck", 0, 2.2f, .55f, 'n', 0, 0), B("gir_head", 0, 4.02f, 1.08f, 'h', 0, 5), B("gir_tail", 0, 2.1f, -1.1f, 't', 0, 0) }; break;
                 case Beast.Zebra: r = new[] { B("zeb_body", 0, 1.18f, 0, 'b'), B("zeb_fl", 0, 1.05f, .46f, 'l', 0), B("zeb_fr", 0, 1.05f, .46f, 'l', .5f), B("zeb_bl", 0, 1.05f, -.62f, 'l', .75f), B("zeb_br", 0, 1.05f, -.62f, 'l', .25f), B("zeb_head", 0, 1.35f, .55f, 'n', 0, 0), B("zeb_tail", 0, 1.35f, -.9f, 't', 0, 0) }; break;
                 case Beast.Rhino: r = new[] { B("rhi_body", 0, 1.35f, 0, 'b'), B("rhi_fl", 0, 1.05f, .66f, 'l', 0), B("rhi_fr", 0, 1.05f, .66f, 'l', .5f), B("rhi_bl", 0, 1.05f, -.86f, 'l', .75f), B("rhi_br", 0, 1.05f, -.86f, 'l', .25f), B("rhi_head", 0, 1.5f, .95f, 'h', 0, 0), B("rhi_tail", 0, 1.55f, -1.38f, 't', 0, 0) }; break;
+                case Beast.Camel: r = new[] { B("cam_body", 0, 1.75f, 0, 'b'), B("cam_fl", 0, 1.65f, .52f, 'l', 0), B("cam_fr", 0, 1.65f, .52f, 'l', .5f), B("cam_bl", 0, 1.65f, -.82f, 'l', .75f), B("cam_br", 0, 1.65f, -.82f, 'l', .25f), B("cam_neck", 0, 1.9f, .65f, 'n', 0, 0), B("cam_head", 0, 2.85f, 1.55f, 'h', 0, 5), B("cam_tail", 0, 1.9f, -1.15f, 't', 0, 0) }; break;
+                case Beast.Monkey: r = new[] { B("mon_body", 0, .6f, 0, 'b'), B("mon_head", 0, 1.32f, 0, 'h', 0, 0), B("mon_arml", -.38f, 1.2f, 0, 'a', -1, 0), B("mon_armr", .38f, 1.2f, 0, 'a', 1, 0), B("mon_bl", 0, .55f, 0, 'l', 0), B("mon_br", 0, .55f, 0, 'l', .5f), B("mon_tail", 0, .6f, -.3f, 't', 0, 0) }; break;
+                case Beast.Gorilla: r = new[] { B("gor_body", 0, .6f, 0, 'b'), B("gor_head", 0, 1.32f, .05f, 'h', 0, 0), B("gor_arml", -.65f, 1.2f, 0, 'a', -1, 0), B("gor_armr", .65f, 1.2f, 0, 'a', 1, 0), B("gor_bl", 0, .55f, 0, 'l', 0), B("gor_br", 0, .55f, 0, 'l', .5f) }; break;
+                case Beast.Flamingo: r = new[] { B("fla_body", 0, 1.3f, 0, 'b'), B("fla_bl", 0, 1.15f, 0, 'l', 0), B("fla_br", 0, 1.15f, 0, 'l', .5f), B("fla_neck", 0, 1.42f, .36f, 'n', 0, 0) }; break;
+                case Beast.Dolphin: r = new[] { B("dol_body", 0, 0, 0, 'b'), B("dol_tail", 0, 0, -.7f, 'f', 0, 0) }; break;
                 default: r = new[] { B("bir_body", 0, 0, 0, 'b'), B("bir_wingl", -.09f, .02f, 0, 'w', -1, 0), B("bir_wingr", .09f, .02f, 0, 'w', 1, 0) }; break;
             }
             return Rigs[k] = r;
@@ -53,11 +58,13 @@ namespace BallGame.Core
                 {
                     case 'b': x = run > 1 ? M.Sin(g) * .10f : M.Sin(time * 1.1f) * .008f; z = M.Sin(g) * .025f * M.Clamp01(run) * (run > 1 ? 0 : 1); break;
                     case 'l': x = LegTurn(b.Beat); break;
-                    case 'n': x = eat * (k == Beast.Zebra ? 1.45f : .5f) + M.Sin(g * 2) * .05f * M.Clamp01(run) + M.Sin(time * .8f) * .03f; y = look * .5f; z = M.Sin(time * .5f) * .02f; break;
+                    case 'n': x = eat * (k == Beast.Zebra ? 1.45f : k == Beast.Flamingo ? 1.2f : .5f) + M.Sin(g * 2) * .05f * M.Clamp01(run) + M.Sin(time * .8f) * .03f; y = look * .5f; z = M.Sin(time * .5f) * .02f; break;
                     case 'h': x = (k == Beast.Giraffe ? -eat * .2f : eat * .22f) + M.Sin(time * 1.3f) * .035f - (run > 1 ? .12f * M.Sin(g + 1) : 0); y = look * .55f; z = M.Sin(time * .7f) * .04f; break;
                     case 'k': x = -.10f + M.Sin(time * 1.4f) * .16f - eat * .35f; z = M.Sin(time * .9f + 1) * .14f; break;
                     case 'e': { float f = M.Sin(time * 2.2f) * .5f + .5f; y = b.Beat * (.15f + f * f * .55f); break; }
                     case 't': x = .12f + M.Clamp01(run - 1) * .9f; z = M.Sin(time * 3.1f) * .35f; break;
+                    case 'a': x = eat < 0 ? -2.5f + M.Sin(time * 5 + b.Beat) * .45f : M.Sin(time * 1.6f + b.Beat * 1.6f) * .18f - M.Sin(g) * b.Beat * stride; z = b.Beat * (eat < 0 ? .35f : .1f); break;
+                    case 'f': x = M.Sin(time * 9) * .35f; break;
                     case 'w': z = b.Beat * (.15f + M.Sin(g) * .75f); break;
                 }
                 var q = Quaternion.CreateFromYawPitchRoll(y, x, z); Vector3 p = b.Pivot - Vector3.Transform(b.Pivot, q);
@@ -84,7 +91,18 @@ namespace BallGame.Core
             {
                 float dz = c.Home.Z - ball.Z; if (c.Habit == Habit.Float)
                 {
-                    if (dz > -40 && dz < 210) o.Add(new Part(MeshId.Balloon, c.Home + new Vector3(M.Sin(time * .13f + c.Phase * 9) * 3, M.Sin(time * .4f + c.Phase * 7) * 1.2f, 0), M.Then(M.AxisAngle(Vector3.UnitZ, .04f * M.Sin(time * .5f + c.Phase * 5)), M.AxisAngle(Vector3.UnitY, time * .1f + c.Phase * 6)), Vector3.One * c.Scale, (int)(c.Phase * 40) & 3)); continue;
+                    if (dz > -40 && dz < (c.Kind == Beast.Bird ? 210 : 120)) o.Add(new Part(MeshId.Balloon, c.Home + new Vector3(M.Sin(time * .13f + c.Phase * 9) * 3, M.Sin(time * .4f + c.Phase * 7) * 1.2f, 0), M.Then(M.AxisAngle(Vector3.UnitZ, .04f * M.Sin(time * .5f + c.Phase * 5)), M.AxisAngle(Vector3.UnitY, time * .1f + c.Phase * 6)), Vector3.One * c.Scale, ((int)(c.Phase * 40) & 3) + (int)c.Started + 1)); continue;
+                }
+                if (c.Habit == Habit.Drive)
+                {
+                    // Cars on the streets below. They start again far ahead when they leave the picture.
+                    float z = ball.Z - 40 + M.Frac((c.Home.Z + c.Side * time * (7 + 5 * c.Phase) - ball.Z) / 170f) * 170f, x = w.TrackX(z) + c.Home.X; o.Add(new Part(MeshId.Matatu, new Vector3(x, w.GroundAt(x, z) + .15f, z), M.AxisAngle(Vector3.UnitY, c.Side > 0 ? 0 : M.PI), Vector3.One * c.Scale, (int)(c.Phase * 40) & 3)); continue;
+                }
+                if (c.Habit == Habit.Leap)
+                {
+                    // A dolphin: mostly under water, then one long jump beside the track.
+                    if (dz < -20 || dz > 110) continue; float q = M.Frac(time / 3.4f + c.Phase); if (q > .55f) continue; float u = q / .55f, dir = c.Side; var at = c.Home + new Vector3(0, -1.6f + 5.4f * 4 * u * (1 - u) * .8f, (u - .5f) * 11 * dir);
+                    Pose(c.Kind, at, M.Then(M.AxisAngle(Vector3.UnitX, -(1 - 2 * u) * 1.0f), M.AxisAngle(Vector3.UnitY, dir > 0 ? 0 : M.PI)), c.Scale, time, 0, 0, 0, 0, o); continue;
                 }
                 if (c.Habit != Habit.Herd && (dz < -30 || dz > 105)) continue; float t = time + c.Phase * 7;
                 if (c.Habit == Habit.Graze)

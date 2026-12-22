@@ -45,7 +45,7 @@ namespace BallGame.Core
             var before = _dir; _dir = M.Norm(Vector3.Lerp(_dir, want, 1 - M.Exp(-dt * 3.6f)));
             _focus.X += (focus.X - _focus.X) * (1 - M.Exp(-dt * 10f)); _focus.Z += (focus.Z - _focus.Z) * (1 - M.Exp(-dt * 22f));
             _focus.Y += (focus.Y - _focus.Y) * (1 - M.Exp(-dt * (M.Abs(focus.Y - _focus.Y) > 2f ? 12f : 7f)));
-            float speed = s.Ball.V.Length(), fast = M.Clamp01((speed - 7f) / 11f), fov = 55f + 15f * fast; if (s.BoostT > 0) fov += 7; if (s.State == SimState.Won) fov = 52;
+            float speed = s.Ball.V.Length(), fast = M.Clamp01((speed - 7f) / 11f), fov = 55f + 15f * fast; if (s.BoostT > 0) fov += 7; if (s.State == SimState.Won) fov = 58;
             Fov += (fov - Fov) * (1 - M.Exp(-dt * 3.5f));
             bool chase = s.BossOn, jump = s.State == SimState.Jumping; float back = Back + (chase ? 7.4f : 0) + (jump ? 1.8f : 0) - fast * .5f, up = Up + (chase ? 4.8f : 0) + (jump ? 1.6f : 0) - fast * .25f;
             var flat = M.Norm(new Vector3(_dir.X, 0, _dir.Z)); var side = Vector3.Cross(Vector3.UnitY, flat);
@@ -55,8 +55,9 @@ namespace BallGame.Core
             Pos = _focus - _dir * back + Vector3.UnitY * (up - dip); Look = _focus + flat * Ahead + Vector3.UnitY * (_dir.Y * Ahead + 0.7f - dip * .5f);
             if (s.State == SimState.Won)
             {
-                // A slow circle around the ball, so that the cheering animals come into view.
-                _orbit += dt; float k = M.Smooth(_orbit / 1.4f), w = k * (.95f + _orbit * .22f); var d = flat * M.Cos(w) + side * M.Sin(w); Pos = Vector3.Lerp(Pos, _focus - d * 8.4f + Vector3.UnitY * 3.6f, k); Look = Vector3.Lerp(Look, _focus + Vector3.UnitY * .55f + d * 1.5f, k);
+                // Goes round to the front, so that the ball is seen with the cheering animals on both sides behind it.
+                _orbit += dt; float k = M.Smooth(_orbit / 1.0f), w = M.PI * M.Smooth(_orbit / 1.9f) + .16f * M.Sin(_orbit * .7f), c = M.Cos(w), front = M.Clamp01(-c), beside = 1 - c * c; var d = flat * c + side * M.Sin(w);
+                Pos = Vector3.Lerp(Pos, _focus - d * (8.2f + 1.6f * front - 1.9f * beside) + Vector3.UnitY * (3.3f + 1.6f * beside), k); Look = Vector3.Lerp(Look, _focus + Vector3.UnitY * (.8f + .9f * front) + d * 2.5f, k);
             }
             else _orbit = 0;
             if (_intro < 1)
