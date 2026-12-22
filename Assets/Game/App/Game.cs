@@ -34,7 +34,8 @@ namespace BallGame
         {
             Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null);
-            if (Debug.isDebugBuild) Ads = new PretendAds();
+            // In the editor ads are only pretended, so that the play test never waits for one.
+            var ads = Application.isEditor ? null : Services.MakeAds?.Invoke(); Ads = ads ?? (Debug.isDebugBuild ? new PretendAds() : (IAds)new NoAds()); if (!Application.isEditor) Store = Services.MakeStore?.Invoke(GiveOrder) ?? Store;
             var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane = 0.2f;
             var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional;
             RenderSettings.sun = sun;
@@ -47,6 +48,8 @@ namespace BallGame
         void Start() => StartCoroutine(FirstScreen());
         System.Collections.IEnumerator FirstScreen() { yield return null; yield return null; ShowMenu(); }
 
+        /// <summary>Hands out a purchase once and saves. True also if this order was handled before, so that the store can close it.</summary>
+        bool GiveOrder(string product, string order) { if (order != null && Data.Orders.Contains(order)) return true; if (!Rules.Deliver(product, order)) return false; Save(); return true; }
         public void Save() => SaveStore.Write(Data);
         void OnApplicationPause(bool away) { if (!away || Data == null) return; Save(); if (Now == Mode.Playing && !_ending) Pause(); }
         void OnApplicationQuit() { if (Data != null) Save(); }

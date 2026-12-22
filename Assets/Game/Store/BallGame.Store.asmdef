@@ -1,0 +1,8 @@
+{
+    "name": "BallGame.Store",
+    "rootNamespace": "BallGame",
+    "references": ["BallGame.App", "BallGame.Core", "UnityEngine.Purchasing", "UnityEngine.Purchasing.Stores", "Unity.Purchasing.Stores", "Unity.Purchasing"],
+    "autoReferenced": true,
+    "defineConstraints": ["BALLGAME_STORE"],
+    "versionDefines": [{ "name": "com.unity.purchasing", "expression": "5.0.0", "define": "BALLGAME_STORE" }]
+}

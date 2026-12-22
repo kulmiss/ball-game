@@ -1,0 +1,8 @@
+{
+    "name": "BallGame.Ads",
+    "rootNamespace": "BallGame",
+    "references": ["BallGame.App"],
+    "autoReferenced": true,
+    "defineConstraints": ["BALLGAME_ADS"],
+    "versionDefines": [{ "name": "com.google.ads.mobile", "expression": "", "define": "BALLGAME_ADS" }]
+}
