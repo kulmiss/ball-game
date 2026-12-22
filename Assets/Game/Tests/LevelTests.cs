@@ -37,14 +37,44 @@ namespace BallGame.Tests
         [Test] public void EveryObstacleAppearsWhenIntroduced()
         { for (int k = 0; k < 15; k++) Assert.IsTrue(LevelBuilder.Build(LevelBuilder.FirstLevel[k]).Obstacles.Exists(o => (int)o.Kind == k), ((ObstacleKind)k).ToString()); }
 
+        static void LoadModels([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+        { if (!ModelBank.Loaded) ModelBank.Load(System.IO.File.ReadAllBytes(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(here), "../Resources/Models/models.bytes"))); }
+
+        [Test] public void AnimalsStayTogetherAndOnTheGround()
+        {
+            LoadModels(); var o = new List<Part>();
+            foreach (Beast b in System.Enum.GetValues(typeof(Beast))) for (int i = 0; i < 60; i++) for (int run = 0; run < 3; run++)
+            {
+                o.Clear(); Critters.Pose(b, Vector3.Zero, Quaternion.Identity, 1, i * .17f, i * .09f, run, i % 2, .5f, o); float low = 9;
+                foreach (var p in o)
+                {
+                    Assert.AreEqual(MeshId.Model, p.Mesh); Assert.GreaterOrEqual(p.Variant, 0, b + " has a missing part"); var m = ModelBank.Get(p.Variant); Assert.Greater(m.T.Count, 0);
+                    foreach (var v in m.V) { var w = p.P + Vector3.Transform(v, p.Q); Assert.Less(w.Length(), 6.5f, b + " falls apart"); low = System.Math.Min(low, w.Y); }
+                }
+                if (b != Beast.Bird) { Assert.Greater(low, -.2f, b + " sinks"); Assert.Less(low, .35f, b + " floats"); }
+            }
+        }
+        [Test] public void AnimalsKeepOffTheTrack()
+        {
+            LoadModels(); int seen = 0; var o = new List<Part>();
+            for (int n = 1; n <= 20; n++)
+            {
+                var lv = LevelBuilder.Build(n); var w = new WorldMesh(lv); foreach (var c in w.Animals) if (c.Habit == Habit.Graze || c.Habit == Habit.Wander) { seen++; foreach (var f in lv.Guide) { var d = f.P - c.Home; d.Y = 0; Assert.Greater(d.Length(), f.W + (c.Habit == Habit.Wander ? 3.4f : 1), $"level {n}: {c.Kind} on the track"); } }
+                var s = new Sim(lv); o.Clear(); Critters.Scene(s, w, 3, o); foreach (var p in o) Assert.IsFalse(float.IsNaN(p.P.X + p.P.Y + p.P.Z + p.Q.W), "level " + n);
+            }
+            Assert.Greater(seen, 100);
+        }
+        /// <summary>Loose leaves are there twice, once for each side.</summary>
+        static bool TwoSided(MeshData m, int i) { for (int j = i - 3; j <= i + 3; j += 6) if (j >= 0 && j < m.T.Count && m.T[j] == m.T[i] && m.T[j + 1] == m.T[i + 2] && m.T[j + 2] == m.T[i + 1]) return true; return false; }
         [Test] public void MeshesFaceOutwards()
         {
+            LoadModels(); for (int i = 0; i < ModelBank.Count; i++) Assert.Greater(ModelBank.Get(i).T.Count, 0);
             var all = new List<MeshData>(); foreach (MeshId id in System.Enum.GetValues(typeof(MeshId))) all.Add(Props.For(id, 0)); all.Add(Props.CoinMesh()); all.Add(Props.FinishArch()); all.Add(Props.LanternPiece()); for (int i = 0; i < 3; i++) all.Add(Props.PowerMesh((PowerKind)i));
             for (int w = 0; w < 5; w++) { var m = new WorldMesh(LevelBuilder.Build(w * 20 + 3)); all.AddRange(m.Track); all.AddRange(m.Scenery); }
             int k = 0; foreach (var m in all)
             {
                 Assert.Greater(m.T.Count, 0, "empty mesh " + k); int bad = 0, n = 0;
-                for (int i = 0; i < m.T.Count; i += 3) { Vector3 a = m.V[m.T[i]], b = m.V[m.T[i + 1]], c = m.V[m.T[i + 2]], g = Vector3.Cross(b - a, c - a); if (g.LengthSquared() < 1e-10f) continue; n++; if (Vector3.Dot(g, m.N[m.T[i]] + m.N[m.T[i + 1]] + m.N[m.T[i + 2]]) < 0) bad++; }
+                for (int i = 0; i < m.T.Count; i += 3) { Vector3 a = m.V[m.T[i]], b = m.V[m.T[i + 1]], c = m.V[m.T[i + 2]], g = Vector3.Cross(b - a, c - a); if (g.LengthSquared() < 1e-10f) continue; n++; if (TwoSided(m, i)) continue; if (Vector3.Dot(g, m.N[m.T[i]] + m.N[m.T[i + 1]] + m.N[m.T[i + 2]]) < 0) bad++; }
                 Assert.LessOrEqual(bad, n * 0.01f, $"mesh {k} has {bad} of {n} faces inside out"); k++;
             }
         }

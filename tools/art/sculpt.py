@@ -50,7 +50,7 @@ def mesh(clay, tris, res=72, bump=None, whole=None, paint=None, surf=PAINT, ao=1
         step = (hi - lo).max() / res; n = np.ceil((hi - lo) / step).astype(int) + 1; ax = [lo[i] + np.arange(n[i]) * step for i in range(3)]; P = np.stack(np.meshgrid(*ax, indexing="ij"), -1)
         v, t, _, _ = marching_cubes(f(P), 0, spacing=(step,) * 3); v = v + lo
         # Models with stripes or spots keep even triangles, so that the pattern stays clean.
-        if not mark or len(t) <= tris * 1.6: break
+        if not mark or len(t) <= tris * 1.05: break
         res *= .93
     if mark: tris = 10 ** 9
     for agg in (3, 5, 7, 8, 9, 10):
@@ -155,7 +155,7 @@ def giraffe():
     neck = Clay(.2).limb((0, 2.15, .55), (0, 3.95, 1.05), .34, .19, y); mane = [neck.ball((0, 2.65 + i*.2, .42 + i*.056), (.055, .16, .12), b, .04) for i in range(8)]
     head = Clay(.14).ball((0, 4.12, 1.18), (.27, .28, .32), y).limb((0, 4.08, 1.3), (0, 3.92, 1.66), .22, .19, cr).ball((0, 3.92, 1.76), (.19, .15, .13), 0xE8A070); head.both(lambda s: head.limb((s*.12, 4.3, 1.1), (s*.15, 4.62, 1.02), .045, .04, y, .04).ball((s*.15, 4.66, 1.02), .075, 0x5A3020, .03).ball((s*.4, 4.24, 1.02), (.2, .08, .06), y, .06).ball((s*.08, 3.98, 1.87), .03, 0x5A3020, .01))
     tail = Clay(.05).limb((0, 2.1, -1.1), (0, 1.35, -1.28), .05, .035, y).ball((0, 1.22, -1.3), (.08, .18, .08), 0x5A3020); wh = Clay(.2); wh.items = body.items + neck.items + sum((l.items for l in legs.values()), [])
-    add("gir_body", mesh(body, 900, 80, whole=wh, mark=spots)); [add("gir_" + n, mesh(l, 170, whole=wh, mark=spots)) for n, l in legs.items()]; add("gir_neck", mesh(neck, 620, 96, whole=wh, mark=spots)); add("gir_head", eyes(mesh(head, 700, 96), .2, 4.2, 1.32, .105)); add("gir_tail", mesh(tail, 80, 50))
+    add("gir_body", mesh(body, 900, 80, whole=wh, mark=spots)); [add("gir_" + n, mesh(l, 130, whole=wh, mark=spots)) for n, l in legs.items()]; add("gir_neck", mesh(neck, 620, 96, whole=wh, mark=spots)); add("gir_head", eyes(mesh(head, 700, 96), .2, 4.2, 1.32, .105)); add("gir_tail", mesh(tail, 80, 50))
 
 
 def zebra():
@@ -164,8 +164,8 @@ def zebra():
     body = Clay(.24).ball((0, 1.18, -.1), (.42, .43, .78), w).ball((0, 1.22, .42), (.36, .4, .36), w).ball((0, 1.2, -.58), (.41, .42, .38), w); legs = {}
     for n, x, z in (("fl", -.22, .46), ("fr", .22, .46), ("bl", -.23, -.62), ("br", .23, -.62)): legs[n] = Clay(.09).limb((x, 1.05, z), (x, .55, z), .16, .1, w).limb((x, .55, z), (x, .16, z), .1, .08, w).limb((x, .14, z), (x, .05, z + .03), .09, .115, k)
     head = Clay(.16).limb((0, 1.35, .55), (0, 1.86, .92), .27, .2, w).ball((0, 1.98, 1.0), (.24, .25, .28), w).limb((0, 1.94, 1.1), (0, 1.78, 1.42), .19, .155, w).ball((0, 1.76, 1.47), (.165, .14, .13), k); [head.ball((0, 1.55 + i*.125, .46 + i*.085), (.06, .16, .1), k if i % 2 else w, .03) for i in range(6)]
-    head.both(lambda s: head.ball((s*.17, 2.26, .92), (.075, .16, .05), w, .05)); tail = Clay(.04).limb((0, 1.35, -.9), (0, .85, -1.06), .045, .035, w).ball((0, .74, -1.07), (.07, .17, .07), k); wh = Clay(.2); wh.items = body.items + sum((l.items for l in legs.values()), [])
-    add("zeb_body", mesh(body, 760, 90, whole=wh, mark=st(lambda v: v[:, 2] * 15))); [add("zeb_" + n, mesh(l, 170, whole=wh, mark=st(lambda v: v[:, 1] * 22))) for n, l in legs.items()]; add("zeb_head", eyes(mesh(head, 900, 96, whole=wh, mark=st(lambda v: (v[:, 1] * .8 + v[:, 2]) * 15)), .185, 2.05, 1.15, .095)); add("zeb_tail", mesh(tail, 70, 46))
+    tail = Clay(.04).limb((0, 1.35, -.9), (0, .85, -1.06), .045, .035, w).ball((0, .74, -1.07), (.07, .17, .07), k); wh = Clay(.2); wh.items = body.items + sum((l.items for l in legs.values()), [])
+    add("zeb_body", mesh(body, 640, 90, whole=wh, mark=st(lambda v: v[:, 2] * 15))); [add("zeb_" + n, mesh(l, 120, whole=wh, mark=st(lambda v: v[:, 1] * 22))) for n, l in legs.items()]; add("zeb_head", join(eyes(mesh(head, 760, 96, whole=wh, mark=st(lambda v: (v[:, 1] * .8 + v[:, 2]) * 15)), .185, 2.05, 1.15, .095), *[blob((q*.17, 2.27, .9 + d), (.08 - d, .19 - d * 1.5, .05), c, 7, 4) for q in (-1, 1) for d, c in ((0, w), (.025, 0x8A6A70))])); add("zeb_tail", mesh(tail, 70, 46))
 
 
 def rhino():
@@ -191,19 +191,20 @@ def trees():
         for i in range((5, 4, 6)[v]): a = i * 2.399 + v; R = (1.75, 1.5, 1.45)[v] * (.55 + .45 * (i % 2)); p = V(lean + np.cos(a)*R, H + q.uniform(-.15, .55), np.sin(a)*R); t.limb((lean*.5, H*.5, 0), p, .15, .06, bark); tops.append(p)
         can = Clay(.35); [can.ball(p + V(0, .18, 0), (q.uniform(1.0, 1.4), q.uniform(.42, .58), q.uniform(1.0, 1.4)), g) for p in tops]; can.ball((lean, H + .62, 0), (1.35, .5, 1.3), g)
         def pc(P, c, n, lo=H): k = np.clip((P[:, 1] - lo + .3) / 1.25, 0, 1)[:, None]; return (c * .62 + rgb(0x1D4A3A) * .12) * (1 - k) + (c * 1.08 + rgb(0xFFE36A) * .15) * k
-        c = mesh(can, 620, 64, bump=lump(.11, 4.2), paint=pc, surf=LEAF, ao=.7, wind=lambda P: np.full(len(P), .35), uvscale=.4); add(f"acacia{v}", join(mesh(t, 330, 80, surf=ROCK, whole=t, uvscale=.8), leaves(c, 210, .34, 0xFFE36A, .15)))
+        can_ = lambda n: mesh(can, n, 64, bump=lump(.11, 4.2), paint=pc, surf=LEAF, ao=.7, wind=lambda P: np.full(len(P), .35), uvscale=.4); add(f"acacia{v}", join(mesh(t, 220, 80, surf=ROCK, whole=t, uvscale=.8), leaves(can_(400), 130, .38, 0xFFE36A, .15)))
+        if v < 2: add(f"acaciafar{v}", join(mesh(t, 80, 80, surf=ROCK, whole=t, uvscale=.8), leaves(can_(150), 40, .5, 0xFFE36A, .15)))
     bark = 0xB08068; t = Clay(.35).limb((0, -.3, 0), (0, 1.6, 0), 1.18, 1.0, bark).limb((0, 1.5, 0), (0, 3.1, 0), 1.02, .66, bark); [t.limb((np.cos(a)*.6, .3, np.sin(a)*.6), (np.cos(a)*1.55, -.15, np.sin(a)*1.55), .4, .16, bark) for a in np.arange(6) * 1.05]; can = Clay(.3)
     for i in range(7): a = i * 2.399; R = 1.0 + .75 * (i % 3) / 2; p = V(np.cos(a)*R*1.15, 4.0 + .3*(i % 3), np.sin(a)*R*1.15); t.limb((np.cos(a)*.3, 2.8, np.sin(a)*.3), p, .32, .1, bark); can.ball(p + V(0, .2, 0), (.78, .52, .78), 0x7DB043)
     def pc(P, c, n): k = np.clip((P[:, 1] - 3.6) / 1.5, 0, 1)[:, None]; return c * .6 * (1 - k) + (c * 1.1 + rgb(0xFFE36A) * .12) * k
-    add("baobab", join(mesh(t, 700, 80, bump=lambda Q: .035 * np.sin(np.arctan2(Q[..., 0], Q[..., 2]) * 13), surf=ROCK, uvscale=.6), leaves(mesh(can, 620, 64, bump=lump(.08, 5), paint=pc, surf=LEAF, ao=.7, wind=lambda P: np.full(len(P), .3), uvscale=.5), 160, .3, 0xFFE36A, .1)))
+    add("baobab", join(mesh(t, 460, 80, bump=lambda Q: .035 * np.sin(np.arctan2(Q[..., 0], Q[..., 2]) * 13), surf=ROCK, uvscale=.6), leaves(mesh(can, 420, 64, bump=lump(.08, 5), paint=pc, surf=LEAF, ao=.7, wind=lambda P: np.full(len(P), .3), uvscale=.5), 110, .3, 0xFFE36A, .1)))
     for v, g in enumerate((0x8DB03C, 0xB9A63A)):
         c = Clay(.2); [c.ball((np.cos(i*2.2+v)*.55*(i > 0), .32 + .12*(i % 2), np.sin(i*2.2+v)*.5*(i > 0)), (.52, .44, .5), g) for i in range(5)]
         def pb(P, c, n): k = np.clip(P[:, 1] / .8, 0, 1)[:, None]; return c * .5 * (1 - k) + (c * 1.12 + rgb(0xFFE36A) * .1) * k
-        add(f"bush{v}", leaves(mesh(c, 220, 48, bump=lump(.05, 8), paint=pb, surf=LEAF, wind=lambda P: P[:, 1] * .4, uvscale=.7), 110, .24, 0xFFE36A, .3))
+        add(f"bush{v}", leaves(mesh(c, 150, 48, bump=lump(.05, 8), paint=pb, surf=LEAF, wind=lambda P: P[:, 1] * .4, uvscale=.7), 70, .26, 0xFFE36A, .3))
     for v in range(3):
         q = np.random.default_rng(40 + v); c = Clay(.08); [c.ball((q.uniform(-.6, .6), q.uniform(.1, .45), q.uniform(-.45, .45)), q.uniform(.38, .68, 3) * V(1.15, .9, 1), 0xB98A6A) for i in range(4 + v)]
         def pr(P, c, n): k = np.clip(n[:, 1:2] * .5 + .5, 0, 1); return c * (.72 + .42 * k) + rgb(0xFFD9A0) * .08 * k
-        add(f"rock{v}", mesh(c, 230, 48, bump=lambda Q: .10 * np.abs(wave(Q, V(3.1, 2, 1.4))) + .07 * np.abs(wave(Q, V(-1.5, 3.3, 3), .7)), paint=pr, surf=ROCK, uvscale=.6))
+        add(f"rock{v}", mesh(c, 150, 48, bump=lambda Q: .10 * np.abs(wave(Q, V(3.1, 2, 1.4))) + .07 * np.abs(wave(Q, V(-1.5, 3.3, 3), .7)), paint=pr, surf=ROCK, uvscale=.6))
 
 
 def save():

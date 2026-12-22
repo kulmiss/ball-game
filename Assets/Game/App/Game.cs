@@ -123,7 +123,7 @@ namespace BallGame
                 case Ev.Coin: Sound.Coin(); View.Burst(p, 0xFFD23A, 5); break;
                 case Ev.Hit: Sound.Play("hit"); Buzz(35); View.Burst(p, 0xFFF6E0, 12); View.Rig.Shake = 1; break;
                 case Ev.Bump: Sound.Play("bump", 0.5f); break;
-                case Ev.Land: if (e.Amount > 4) { Sound.Play("land", Mathf.Clamp01(e.Amount / 14)); View.Burst(p, 0xF3D9A0, 7); } break;
+                case Ev.Land: if (e.Amount > 4) { Sound.Play("land", Mathf.Clamp01(e.Amount / 14)); View.Puff(p, 12); } break;
                 case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.1f); break;
                 case Ev.Caught: Sound.Play("caught"); Buzz(90); View.Rig.Shake = 1.6f; _ui.Toast("Caught!"); Finishing(1.2f); break;
                 case Ev.Checkpoint: Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;

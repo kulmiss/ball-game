@@ -43,13 +43,16 @@ namespace BallGame.Core
         public static void Pose(Beast k, Vector3 at, Quaternion rot, float scale, float time, float gait, float run, float eat, float look, List<Part> o)
         {
             var rig = Rig(k); float g = gait * 2 * M.PI, stride = M.Lerp(0, .42f, M.Clamp01(run)) + .38f * M.Clamp01(run - 1), hop = run > 1 ? M.Abs(M.Sin(g * .5f)) * .16f : M.Sin(g * 2) * .025f * run;
+            float LegTurn(float beat) => M.Sin(g + (run > 1 ? (beat == 0 ? 0 : beat == .5f ? .12f : beat == .75f ? .5f : .62f) : beat) * 2 * M.PI) * stride;
+            // The body comes down as far as the straightest leg allows, so that a foot always stands on the ground.
+            float drop = 9; foreach (var b in rig) if (b.Job == 'l') drop = Math.Min(drop, b.Pivot.Y * (1 - M.Cos(LegTurn(b.Beat)))); if (drop < 9) hop -= drop;
             for (int i = 0; i < rig.Length; i++)
             {
                 var b = rig[i]; float x = 0, y = 0, z = 0;
                 switch (b.Job)
                 {
                     case 'b': x = run > 1 ? M.Sin(g) * .10f : M.Sin(time * 1.1f) * .008f; z = M.Sin(g) * .025f * M.Clamp01(run) * (run > 1 ? 0 : 1); break;
-                    case 'l': { float beat = run > 1 ? (b.Beat == 0 ? 0 : b.Beat == .5f ? .12f : b.Beat == .75f ? .5f : .62f) : b.Beat; x = M.Sin(g + beat * 2 * M.PI) * stride; break; }
+                    case 'l': x = LegTurn(b.Beat); break;
                     case 'n': x = eat * (k == Beast.Zebra ? 1.45f : .5f) + M.Sin(g * 2) * .05f * M.Clamp01(run) + M.Sin(time * .8f) * .03f; y = look * .5f; z = M.Sin(time * .5f) * .02f; break;
                     case 'h': x = (k == Beast.Giraffe ? -eat * .2f : eat * .22f) + M.Sin(time * 1.3f) * .035f - (run > 1 ? .12f * M.Sin(g + 1) : 0); y = look * .55f; z = M.Sin(time * .7f) * .04f; break;
                     case 'k': x = -.10f + M.Sin(time * 1.4f) * .16f - eat * .35f; z = M.Sin(time * .9f + 1) * .14f; break;
@@ -58,7 +61,7 @@ namespace BallGame.Core
                     case 'w': z = b.Beat * (.15f + M.Sin(g) * .75f); break;
                 }
                 var q = Quaternion.CreateFromYawPitchRoll(y, x, z); Vector3 p = b.Pivot - Vector3.Transform(b.Pivot, q);
-                if (b.Job == 'b') p.Y += hop; else if (b.Job == 'l') { p.Y += hop * .6f + Math.Max(0, M.Cos(g + b.Beat * 2 * M.PI)) * .06f * M.Clamp01(run); }
+                if (b.Job == 'b') p.Y += hop; else if (b.Job == 'l') { p.Y += hop + Math.Max(0, M.Cos(g + b.Beat * 2 * M.PI)) * .06f * M.Clamp01(run); }
                 if (b.Parent >= 0) { p = _p[b.Parent] + Vector3.Transform(p, _q[b.Parent]); q = M.Then(q, _q[b.Parent]); }
                 _q[i] = q; _p[i] = p; o.Add(new Part(MeshId.Model, at + Vector3.Transform(p * scale, rot), M.Then(q, rot), new Vector3(scale, scale, scale), b.Mesh));
             }

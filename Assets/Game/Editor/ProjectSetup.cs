@@ -42,10 +42,17 @@ namespace BallGame.EditorTools
         {
             foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Game/Resources/Art", "Assets/Game/Art" }))
             {
-                if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is TextureImporter t)) continue; bool app = t.assetPath.StartsWith("Assets/Game/Art/");
+                if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is TextureImporter t)) continue; if (t.assetPath.EndsWith("/surfaces.png")) { Surfaces(t); continue; } bool app = t.assetPath.StartsWith("Assets/Game/Art/");
                 if (t.npotScale == TextureImporterNPOTScale.None && t.alphaIsTransparency && t.wrapMode == TextureWrapMode.Clamp && t.mipmapEnabled != app) continue;
                 t.alphaIsTransparency = true; t.npotScale = TextureImporterNPOTScale.None; t.wrapMode = TextureWrapMode.Clamp; t.mipmapEnabled = !app; t.textureCompression = app ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ; t.SaveAndReimport();
             }
+        }
+        /// <summary>One tall picture with eight patterns becomes a texture with eight layers.</summary>
+        static void Surfaces(TextureImporter t)
+        {
+            var s = new TextureImporterSettings(); t.ReadTextureSettings(s); if (s.textureShape == TextureImporterShape.Texture2DArray && s.flipbookRows == 8 && !s.sRGBTexture) return;
+            s.textureType = TextureImporterType.Default; s.textureShape = TextureImporterShape.Texture2DArray; s.flipbookColumns = 1; s.flipbookRows = 8; s.sRGBTexture = false; s.alphaSource = TextureImporterAlphaSource.FromInput; s.alphaIsTransparency = false; s.npotScale = TextureImporterNPOTScale.None; s.mipmapEnabled = true; s.wrapMode = TextureWrapMode.Repeat; s.filterMode = FilterMode.Bilinear; s.aniso = 4; t.SetTextureSettings(s);
+            t.maxTextureSize = 4096; t.textureCompression = TextureImporterCompression.CompressedHQ; t.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 4096, format = TextureImporterFormat.ASTC_6x6 }); t.SaveAndReimport();
         }
         static void Sounds()
         {

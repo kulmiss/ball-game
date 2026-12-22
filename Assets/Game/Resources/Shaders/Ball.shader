@@ -13,7 +13,7 @@ Shader "BallGame/Ball"
             #pragma fragment frag
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Look.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
             float4 _MainTex_ST; float _Shine; float _Glow;
@@ -24,10 +24,9 @@ Shader "BallGame/Ball"
             half4 frag (V i) : SV_Target
             {
                 half3 a = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb; float3 n = normalize(i.n), v = normalize(GetWorldSpaceViewDir(i.w)); Light l = GetMainLight();
-                half d = saturate(dot(n, l.direction) * 0.7 + 0.3); half s = pow(saturate(dot(n, normalize(l.direction + v))), lerp(12, 70, _Shine)) * _Shine;
-                half rim = pow(1 - saturate(dot(n, v)), 3) * (0.15 + 0.5 * _Shine);
-                half3 c = a * (SampleSH(n) + l.color * d + _Glow) + (s + rim * 0.4) * l.color;
-                return half4(MixFog(c, i.fog), 1);
+                half d = saturate(dot(n, l.direction));
+                half3 c = a * (LookAmbient(n) + l.color * d + _Glow + 0.08);
+                return half4(MixFog(LookShine(c, n, i.w, 0.45 + 0.3 * _Shine, d, l), i.fog), 1);
             }
             ENDHLSL
         }

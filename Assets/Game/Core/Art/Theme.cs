@@ -14,7 +14,7 @@ namespace BallGame.Core
         {
             new Theme { Name = "Goldgrass Plains", BossName = "Rumble the Rhino", Story = "The great lantern on the mountain has gone out. Carry the spark home.",
                 SkyTop = 0x1F7FD6, SkyMid = 0x7CCBF4, SkyLow = 0xFFF0D2, Fog = 0xF8E4BC, Sun = 0xFFFBE2, SunLight = 0xFFEFCB, Ambient = 0x9DB6E0,
-                Track = 0xEBB06A, Track2 = 0xDF9F58, Side = 0x8F5230, Border = 0x0F8478, TriA = 0xFFC421, TriB = 0xE03A2E, Curb = 0xF7C87C, Ramp = 0xFFC421, Ground = 0xE3BC4E, Ground2 = 0x9DB542, FogStart = 55, FogEnd = 230, SunPitch = 44 },
+                Track = 0xEBB06A, Track2 = 0xDF9F58, Side = 0x8F5230, Border = 0x0F8478, TriA = 0xFFC421, TriB = 0xE03A2E, Curb = 0xF7C87C, Ramp = 0xFFC421, Ground = 0xE3BC4E, Ground2 = 0x9DB542, FogStart = 50, FogEnd = 200, SunPitch = 44 },
             new Theme { Name = "Coral Bay", BossName = "Harbour Rush", Story = "The spark rides the sea wind past the old harbour.",
                 SkyTop = 0x1F86D8, SkyMid = 0x63BDF0, SkyLow = 0xDDF5FF, Fog = 0xBFEAF6, Sun = 0xFFFBE0, SunLight = 0xFFFDF2, Ambient = 0x9CC0D8,
                 Track = 0xFBEFCB, Track2 = 0xF4E5B8, Side = 0xC98A4A, Border = 0x12A5B5, TriA = 0xFFC421, TriB = 0xF0593E, Curb = 0xFFC93C, Ramp = 0xFF8A5C, Ground = 0x22B9CC, Ground2 = 0x1AA3BE, FogEnd = 220 },

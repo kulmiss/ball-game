@@ -274,7 +274,7 @@ namespace BallGame.Core
                 side = -side; int v = r.Range(0, 100); float near = side * r.Range(9.5f, 17f), mid = side * r.Range(15f, 30f), far = side * r.Range(30f, 62f);
                 if (v < 40) place(ModelBank.Get("acacia" + v % 3), 2.7f, mid, z, r.Range(1.05f, 1.6f)); else if (v < 47) place(ModelBank.Get("baobab"), 2.9f, mid, z, r.Range(1.0f, 1.5f)); else if (v < 52) place(hut, 2.6f, mid, z, r.Range(1.3f, 1.6f), true);
                 else if (v < 80) place(ModelBank.Get("bush" + v % 2), 1.1f, near, z, r.Range(.8f, 1.6f)); else place(ModelBank.Get("rock" + v % 3), 1.2f, near, z, r.Range(.7f, 2.0f), false, .1f);
-                if (step % 3 == 0) place(ModelBank.Get("acacia" + step % 2), 3f, far, z, r.Range(1.5f, 2.2f));
+                if (step % 3 == 0) place(ModelBank.Get("acaciafar" + step % 2), 3f, far, z, r.Range(1.5f, 2.2f));
             }
         }
 
@@ -291,7 +291,7 @@ namespace BallGame.Core
                 {
                     float b0 = s * M.PI / 12, b1 = (s + 1) * M.PI / 12; Vector3 P(float a, float b) => new Vector3(R * M.Cos(a) * M.Sin(b), R * M.Sin(a), R * M.Cos(a) * M.Cos(b));
                     int v = m.V.Count; Vector3 p0 = P(a0, b0), p1 = P(a1, b0), p2 = P(a1, b1), p3 = P(a0, b1);
-                    foreach (var (p, a) in new[] { (p0, a0), (p1, a1), (p2, a1), (p3, a0) }) { m.V.Add(p); m.N.Add(-M.Norm(p)); m.C.Add(S(a)); }
+                    foreach (var (p, a) in new[] { (p0, a0), (p1, a1), (p2, a1), (p3, a0) }) m.Raw(p, -M.Norm(p), S(a), Vector2.Zero);
                     m.T.AddRange(new[] { v, v + 1, v + 2, v, v + 2, v + 3 });
                 }
             }
@@ -337,7 +337,7 @@ namespace BallGame.Core
                 float az = i == 0 ? -.13f : i == 1 ? .36f : i * .483f + q.Range(-.12f, .12f), el = i == 0 ? .185f : i == 1 ? .235f : i % 3 == 0 ? q.Range(.34f, .5f) : q.Range(.15f, .27f), size = i == 0 ? .6f : i == 1 ? .75f : q.Range(.62f, 1.1f); var d = Dir(az, el); var r = M.Norm(Vector3.Cross(up, d)); int puffs = q.Range(5, 8);
                 for (int k = 0; k < puffs; k++)
                 {
-                    float x = (k - (puffs - 1) * .5f) / puffs * 2; var c = d * (350 + k % 2 * 4) + r * (x * 34 * size) + up * (q.Range(-1f, 3f) + (1 - x * x) * 5 * size); float R = (13 - 7 * x * x + q.Range(-1.5f, 1.5f)) * size; int b = m.V.Count; const int A = 10, E = 6;
+                    float x = (k - (puffs - 1) * .5f) / puffs * 2; var c = d * (350 + k % 2 * 4) + r * (x * 34 * size) + up * (q.Range(-1f, 3f) + (1 - x * x) * 5 * size); float R = (13 - 7 * x * x + q.Range(-1.5f, 1.5f)) * size; int b = m.V.Count; const int A = 9, E = 5;
                     for (int e = 0; e <= E; e++) for (int s = 0; s <= A; s++) { float th = e * M.PI / E - M.PI / 2, ph = s * 2 * M.PI / A; var n = new Vector3(M.Cos(th) * M.Sin(ph), M.Sin(th), M.Cos(th) * M.Cos(ph)); float w = M.Smooth(n.Y * .6f + .55f); int col = Col.Mix(0xF3CFB4, 0xFFFFFF, w); col = Col.Mix(col, 0xBFE2F4, .22f * (1 - w) + .06f); var p = n * R; p.Y *= n.Y < 0 ? .32f : .78f; m.Raw(c + p, n, col, Vector2.Zero); if (e < E && s < A) { int v = b + e * (A + 1) + s; m.T.AddRange(new[] { v, v + A + 1, v + A + 2, v, v + A + 2, v + 1 }); } }
                 }
             }

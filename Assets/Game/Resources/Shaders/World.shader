@@ -1,4 +1,5 @@
-// Vertex-coloured cartoon shader for the track, scenery and obstacles.
+// Cartoon shader for the track, scenery, obstacles and animals. Colour comes from the corners, the pattern from surfaces.png.
+// The corner alpha holds the surface number times 32, plus how much the corner sways in the wind.
 Shader "BallGame/World"
 {
     Properties { _Glow ("Glow", Range(0,1)) = 0 }
@@ -11,6 +12,11 @@ Shader "BallGame/World"
         CBUFFER_START(UnityPerMaterial)
         float _Glow;
         CBUFFER_END
+        float3 Sway (float3 w, half a)
+        {
+            float t = _Time.y, b = a * 255.0 + 0.5, k = (b - 32.0 * floor(b / 32.0)) / 31.0; k = k < 0.03 ? 0 : k;
+            w.x += k * 0.16 * (sin(t * 1.9 + w.x * 0.35 - w.z * 0.25) + 0.4 * sin(t * 4.3 + w.x * 1.3)); w.z += k * 0.07 * sin(t * 1.4 + w.x * 0.5); return w;
+        }
         ENDHLSL
         Pass
         {
@@ -22,23 +28,22 @@ Shader "BallGame/World"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_instancing
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct V { float4 p : SV_POSITION; half3 c : COLOR0; half3 lit : TEXCOORD0; float3 w : TEXCOORD1; half3 amb : TEXCOORD2; half fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
+            #include "Look.hlsl"
+            TEXTURE2D_ARRAY(_LookSurfaces); SAMPLER(sampler_LookSurfaces);
+            struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct V { float4 p : SV_POSITION; half3 c : COLOR0; float3 uv : TEXCOORD0; float3 w : TEXCOORD1; float3 n : TEXCOORD2; half fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
             V vert (A i)
             {
                 V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.w = TransformObjectToWorld(i.p.xyz); o.p = TransformWorldToHClip(o.w);
-                float3 n = TransformObjectToWorldNormal(i.n); Light l = GetMainLight();
-                o.c = SRGBToLinear(i.c.rgb);
-                o.lit = l.color * saturate(dot(n, l.direction) * 0.75 + 0.25);
-                o.amb = SampleSH(n); o.fog = ComputeFogFactor(o.p.z); return o;
+                o.w = Sway(TransformObjectToWorld(i.p.xyz), i.c.a); o.p = TransformWorldToHClip(o.w); o.n = TransformObjectToWorldNormal(i.n);
+                o.c = SRGBToLinear(i.c.rgb); o.uv = float3(i.uv, floor((i.c.a * 255.0 + 0.5) / 32.0)); o.fog = ComputeFogFactor(o.p.z); return o;
             }
             half4 frag (V i) : SV_Target
             {
-                half sh = MainLightRealtimeShadow(TransformWorldToShadowCoord(i.w));
-                half3 c = i.c * (i.amb + i.lit * sh + _Glow);
-                return half4(MixFog(c, i.fog), 1);
+                float3 n = normalize(i.n); Light l = GetMainLight(TransformWorldToShadowCoord(i.w)); half lit = saturate(dot(n, l.direction)) * l.shadowAttenuation;
+                half4 s = SAMPLE_TEXTURE2D_ARRAY(_LookSurfaces, sampler_LookSurfaces, i.uv.xy, round(i.uv.z));
+                half3 c = i.c * s.rgb * 2 * (LookAmbient(n) + l.color * lit + _Glow);
+                return half4(MixFog(LookShine(c, n, i.w, s.a, lit, l), i.fog), 1);
             }
             ENDHLSL
         }
@@ -51,11 +56,11 @@ Shader "BallGame/World"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             float3 _LightDirection;
-            struct A { float4 p : POSITION; float3 n : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             float4 vert (A i) : SV_POSITION
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                float4 p = TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(i.p.xyz), TransformObjectToWorldNormal(i.n), _LightDirection));
+                float4 p = TransformWorldToHClip(ApplyShadowBias(Sway(TransformObjectToWorld(i.p.xyz), i.c.a), TransformObjectToWorldNormal(i.n), _LightDirection));
                 #if UNITY_REVERSED_Z
                 p.z = min(p.z, UNITY_NEAR_CLIP_VALUE);
                 #else
@@ -72,7 +77,7 @@ Shader "BallGame/World"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            float4 vert (float4 p : POSITION) : SV_POSITION { return TransformObjectToHClip(p.xyz); }
+            float4 vert (float4 p : POSITION, half4 c : COLOR) : SV_POSITION { return TransformWorldToHClip(Sway(TransformObjectToWorld(p.xyz), c.a)); }
             half4 frag () : SV_Target { return 0; }
             ENDHLSL
         }
