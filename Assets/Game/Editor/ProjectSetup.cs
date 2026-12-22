@@ -64,7 +64,7 @@ namespace BallGame.EditorTools
             // 1 = the Input System package only. Unity has no public setting for this.
             var all = Unsupported(); if (all != null) { var s = new SerializedObject(all); var p = s.FindProperty("activeInputHandler"); if (p != null && p.intValue != 1) { p.intValue = 1; s.ApplyModifiedPropertiesWithoutUndo(); Debug.Log("[Setup] Input changed. Restart Unity once."); } }
             var fg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon_fg.png"); var bg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon_bg.png"); PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon.png") }, IconKind.Any);
-            foreach (var k in PlayerSettings.GetSupportedIconKinds(and)) { if (!k.ToString().Contains("Adaptive")) continue; var icons = PlayerSettings.GetPlatformIcons(and, k); foreach (var i in icons) i.SetTextures(bg, fg); PlayerSettings.SetPlatformIcons(and, k, icons); }
+            foreach (var k in PlayerSettings.GetSupportedIconKinds(and)) { if (!k.ToString().Contains("Adaptive")) continue; var icons = PlayerSettings.GetPlatformIcons(and, k); foreach (var i in icons) { if (i.minLayerCount > 2) i.SetTextures(bg, fg, fg); else i.SetTextures(bg, fg); } PlayerSettings.SetPlatformIcons(and, k, icons); }
         }
         static Object Unsupported() { var a = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset"); return a.Length > 0 ? a[0] : null; }
         static void MainScene()

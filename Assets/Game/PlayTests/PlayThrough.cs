@@ -16,6 +16,12 @@ namespace BallGame.PlayTests
         [UnityTest, Timeout(400000)]
         public IEnumerator RobotFinishesALevelInEveryWorld()
         {
+            // Pictures need a real window: without one Unity never reaches the end of a frame and the test would wait forever.
+            if (Application.isBatchMode) Assert.Ignore("Run this test without -batchmode");
+            Application.runInBackground = true;
+#if UNITY_EDITOR
+            UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1080, 2340, "Phone"); UnityEditor.EditorUtility.audioMasterMute = true;
+#endif
             string save = Path.Combine(Application.persistentDataPath, "save.json"), keep = save + ".test-keep"; if (File.Exists(save)) File.Copy(save, keep, true);
             try
             {
@@ -28,7 +34,13 @@ namespace BallGame.PlayTests
                     g.Robot = null; yield return new WaitForSeconds(.5f); yield return Shot("end" + n); Assert.IsTrue(sim.State == SimState.Won || sim.Level.Kind == LevelKind.Bonus, "Level " + n + " ended as " + sim.State);
                 }
             }
-            finally { if (File.Exists(keep)) { File.Copy(keep, save, true); File.Delete(keep); } else if (File.Exists(save)) File.Delete(save); }
+            finally
+            {
+#if UNITY_EDITOR
+                UnityEditor.EditorUtility.audioMasterMute = false;
+#endif
+                if (File.Exists(keep)) { File.Copy(keep, save, true); File.Delete(keep); } else if (File.Exists(save)) File.Delete(save);
+            }
         }
     }
 }
