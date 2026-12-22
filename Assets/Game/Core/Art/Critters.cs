@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace BallGame.Core
+{
+    public enum Beast { Elephant, Giraffe, Zebra, Rhino, Bird }
+    public enum Habit { Graze, Wander, Herd, Fly }
+
+    /// <summary>An animal beside the track. It moves by turning its body parts around their joints.</summary>
+    public sealed class Critter
+    {
+        public Beast Kind; public Habit Habit; public Vector3 Home; public float Yaw, Scale = 1, Phase, Side = 1;
+        /// <summary>For a herd: when it started to run, or below zero while it waits.</summary>
+        public float Started = -1;
+    }
+
+    /// <summary>Joints and movements of the animals.</summary>
+    public static class Critters
+    {
+        struct Bone { public int Mesh, Parent; public Vector3 Pivot; public char Job; public float Beat; }
+        static readonly Dictionary<Beast, Bone[]> Rigs = new Dictionary<Beast, Bone[]>(); static int _bank = -1;
+        static readonly Quaternion[] _q = new Quaternion[16]; static readonly Vector3[] _p = new Vector3[16];
+
+        static Bone B(string mesh, float x, float y, float z, char job, float beat = 0, int parent = -1) => new Bone { Mesh = ModelBank.Index(mesh), Pivot = new Vector3(x, y, z), Job = job, Beat = beat, Parent = parent };
+        // Jobs: b body, l leg, n neck, h head, t tail, e ear (beat is the side), k trunk, w wing.
+        static Bone[] Rig(Beast k)
+        {
+            if (_bank != ModelBank.Count) { Rigs.Clear(); _bank = ModelBank.Count; }
+            if (Rigs.TryGetValue(k, out var r)) return r;
+            switch (k)
+            {
+                case Beast.Elephant: r = new[] { B("ele_body", 0, 1.6f, 0, 'b'), B("ele_fl", 0, 1.35f, .62f, 'l', 0), B("ele_fr", 0, 1.35f, .62f, 'l', .5f), B("ele_bl", 0, 1.35f, -.88f, 'l', .75f), B("ele_br", 0, 1.35f, -.88f, 'l', .25f), B("ele_head", 0, 2.1f, .9f, 'h', 0, 0), B("ele_trunk", 0, 2.02f, 1.7f, 'k', 0, 5), B("ele_earl", -.52f, 2.3f, 1f, 'e', -1, 5), B("ele_earr", .52f, 2.3f, 1f, 'e', 1, 5), B("ele_tail", 0, 1.85f, -1.42f, 't', 0, 0) }; break;
+                case Beast.Giraffe: r = new[] { B("gir_body", 0, 1.95f, 0, 'b'), B("gir_fl", 0, 1.8f, .48f, 'l', 0), B("gir_fr", 0, 1.8f, .48f, 'l', .5f), B("gir_bl", 0, 1.8f, -.78f, 'l', .75f), B("gir_br", 0, 1.8f, -.78f, 'l', .25f), B("gir_neck", 0, 2.2f, .55f, 'n', 0, 0), B("gir_head", 0, 4.02f, 1.08f, 'h', 0, 5), B("gir_tail", 0, 2.1f, -1.1f, 't', 0, 0) }; break;
+                case Beast.Zebra: r = new[] { B("zeb_body", 0, 1.18f, 0, 'b'), B("zeb_fl", 0, 1.05f, .46f, 'l', 0), B("zeb_fr", 0, 1.05f, .46f, 'l', .5f), B("zeb_bl", 0, 1.05f, -.62f, 'l', .75f), B("zeb_br", 0, 1.05f, -.62f, 'l', .25f), B("zeb_head", 0, 1.35f, .55f, 'n', 0, 0), B("zeb_tail", 0, 1.35f, -.9f, 't', 0, 0) }; break;
+                case Beast.Rhino: r = new[] { B("rhi_body", 0, 1.35f, 0, 'b'), B("rhi_fl", 0, 1.05f, .66f, 'l', 0), B("rhi_fr", 0, 1.05f, .66f, 'l', .5f), B("rhi_bl", 0, 1.05f, -.86f, 'l', .75f), B("rhi_br", 0, 1.05f, -.86f, 'l', .25f), B("rhi_head", 0, 1.5f, .95f, 'h', 0, 0), B("rhi_tail", 0, 1.55f, -1.38f, 't', 0, 0) }; break;
+                default: r = new[] { B("bir_body", 0, 0, 0, 'b'), B("bir_wingl", -.09f, .02f, 0, 'w', -1, 0), B("bir_wingr", .09f, .02f, 0, 'w', 1, 0) }; break;
+            }
+            return Rigs[k] = r;
+        }
+
+        /// <summary>Adds the parts of one animal. gait counts steps, run is 0 for standing, 1 for walking and 2 for galloping, eat is 0 to 1, look is how far the head turns.</summary>
+        public static void Pose(Beast k, Vector3 at, Quaternion rot, float scale, float time, float gait, float run, float eat, float look, List<Part> o)
+        {
+            var rig = Rig(k); float g = gait * 2 * M.PI, stride = M.Lerp(0, .42f, M.Clamp01(run)) + .38f * M.Clamp01(run - 1), hop = run > 1 ? M.Abs(M.Sin(g * .5f)) * .16f : M.Sin(g * 2) * .025f * run;
+            float LegTurn(float beat) => M.Sin(g + (run > 1 ? (beat == 0 ? 0 : beat == .5f ? .12f : beat == .75f ? .5f : .62f) : beat) * 2 * M.PI) * stride;
+            // The body comes down as far as the straightest leg allows, so that a foot always stands on the ground.
+            float drop = 9; foreach (var b in rig) if (b.Job == 'l') drop = Math.Min(drop, b.Pivot.Y * (1 - M.Cos(LegTurn(b.Beat)))); if (drop < 9) hop -= drop;
+            for (int i = 0; i < rig.Length; i++)
+            {
+                var b = rig[i]; float x = 0, y = 0, z = 0;
+                switch (b.Job)
+                {
+                    case 'b': x = run > 1 ? M.Sin(g) * .10f : M.Sin(time * 1.1f) * .008f; z = M.Sin(g) * .025f * M.Clamp01(run) * (run > 1 ? 0 : 1); break;
+                    case 'l': x = LegTurn(b.Beat); break;
+                    case 'n': x = eat * (k == Beast.Zebra ? 1.45f : .5f) + M.Sin(g * 2) * .05f * M.Clamp01(run) + M.Sin(time * .8f) * .03f; y = look * .5f; z = M.Sin(time * .5f) * .02f; break;
+                    case 'h': x = (k == Beast.Giraffe ? -eat * .2f : eat * .22f) + M.Sin(time * 1.3f) * .035f - (run > 1 ? .12f * M.Sin(g + 1) : 0); y = look * .55f; z = M.Sin(time * .7f) * .04f; break;
+                    case 'k': x = -.10f + M.Sin(time * 1.4f) * .16f - eat * .35f; z = M.Sin(time * .9f + 1) * .14f; break;
+                    case 'e': { float f = M.Sin(time * 2.2f) * .5f + .5f; y = b.Beat * (.15f + f * f * .55f); break; }
+                    case 't': x = .12f + M.Clamp01(run - 1) * .9f; z = M.Sin(time * 3.1f) * .35f; break;
+                    case 'w': z = b.Beat * (.15f + M.Sin(g) * .75f); break;
+                }
+                var q = Quaternion.CreateFromYawPitchRoll(y, x, z); Vector3 p = b.Pivot - Vector3.Transform(b.Pivot, q);
+                if (b.Job == 'b') p.Y += hop; else if (b.Job == 'l') { p.Y += hop + Math.Max(0, M.Cos(g + b.Beat * 2 * M.PI)) * .06f * M.Clamp01(run); }
+                if (b.Parent >= 0) { p = _p[b.Parent] + Vector3.Transform(p, _q[b.Parent]); q = M.Then(q, _q[b.Parent]); }
+                _q[i] = q; _p[i] = p; o.Add(new Part(MeshId.Model, at + Vector3.Transform(p * scale, rot), M.Then(q, rot), new Vector3(scale, scale, scale), b.Mesh));
+            }
+        }
+
+        /// <summary>Everything that moves in the scene: obstacles, boss and animals. time keeps going while the game waits.</summary>
+        public static void Scene(Sim s, WorldMesh w, float time, List<Part> o)
+        {
+            foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - 25 && b.S < s.Ball.S + 130) b.Parts(s.Time, o);
+            s.BossParts(o);
+            if (!ModelBank.Loaded) return;
+            // Swap the simple animals for the sculpted, moving ones.
+            int n = o.Count; for (int i = 0; i < n; i++)
+            {
+                var p = o[i]; if (p.Mesh != MeshId.Zebra && p.Mesh != MeshId.Rhino) continue; bool boss = p.Mesh == MeshId.Rhino; p.Mesh = MeshId.Model; float size = p.Scale.X; p.Scale = Vector3.Zero; p.Variant = 0; o[i] = p;
+                if (boss) Pose(Beast.Rhino, p.P, p.Q, 1.55f, time, s.Time * 2.6f, s.BossOn ? 2 : 0, s.BossOn ? .3f : 0, 0, o); else Pose(Beast.Zebra, p.P, p.Q, size, time + p.P.X, s.Time * 1.9f + i * .3f, 1.6f, 0, 0, o);
+            }
+            var ball = s.Ball.P;
+            foreach (var c in w.Animals)
+            {
+                float dz = c.Home.Z - ball.Z; if (c.Habit != Habit.Herd && (dz < -30 || dz > 105)) continue; float t = time + c.Phase * 7;
+                if (c.Habit == Habit.Graze)
+                {
+                    float cyc = M.Frac(t / 11f), eat = M.Smooth(cyc * 6) * (1 - M.Smooth((cyc - .55f) * 6)); var d = ball - c.Home; float want = (float)Math.Atan2(d.X, d.Z) - c.Yaw; want = (float)Math.Atan2(M.Sin(want), M.Cos(want));
+                    float see = M.Clamp01(1.4f - d.Length() / 32f) * (1 - eat); Pose(c.Kind, c.Home, M.AxisAngle(Vector3.UnitY, c.Yaw), c.Scale, t, 0, 0, eat, M.Clamp(want, -1.1f, 1.1f) * see, o);
+                }
+                else if (c.Habit == Habit.Wander)
+                {
+                    const float R = 3.4f; float speed = .85f * c.Scale, a = c.Side * t * speed / R; float x = c.Home.X + M.Cos(a) * R, z = c.Home.Z + M.Sin(a) * R; var p = new Vector3(x, w.GroundAt(x, z), z);
+                    Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(-M.Sin(a) * c.Side, M.Cos(a) * c.Side)), c.Scale, t, t * speed / (2.1f * c.Scale), 1, 0, M.Sin(t * .6f) * .5f, o);
+                }
+                else if (c.Habit == Habit.Herd)
+                {
+                    if (c.Started < 0) { if (dz < 34 && s.State != SimState.Ready) c.Started = time + c.Phase * .5f; } if (c.Started > time + 5) c.Started = -1;
+                    float run = c.Started >= 0 ? Math.Max(0, time - c.Started) : 0, z = c.Home.Z + run * 12.5f - 3 * (1 - M.Exp(-run)); if (z - ball.Z > 105 || z - ball.Z < -25) continue;
+                    float x0 = w.TrackX(z) + c.Home.X, x1 = w.TrackX(z + 1) + c.Home.X; var p = new Vector3(x0, w.GroundAt(x0, z), z); Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(x1 - x0, 1)), c.Scale, t, run * 2.3f + c.Phase, run > 0 ? 2 : 0, run > 0 ? 0 : .8f, 0, o);
+                }
+                else
+                {
+                    float a = c.Side * time * .16f + c.Phase, R = 26 + c.Phase * 5; var p = c.Home + new Vector3(M.Cos(a) * R, M.Sin(time * .7f + c.Phase * 9) * 1.2f, M.Sin(a) * R); bool glide = M.Frac(t / 5) > .7f;
+                    Pose(c.Kind, p, M.Then(M.AxisAngle(Vector3.UnitZ, .25f * c.Side), M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(-M.Sin(a) * c.Side, M.Cos(a) * c.Side))), c.Scale, t, glide ? .02f : t * 2.4f, 1, 0, 0, o);
+                }
+            }
+        }
+    }
+}
