@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ball game test</title>
+<meta name="claude:search" content="A playable test version of a 3D ball-rolling game. Swipe to push a ball along floating tracks through five East African worlds, dodge obstacles and collect coins. Pick any of 100 levels and 36 balls. A Going Balls style game for phones.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Lilita+One&display=swap">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#3a1407;color:#3a1407;font:700 16px/1.3 'Baloo 2','Trebuchet MS',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0;max-width:calc(100vh*.62);margin:auto;overflow:hidden}canvas{width:100%;height:100%;display:block}
+h1,h2,.b,.n{font-family:'Lilita One',Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+.o{color:#fff;text-shadow:0 2px 0 #3a1407,0 -1px 0 #3a1407,2px 0 0 #3a1407,-2px 0 0 #3a1407,0 5px 0 #3a140759}
+#top{position:absolute;left:12px;right:12px;top:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.b{border:3px solid #3a1407;border-radius:18px;background:#ffc421;box-shadow:inset 0 -6px 0 #c47a00;color:#3a1407;font-size:24px;min-height:56px;padding:6px 16px 12px;cursor:pointer;pointer-events:auto;width:100%}
+.b.w{background:#fff6e0;box-shadow:inset 0 -6px 0 #d9b98a}.b.g{background:#1f8a3d;box-shadow:inset 0 -6px 0 #0f5422;color:#fff}.b:focus-visible{outline:4px solid #1766c2;outline-offset:2px}
+#menuB{width:52px;min-height:50px;padding:4px 0 8px;border-radius:16px}
+#mid{text-align:center;width:170px}#bar{height:15px;border:3px solid #3a1407;border-radius:9px;background:#fff6e0;overflow:hidden;margin:6px 0 4px}#bar i{display:block;height:100%;width:0;background:#ffc421}#wn{color:#fff;font-size:14px;text-shadow:0 1px 3px #3a1407,0 0 6px #3a1407}
+#coins{background:#3a1407;color:#fff;border-radius:22px;padding:10px 14px;font-size:19px;min-width:64px;text-align:center}#coins::before{content:"";display:inline-block;width:18px;height:18px;border-radius:50%;background:#ffb31a;border:3px solid #e08a10;vertical-align:-3px;margin-right:6px}
+#pow{position:absolute;left:12px;top:78px;display:flex;flex-direction:column;gap:6px}.p{background:#3a1407;color:#fff;border-radius:18px;padding:5px 14px;font-size:14px}
+#hint{position:absolute;left:0;right:0;bottom:15%;text-align:center;font-size:30px;pointer-events:none}#toast{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:44px;pointer-events:none;transition:opacity .4s}
+.card{position:absolute;left:5%;right:5%;bottom:4%;max-height:88%;overflow:auto;touch-action:pan-y;background:#fff6e0;border:4px solid #3a1407;border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 0 #3a140773}
+.card[hidden]{display:none}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.grid button{font:400 19px 'Lilita One',Impact,sans-serif;border:3px solid #3a1407;border-radius:12px;background:#fff;color:#3a1407;min-height:46px;padding:0}.grid .w{background:#ffc421}.grid .k{background:#d3222a;color:#fff}.grid .on{background:#b9e6c4}
+.row{display:flex;gap:10px}p{margin:0}.st{font-size:46px;text-align:center;color:#d9c39a;letter-spacing:6px;line-height:1}.st b{color:#ffb31a;font-weight:400}
+select{font:700 16px 'Baloo 2',sans-serif;color:#3a1407;background:#fff;border:3px solid #3a1407;border-radius:14px;min-height:48px;padding:0 10px;width:100%}label{display:flex;flex-direction:column;gap:3px;font-size:15px}
+#load{position:absolute;inset:0;background:#c6215f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font-size:18px;text-align:center;padding:24px}#load h1{font-size:44px}
+</style></head><body>
+<div id="game"><canvas id="c" aria-label="Game view. Swipe to roll the ball."></canvas>
+<div id="top"><button class="b w" id="menuB" aria-label="Menu">II</button><div id="mid"><h2 class="o" id="lv" style="font-size:25px"></h2><div id="bar"><i></i></div><div id="wn"></div></div><div class="n" id="coins">0</div></div>
+<div id="pow"></div><h2 class="o" id="toast"></h2><h2 class="o" id="hint">Swipe up to roll</h2>
+<div class="card" id="end" hidden><h2 id="et" style="font-size:32px;text-align:center"></h2><div class="st" id="es"></div><p id="ed" style="text-align:center"></p><div id="eb" style="display:grid;gap:10px"></div></div>
+<div class="card" id="menu" hidden><h2 style="font-size:28px">Pick a level</h2><label>World<select id="ws"></select></label><div class="grid" id="lg"></div><label>Ball<select id="bs"></select></label><label>Swipe strength<select id="ss"><option value=".75">Soft</option><option value="1">Normal</option><option value="1.3">Strong</option></select></label><button class="b g" id="close">Back to the game</button><p style="font-size:14px">Early test version. Sound, shop and final menus come later.</p></div>
+<div id="load"><h1 class="o">Rolling in...</h1><p id="lp">Loading the game, about 6 MB the first time.</p></div></div>
+<script type="module">
+const $ = i => document.getElementById(i);
+try {
+  const { make, api } = await import('./view.js'); const S = make($('c'), false), mem = (() => { try { return JSON.parse(localStorage.ballTest || '{}'); } catch { return {}; } })(); const save = () => { try { localStorage.ballTest = JSON.stringify(mem); } catch {} };
+  mem.stars ||= {}; mem.lv ||= 1; mem.ball ||= 0; mem.sw ||= 1; const W = ['Goldgrass Plains', 'Coral Bay', 'Drumbeat Market', 'Lantern City', 'Frostpeak'], kind = n => n % 20 === 0 ? 2 : n % 10 === 9 ? 1 : 0;
+  let px = 0, py = 0, sx = 0, sy = 0, down = null, info, state = 0, paused = true, last = 0, ended = 0, falls = 0;
+  const size = () => { const g = $('game'); S.size(g.clientWidth, g.clientHeight, Math.min(devicePixelRatio || 1, 1.6)); }; addEventListener('resize', size); size();
+  const start = n => { mem.lv = n; save(); info = S.load(n); falls = 0; $('lv').textContent = kind(n) === 2 ? 'Boss' : kind(n) === 1 ? 'Bonus level' : 'Level ' + n; $('wn').textContent = kind(n) === 2 ? info.boss : info.name; $('end').hidden = $('menu').hidden = true; $('hint').hidden = false; ended = 0; paused = false; sx = sy = 0; };
+  const c = $('c'); c.addEventListener('pointerdown', e => { if (down === null) { down = e.pointerId; px = e.clientX; py = e.clientY; c.setPointerCapture(e.pointerId); } }); c.addEventListener('pointermove', e => { if (e.pointerId !== down) return; for (const q of (e.getCoalescedEvents?.() || [e])) { sx += (q.clientX - px) / c.clientWidth; sy -= (q.clientY - py) / c.clientWidth; px = q.clientX; py = q.clientY; } }); const up = e => { if (e.pointerId === down) down = null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  const keys = {}; addEventListener('keydown', e => { keys[e.key] = 1; }); addEventListener('keyup', e => { keys[e.key] = 0; });
+  const btn = (t, k, f) => { const b = document.createElement('button'); b.className = 'b ' + k; b.textContent = t; b.onclick = f; $('eb').append(b); }; let tt; const toast = t => { $('toast').textContent = t; $('toast').style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => $('toast').style.opacity = 0, 900); };
+  const end = s => {
+    $('eb').textContent = ''; $('es').innerHTML = ''; const n = info.n, k = kind(n);
+    if (s.state === 4) { $('et').textContent = 'You fell'; $('ed').textContent = `You got ${Math.round(s.progress * 100)}% of the way`; if (!falls) btn('Continue here', 'g', () => { falls++; api.Continue(); $('end').hidden = true; ended = 0; }); btn('Restart', '', () => { api.Restart(); falls = 0; ended = 0; $('end').hidden = true; $('hint').hidden = false; }); }
+    else { $('et').textContent = k === 1 ? 'Bonus done!' : (k === 2 ? 'Boss' : 'Level ' + n) + ' done!'; if (k !== 1) { for (let i = 0; i < 3; i++) { const b = document.createElement(i < s.stars ? 'b' : 'span'); b.textContent = '\u2605'; $('es').append(b); } mem.stars[n] = Math.max(mem.stars[n] || 0, s.stars); } else mem.stars[n] = 3; save(); $('ed').textContent = `${s.coins} of ${s.total} coins` + (k === 1 ? '' : `, jump x${s.mult}`) + (s.lantern ? ', lantern piece found' : ''); if (n < 100) btn('Next level', '', () => start(n + 1)); btn('Play again', 'w', () => start(n)); }
+    $('end').hidden = false;
+  };
+  const grid = () => { const w = +$('ws').value; $('lg').textContent = ''; for (let i = 1; i <= 20; i++) { const n = w * 20 + i, b = document.createElement('button'); b.textContent = n; b.className = n === mem.lv ? 'w' : kind(n) === 2 ? 'k' : mem.stars[n] ? 'on' : ''; b.onclick = () => start(n); $('lg').append(b); } };
+  W.forEach((w, i) => $('ws').add(new Option(w, i))); api.BallInfo().split(';').forEach((b, i) => $('bs').add(new Option(b.split(',')[0], i))); $('bs').value = mem.ball; $('ss').value = mem.sw; $('ws').onchange = grid; $('bs').onchange = () => { mem.ball = +$('bs').value; S.ball(mem.ball); save(); }; $('ss').onchange = () => { mem.sw = +$('ss').value; save(); };
+  $('menuB').onclick = () => { paused = !paused; $('menu').hidden = !paused; if (paused) { $('ws').value = Math.floor((mem.lv - 1) / 20); grid(); } }; $('close').onclick = () => { paused = false; $('menu').hidden = true; };
+  S.ball(mem.ball); start(mem.lv); $('load').remove(); let acc = 0;
+  const loop = t => {
+    requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000); last = t; if (paused) { sx = sy = 0; return; }
+    if (keys.ArrowUp || keys.w) sy += dt * 1.6; if (keys.ArrowDown || keys.s) sy -= dt * 1.6; if (keys.ArrowLeft || keys.a) sx -= dt * 1.7; if (keys.ArrowRight || keys.d) sx += dt * 1.7;
+    const s = S.frame(dt, sx * mem.sw, sy * mem.sw); if (sx || sy) $('hint').hidden = true; sx = sy = 0; $('bar').firstChild.style.width = s.progress * 100 + '%'; $('coins').textContent = s.coins; window.last = s;
+    let p = ''; if (info.limit) p += `<div class="p">Time ${Math.ceil(s.time)}</div>`; if (s.magnet > 0) p += `<div class="p">Magnet ${Math.ceil(s.magnet)}</div>`; if (s.boost > 0) p += '<div class="p">Boost</div>'; if (s.shield) p += '<div class="p">Shield</div>'; if ($('pow').innerHTML !== p) $('pow').innerHTML = p;
+    for (const [k, a] of s.ev) { if (k === 7) toast('x' + a + '!'); if (k === 6) toast('Swipe!'); if (k === 11) toast('Lantern piece!'); if (k === 12) toast('Caught!'); if (k === 13) toast('Time up!'); if (k === 1 && navigator.vibrate) navigator.vibrate(20); }
+    if (s.state >= 3 && !ended) { ended = 1; setTimeout(() => { if (ended) end(s); }, s.state === 4 ? 900 : 1300); }
+  }; requestAnimationFrame(t => { last = t; loop(t); }); window.start = start; window.S = S; window.api = api;
+} catch (e) { $('lp').textContent = 'This browser could not start the test version: ' + e.message; }
+</script></body></html>

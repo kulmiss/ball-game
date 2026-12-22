@@ -296,7 +296,7 @@ namespace BallGame.Core
             if (!BossOn || State != SimState.Rolling) return;
             float gap = Ball.S - BossS;
             // The boss keeps pace: quick when far behind, a bit slower when close.
-            float v = gap > 26 ? 15f : gap > 14 ? 10.5f : 8.2f + 0.4f * Level.World;
+            float v = gap > 20 ? 18f : gap > 9f ? Math.Max(10f, Ball.V.Length() + 0.6f) : 7.4f + 0.4f * Level.World;
             BossS += v * Dt;
         }
 

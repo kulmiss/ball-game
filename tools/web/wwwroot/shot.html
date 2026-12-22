@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#222}</style><canvas id="c"></canvas><script type="module">
+import { make, api, THREE } from './view.js'; const S = make(document.getElementById('c'), true); window.S = S; window.api = api; S.size(390, 844); S.ball(0);
+window.shot = (n, s, mode, ball) => { S.load(n); if (ball != null) S.ball(ball); if (mode === 'tp') api.Teleport(s); else api.AutoTo(s, 90); const st = S.frame(.0001, 0, 0); return S.r.domElement.toDataURL('image/jpeg', .85); }; window.ready = 1;
+</script>

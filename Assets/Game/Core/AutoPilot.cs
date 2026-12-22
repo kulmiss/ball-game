@@ -8,7 +8,7 @@ namespace BallGame.Core
     public sealed class AutoPilot
     {
         readonly Sim _me, _try; readonly LevelData _lv;
-        Vector2 _swipe; int _hold;
+        int _hold;
         /// <summary>Steps between decisions, and how many seconds to look ahead.</summary>
         public int Every = 18; public float Look = 1.5f;
         /// <summary>Higher noise plays less exactly, like a new player.</summary>

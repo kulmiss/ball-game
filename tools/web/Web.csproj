@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization><ImplicitUsings>enable</ImplicitUsings><NoWarn>CA1416</NoWarn>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets><CompressionEnabled>false</CompressionEnabled><DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="../../Assets/Game/Core/**/*.cs" LinkBase="Core" /></ItemGroup>
+</Project>

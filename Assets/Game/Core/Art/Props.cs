@@ -1,0 +1,255 @@
+using System;
+using System.Numerics;
+
+namespace BallGame.Core
+{
+    /// <summary>Every model in the game, made from simple shapes. All stand on y = 0 and face +Z unless noted.</summary>
+    public static class Props
+    {
+        const int Ink = 0x3A1407, Cream = 0xFFF6E0, Gold = 0xFFC421, Red = 0xD8303A, Teal = 0x0F8F86, Navy = 0x27306B, Wood = 0xB9783C, White = 0xFFFFFF;
+        static MeshData New() => new MeshData();
+        static void Eye(MeshData m, float x, float y, float z, float r)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                m.Push().Move(s * x, y, z).Size(1, 1, .6f).Ball(r, White, 8).Pop();
+                m.Push().Move(s * x * .97f, y, z + r * .45f).Size(1, 1, .5f).Ball(r * .55f, 0x24120C, 7).Pop();
+            }
+        }
+        static void Leg(MeshData m, float x, float z, float h, float r, int c, int hoof) { m.Push().Move(x, 0, z).Cyl(r * 1.1f, r, h * .25f, hoof, 7).Move(0, h * .25f, 0).Cyl(r, r, h * .85f, c, 7).Pop(); }
+
+        // ---------- obstacles ----------
+        public static MeshData For(MeshId id, int v)
+        {
+            var m = New();
+            switch (id)
+            {
+                case MeshId.Beam: m.Box(1, 1, 1, Navy, 0); break;
+                case MeshId.Post: m.Push().Move(0, -.5f, 0).Cyl(.5f, .5f, 1, Navy, 8).Pop(); break;
+                case MeshId.Rod: m.Push().Move(0, -.5f, 0).Cyl(.5f, .5f, 1, Gold, 8).Pop(); break;
+                case MeshId.HammerHead:
+                {
+                    int c = v % 3 == 0 ? Red : v % 3 == 1 ? 0xF07A2B : 0x7A3CC8; m.Push().Turn(0, 0, 90).Move(0, -1.35f, 0);
+                    m.Lathe(new[] { new Vector2(0, 0), new Vector2(.72f, 0), new Vector2(.8f, .12f), new Vector2(.8f, .5f), new Vector2(.82f, .5f), new Vector2(.82f, .85f), new Vector2(.8f, .85f), new Vector2(.8f, 1.85f), new Vector2(.82f, 1.85f), new Vector2(.82f, 2.2f), new Vector2(.8f, 2.2f), new Vector2(.8f, 2.58f), new Vector2(.72f, 2.7f), new Vector2(0, 2.7f) },
+                        14, (i, s) => i == 0 || i == 12 ? Cream : (i >= 3 && i <= 5) || (i >= 7 && i <= 9) ? Cream : c); m.Pop(); break;
+                }
+                case MeshId.SpinPost: m.Cyl(.62f, .5f, .35f, Navy, 12).Push().Move(0, .35f, 0).Cyl(.42f, .36f, .6f, Navy, 12, Gold).Pop(); m.Push().Move(0, 1f, 0).Ball(.26f, Gold, 10).Pop(); break;
+                case MeshId.SpinBar:
+                    for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 6; i++)
+                        m.Push().Move(s * (i + .5f) / 6f, 0, 0).Turn(0, 0, 90).Move(0, -1 / 12f, 0).Cyl(.28f, .28f, 1 / 6f, (i & 1) == 0 ? 0xF0458A : Cream, 9).Pop(); break;
+                case MeshId.Zebra: Zebra(m); break;
+                case MeshId.Deck: m.Box(1, 1, 1, Wood, 0, 0xD9A05C); break;
+                case MeshId.Platform: m.Box(1, 1, 1, 0x8A5A2C, 0, 0xE0B070); for (int i = 0; i < 5; i++) m.Push().Move(0, .52f, -.4f + i * .2f).Box(.98f, .06f, .03f, 0xA8743C, 0).Pop();
+                    for (int s = -1; s <= 1; s += 2) m.Push().Move(s * .485f, .55f, 0).Box(.03f, .15f, 1, Gold, 0).Pop(); break;
+                case MeshId.Boat: Dhow(m, false); break;
+                case MeshId.Boom: m.Push().Turn(0, 0, 90).Move(0, -.5f, 0); for (int i = 0; i < 6; i++) { m.Cyl(.3f, .3f, 1 / 6f, (i & 1) == 0 ? 0xF0593E : Cream, 9); m.Move(0, 1 / 6f, 0); } m.Pop(); break;
+                case MeshId.Marker: m.Ring(.62f, .06f, 0xF0484E, 20, 4).Push().Turn(0, 45, 0).Box(.9f, .05f, .12f, 0xF0484E, 0).Pop().Push().Turn(0, -45, 0).Box(.9f, .05f, .12f, 0xF0484E, 0).Pop(); break;
+                case MeshId.Coconut: m.Ball(.5f, 12, (i, s) => (i + s) % 3 == 0 ? 0x6B3F1E : 0x7C4B25); for (int i = 0; i < 3; i++) m.Push().Turn(0, i * 120, 0).Move(.15f, .42f, 0).Ball(.08f, 0x2E170A, 6).Pop(); break;
+                case MeshId.PusherBase: m.Push().Move(0, .55f, 0).Box(1.1f, 2.4f, 2.6f, 0x7A3CC8, .12f, 0x9458E0).Pop(); m.Push().Move(-.6f, .55f, 0).Box(.14f, 1.2f, 1.2f, Ink, .03f).Pop(); break;
+                case MeshId.PusherHead:
+                    m.Box(1.9f, 1.4f, 2.2f, 0x1F9A50, .15f); m.Push().Move(-.98f, 0, 0).Box(.28f, 1.44f, 2.24f, Gold, .12f).Pop();
+                    for (int i = -1; i <= 1; i++) m.Push().Move(.2f, .72f, i * .66f).Box(1.2f, .05f, .3f, Cream, 0).Pop(); break;
+                case MeshId.Cart: Cart(m); break;
+                case MeshId.Drum: Drum(m); break;
+                case MeshId.Tile: { int t = (v & 1) == 0 ? 0xFFC421 : 0x25D0C8; if (v >= 2) t = Col.Mix(t, 0xF0484E, .65f); m.Box(1, 1, 1, Col.Dark(t, .35f), 0, t); break; }
+                case MeshId.Matatu: Matatu(m, new[] { 0x1766C2, 0xD8303A, 0xFFC421, 0x1F9A50 }[v & 3], new[] { 0xFFC421, 0xFFF6E0, 0xD8303A, 0xF0458A }[v & 3]); break;
+                case MeshId.BossMatatu: m.Size(1.65f); Matatu(m, Gold, Red); break;
+                case MeshId.Boda: Boda(m, v == 0 ? Red : 0x1766C2); break;
+                case MeshId.Bridge: Bridge(m); break;
+                case MeshId.Chain: for (int i = 0; i < 10; i++) m.Push().Move(0, -.45f + i * .1f, 0).Turn(0, (i & 1) * 90, 0).Box(.22f, .085f, .1f, (i & 1) == 0 ? 0x55608F : 0x6E7AAE, 0).Pop(); break;
+                case MeshId.Snowball: case MeshId.BossSnowball: Snow(m); break;
+                case MeshId.LobeliaCore: m.Cyl(.75f, .55f, .3f, 0x4E7A3A, 12).Push().Move(0, .3f, 0).Lathe(new[] { new Vector2(.38f, 0), new Vector2(.46f, .5f), new Vector2(.36f, 1.2f), new Vector2(0, 1.9f) }, 10, (i, s) => (s & 1) == 0 ? 0x8C6BD8 : 0xB79AF0).Pop(); break;
+                case MeshId.Leaf:
+                {
+                    int a = 0x5FB34C, b = 0x3E8C3A; Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
+                    m.Quad(P(-.12f, 0, 0), P(-.38f, .12f, .55f), P(0, .02f, .55f), P(0, -.05f, 0), a); m.Quad(P(0, -.05f, 0), P(0, .02f, .55f), P(.38f, .12f, .55f), P(.12f, 0, 0), b);
+                    m.Face(P(-.38f, .12f, .55f), P(0, .06f, 1), P(0, .02f, .55f), a); m.Face(P(0, .02f, .55f), P(0, .06f, 1), P(.38f, .12f, .55f), b);
+                    m.Quad(P(0, -.09f, 0), P(0, -.03f, .55f), P(-.38f, .08f, .55f), P(-.12f, -.04f, 0), b); m.Quad(P(.12f, -.04f, 0), P(.38f, .08f, .55f), P(0, -.03f, .55f), P(0, -.09f, 0), b);
+                    m.Face(P(0, -.03f, .55f), P(0, .06f, 1), P(-.38f, .08f, .55f), b); m.Face(P(.38f, .08f, .55f), P(0, .06f, 1), P(0, -.03f, .55f), b); break;
+                }
+                case MeshId.Rhino: Rhino(m); break;
+            }
+            return m;
+        }
+
+        static void Zebra(MeshData m)
+        {
+            int blk = 0x33262A; for (int i = 0; i < 4; i++) Leg(m, (i & 1) * .5f - .25f, (i & 2) * .4f - .4f, .62f, .1f, White, blk);
+            for (int i = 0; i < 7; i++) { float z = -.66f + i * .22f, r = .42f - .05f * M.Abs(i - 3) * .6f; m.Push().Move(0, .98f, z).Turn(90, 0, 0).Move(0, -.11f, 0).Cyl(r, r, .22f, (i & 1) == 0 ? White : blk, 12).Pop(); }
+            m.Push().Move(0, .98f, -.76f).Size(1, 1, .5f).Ball(.33f, White, 10).Pop();
+            m.Push().Move(0, 1.12f, .7f).Turn(35, 0, 0); for (int i = 0; i < 4; i++) { m.Cyl(.24f - i * .015f, .23f - i * .015f, .17f, (i & 1) == 0 ? blk : White, 10); m.Move(0, .17f, 0); } m.Pop();
+            m.Push().Move(0, 1.86f, 1.18f).Turn(75, 0, 0).Pill(.24f, .16f, White, 10).Pop(); m.Push().Move(0, 1.76f, 1.52f).Ball(.19f, blk, 9).Pop();
+            Eye(m, .17f, 1.98f, 1.26f, .1f); m.Push().Move(0, 1.72f, .82f).Turn(35, 0, 0).Box(.08f, 1.0f, .2f, blk, .03f).Pop();
+            for (int s = -1; s <= 1; s += 2) m.Push().Move(s * .17f, 2.12f, 1.0f).Turn(0, 0, -s * 15).Cyl(.07f, .02f, .24f, White, 6).Pop();
+            m.Push().Move(0, 1.1f, -.95f).Turn(-150, 0, 0).Cyl(.05f, .07f, .5f, blk, 6).Pop();
+        }
+        static void Rhino(MeshData m)
+        {
+            int g = 0x8F8C99, d = 0x716E7D; m.Size(1.5f);
+            for (int i = 0; i < 4; i++) Leg(m, (i & 1) * 1.1f - .55f, (i & 2) * .65f - .75f, .85f, .3f, d, 0x5A5766);
+            m.Push().Move(0, 1.5f, -.1f).Size(1, .92f, 1.25f).Ball(1.05f, g, 16).Pop(); m.Push().Move(0, 1.35f, 1.25f).Size(1, .95f, 1.1f).Ball(.72f, g, 14).Pop();
+            m.Push().Move(0, 1.08f, 1.85f).Size(1, .85f, 1).Ball(.52f, Col.Light(g, .15f), 12).Pop();
+            m.Push().Move(0, 1.4f, 2.2f).Turn(25, 0, 0).Cyl(.2f, .02f, .85f, Cream, 9).Pop(); m.Push().Move(0, 1.75f, 1.75f).Turn(15, 0, 0).Cyl(.14f, .02f, .4f, Cream, 8).Pop();
+            Eye(m, .36f, 1.65f, 1.75f, .17f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                m.Push().Move(s * .36f, 1.87f, 1.83f).Turn(0, 0, s * 22).Box(.36f, .09f, .1f, 0x3A3540, .02f).Pop();
+                m.Push().Move(s * .5f, 1.95f, 1.1f).Turn(0, 0, -s * 25).Size(1, 1, .5f).Cyl(.2f, .04f, .45f, d, 8).Pop(); m.Push().Move(s * .2f, 1.1f, 2.33f).Ball(.07f, 0x3A3540, 6).Pop();
+            }
+            m.Push().Move(0, 1.7f, -1.4f).Turn(-140, 0, 0).Cyl(.06f, .05f, .6f, d, 6).Pop();
+        }
+        static void Wheel(MeshData m, float x, float y, float z, float r, float w, int hub) { m.Push().Move(x, y, z).Turn(0, 0, 90).Move(0, -w / 2, 0).Cyl(r, r, w, 0x2B2530, 12).Move(0, -.02f, 0).Cyl(r * .5f, r * .5f, w + .04f, hub, 8).Pop(); }
+        static void Cart(MeshData m)
+        {
+            m.Push().Move(0, .72f, 0).Box(1.3f, .5f, 2.2f, Wood, .05f, 0x8A5426).Pop(); m.Push().Move(0, .92f, 0).Box(1.42f, .12f, 2.32f, Gold, .03f).Pop();
+            for (int s = -1; s <= 1; s += 2) { Wheel(m, s * .76f, .42f, 0, .42f, .14f, Red); m.Push().Move(s * .42f, .62f, 1.5f).Turn(90, 0, 0).Cyl(.05f, .05f, .7f, 0x8A5426, 6).Move(0, -.4f, 0).Pop(); }
+            var r = new Rng(3); int[] f = { 0xF07A2B, 0xE23B3B, 0x7CC043, Gold, 0xF07A2B };
+            for (int i = 0; i < 18; i++) m.Push().Move(r.Range(-.45f, .45f), 1.08f + (i > 11 ? .24f : 0), r.Range(-.85f, .85f)).Ball(.21f, f[i % 5], 7).Pop();
+        }
+        static void Drum(MeshData m)
+        {
+            m.Lathe(new[] { new Vector2(0, 0), new Vector2(.72f, 0), new Vector2(.8f, .1f), new Vector2(1.0f, .75f), new Vector2(1.02f, .9f), new Vector2(1.02f, 1.05f), new Vector2(.94f, 1.12f), new Vector2(0, 1.12f) }, 20, (i, s) => i >= 5 ? Cream : i == 4 || i == 3 ? Gold : i == 1 ? Gold : (s % 4 < 2) ? Red : 0x8E1F2E);
+            for (int i = 0; i < 10; i++) m.Push().Turn(0, i * 36, 0).Move(0, .5f, .91f).Turn(16, 0, (i & 1) * 40 - 20).Box(.05f, .75f, .05f, Cream, 0).Pop();
+            m.Push().Move(0, 1.125f, 0).Cyl(.45f, .45f, .01f, 0xE8C99A, 16).Pop();
+        }
+        static void Matatu(MeshData m, int a, int b)
+        {
+            m.Push().Move(0, 1.05f, 0).Box(1.8f, 1.1f, 4f, a, .14f).Pop(); m.Push().Move(0, 1.9f, -.15f).Box(1.7f, .75f, 3.5f, a, .16f).Pop();
+            for (int s = -1; s <= 1; s += 2)
+            {
+                m.Push().Move(s * .86f, 1.93f, -.2f); for (int i = 0; i < 4; i++) m.Push().Move(0, 0, -1.2f + i * .8f).Box(.06f, .48f, .64f, 0x27213F, .02f).Pop(); m.Pop();
+                m.Push().Move(s * .905f, 1.15f, 0).Box(.03f, .3f, 3.7f, b, 0).Pop(); for (int i = 0; i < 9; i++) m.Push().Move(s * .925f, 1.15f, -1.6f + i * .4f).Turn(45, 0, 0).Box(.03f, .17f, .17f, (i & 1) == 0 ? Cream : Ink, 0).Pop();
+                Wheel(m, s * .85f, .42f, 1.25f, .42f, .25f, Cream); Wheel(m, s * .85f, .42f, -1.25f, .42f, .25f, Cream);
+                m.Push().Move(s * .6f, .95f, 2.0f).Size(1, 1, .4f).Ball(.2f, 0xFFF3B0, 9).Pop(); m.Push().Move(s * .65f, .95f, -2.0f).Box(.25f, .2f, .06f, Red, .02f).Pop();
+            }
+            m.Push().Move(0, 1.92f, 1.58f).Turn(-8, 0, 0).Box(1.5f, .52f, .06f, 0x27213F, .02f).Pop(); m.Push().Move(0, 1.92f, -1.92f).Box(1.4f, .5f, .06f, 0x27213F, .02f).Pop();
+            m.Push().Move(0, .6f, 2.05f).Box(1.85f, .22f, .15f, Ink, .04f).Pop(); m.Push().Move(0, .6f, -2.05f).Box(1.85f, .22f, .15f, Ink, .04f).Pop();
+            m.Push().Move(-.3f, 2.5f, -.6f).Box(.8f, .42f, .9f, 0x1766C2, .06f).Pop(); m.Push().Move(.4f, 2.45f, .3f).Box(.6f, .32f, .7f, Red, .06f).Pop(); m.Push().Move(0, 2.33f, -.2f).Box(1.5f, .07f, 2.6f, Ink, .01f).Pop();
+        }
+        static void Boda(MeshData m, int c)
+        {
+            for (int s = -1; s <= 1; s += 2) Wheel(m, 0, .36f, s * .72f, .36f, .15f, 0xB9BCC8);
+            m.Push().Move(0, .66f, -.05f).Box(.3f, .3f, .95f, c, .08f).Pop(); m.Push().Move(0, .86f, -.35f).Box(.34f, .12f, .85f, 0x2B2530, .05f).Pop(); m.Push().Move(0, .7f, .66f).Turn(-22, 0, 0).Box(.1f, .9f, .1f, 0xB9BCC8, .02f).Pop();
+            m.Push().Move(0, 1.12f, .52f).Box(.8f, .07f, .07f, 0x2B2530, .02f).Pop(); m.Push().Move(0, .95f, .72f).Ball(.14f, 0xFFF3B0, 8).Pop();
+            m.Push().Move(0, 1.25f, -.15f).Turn(12, 0, 0).Pill(.2f, .2f, Gold, 9).Pop(); m.Push().Move(0, 1.78f, 0).Ball(.23f, c, 11).Pop(); m.Push().Move(0, 1.76f, .1f).Size(1, .7f, 1).Ball(.17f, 0x3B1E14, 9).Pop();
+            for (int s = -1; s <= 1; s += 2) { m.Push().Move(s * .27f, 1.28f, .2f).Turn(65, 0, 0).Pill(.07f, .22f, Gold, 6).Pop(); m.Push().Move(s * .2f, .78f, 0).Turn(70, 0, 0).Pill(.09f, .22f, Navy, 6).Pop(); }
+        }
+        static void Bridge(MeshData m)
+        {
+            for (int i = 0; i < 12; i++) m.Push().Move(0, 0, -.5f + (i + .5f) / 12f).Box(1, 1, .072f, (i & 1) == 0 ? 0x9A6433 : 0x8A5729, 0, (i & 1) == 0 ? 0xC98F52 : 0xB97F45).Pop();
+            for (int s = -1; s <= 1; s += 2) m.Push().Move(s * .49f, .6f, 0).Box(.02f, .3f, 1, Red, 0).Pop();
+        }
+        static void Snow(MeshData m)
+        {
+            m.Ball(.97f, 14, (i, s) => (i + s) % 4 == 0 ? 0xE3ECFB : 0xF8FBFF); var r = new Rng(9);
+            for (int i = 0; i < 14; i++) { var q = m.Push().Turn(r.Range(0, 360f), r.Range(0, 360f), 0).Move(0, .82f, 0); q.Ball(r.Range(.2f, .34f), 0xF4F8FF, 7).Pop(); }
+        }
+        static void Dhow(MeshData m, bool sail)
+        {
+            int h = 0x8A4B22; Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                m.Push().Size(s, 1, 1);
+                m.Quad(P(.9f, 1.1f, -2), P(.9f, 1.1f, 1.2f), P(.35f, 0, 1f), P(.35f, 0, -1.8f), h); m.Quad(P(.9f, 1.1f, 1.2f), P(0, 1.6f, 3.2f), P(0, .3f, 2.2f), P(.35f, 0, 1f), h);
+                m.Quad(P(.95f, 1.12f, -2), P(.95f, 1.35f, -2), P(.95f, 1.35f, 1.2f), P(.95f, 1.12f, 1.2f), Gold); m.Quad(P(.95f, 1.12f, 1.2f), P(.95f, 1.35f, 1.2f), P(0, 1.85f, 3.25f), P(0, 1.62f, 3.25f), Gold); m.Quad(P(.95f, 1.35f, 1.2f), P(.95f, 1.35f, -2), P(.8f, 1.35f, -2), P(.8f, 1.35f, 1.2f), Gold); m.Pop();
+            }
+            m.Push().Move(0, 1.05f, -.6f).Box(1.7f, .1f, 3f, 0xD9A05C, 0).Pop(); m.Push().Move(0, .65f, -2f).Box(1.75f, 1.2f, .1f, h, .02f).Pop(); m.Push().Move(0, 1.1f, .3f).Cyl(.1f, .07f, 5f, 0x6B3A1A, 7).Pop();
+            Vector3 a = P(0, 6.4f, -1.4f), b = P(0, 1.7f, 2.6f), c = P(.55f, 2.0f, -1.6f); m.Face(a, b, c, Cream); m.Face(a, c, b, 0xF3E3C0);
+            m.Push().Move(0, 4.05f, .6f).Turn(-40, 0, 0).Move(0, -3.2f, 0).Cyl(.07f, .05f, 6.4f, 0x6B3A1A, 6).Pop();
+        }
+
+        // ---------- scenery ----------
+        public static MeshData Acacia(int v)
+        {
+            var m = New(); int g = v % 2 == 0 ? 0x5E9E3A : 0x7BAA3C; float h = 3.4f + v % 3 * .7f;
+            m.Cyl(.28f, .16f, h, 0x7A4A28, 7); for (int i = 0; i < 3; i++) m.Push().Move(0, h * .72f, 0).Turn(0, i * 125, 0).Turn(48, 0, 0).Cyl(.11f, .07f, 1.7f, 0x7A4A28, 6).Pop();
+            for (int i = 0; i < 4; i++) m.Push().Move(M.Cos(i * 1.7f) * 1.1f * (i > 0 ? 1 : 0), h + .2f + i % 2 * .35f, M.Sin(i * 1.7f) * 1.1f).Size(1.9f, .42f, 1.7f).Ball(1, i % 2 == 0 ? g : Col.Light(g, .15f), 10).Pop(); return m;
+        }
+        public static MeshData Baobab()
+        {
+            var m = New(); int b = 0x9A6B4A; m.Lathe(new[] { new Vector2(1.5f, 0), new Vector2(1.15f, .6f), new Vector2(1.1f, 2.6f), new Vector2(.8f, 3.6f), new Vector2(0, 4f) }, 11, (i, s) => (s & 1) == 0 ? b : Col.Dark(b, .1f));
+            for (int i = 0; i < 6; i++) { m.Push().Move(0, 3.2f, 0).Turn(0, i * 60, 0).Turn(42 + i % 2 * 14, 0, 0).Cyl(.3f, .1f, 2.1f, b, 7).Move(0, 2.2f, 0).Size(.85f, .5f, .85f).Ball(.9f, 0x6FA544, 8).Pop(); } return m;
+        }
+        public static MeshData Bush(int c) { var m = New(); for (int i = 0; i < 3; i++) m.Push().Move(i * .55f - .55f, .3f, i % 2 * .3f).Size(1, .8f, 1).Ball(.5f + i % 2 * .15f, i == 1 ? Col.Light(c, .12f) : c, 8).Pop(); return m; }
+        public static MeshData Rock(int c) { var m = New(); m.Push().Move(0, .4f, 0).Size(1.2f, .7f, 1).Lathe(new[] { new Vector2(0, -.7f), new Vector2(.8f, -.5f), new Vector2(1, .1f), new Vector2(.6f, .7f), new Vector2(0, .9f) }, 6, (i, s) => s % 2 == 0 ? c : Col.Dark(c, .1f), false).Pop(); return m; }
+        public static MeshData Giraffe()
+        {
+            var m = New(); int y = 0xF6BE4F, b = 0xA9602A; for (int i = 0; i < 4; i++) Leg(m, (i & 1) * .6f - .3f, (i & 2) * .55f - .55f, 1.9f, .13f, y, b);
+            m.Push().Move(0, 2.4f, 0).Turn(80, 0, 0).Pill(.55f, .5f, y, 12).Pop(); m.Push().Move(0, 2.6f, .75f).Turn(18, 0, 0).Cyl(.28f, .18f, 2.6f, y, 9).Pop(); m.Push().Move(0, 5.2f, 1.75f).Turn(75, 0, 0).Pill(.27f, .2f, y, 10).Pop(); m.Push().Move(0, 5.1f, 2.1f).Ball(.21f, Cream, 9).Pop(); Eye(m, .2f, 5.4f, 1.85f, .12f);
+            for (int s = -1; s <= 1; s += 2) { m.Push().Move(s * .12f, 5.4f, 1.55f).Cyl(.04f, .04f, .35f, b, 6).Move(0, .38f, 0).Ball(.08f, b, 6).Pop(); m.Push().Move(s * .28f, 5.35f, 1.5f).Turn(0, 0, -s * 70).Cyl(.09f, .02f, .3f, y, 6).Pop(); }
+            var r = new Rng(4); for (int i = 0; i < 14; i++) { float a = r.Range(-1.2f, 1.2f) + (i % 2) * M.PI; m.Push().Move(M.Cos(a) * .5f, 2.45f + M.Sin(a) * .42f, r.Range(-.6f, .6f)).Ball(.15f, b, 6).Pop(); }
+            for (int i = 0; i < 8; i++) { float k = i / 8f; m.Push().Move((i % 2 * 2 - 1) * .2f, 2.9f + k * 2f, .85f + k * .62f).Ball(.1f, b, 6).Pop(); } return m;
+        }
+        public static MeshData Elephant()
+        {
+            var m = New(); int g = 0x9FA9B8, d = 0x8791A2; for (int i = 0; i < 4; i++) Leg(m, (i & 1) * 1.1f - .55f, (i & 2) * .6f - .7f, 1f, .3f, d, 0xE8DCC8);
+            m.Push().Move(0, 1.75f, -.1f).Size(1, .95f, 1.2f).Ball(1.05f, g, 14).Pop(); m.Push().Move(0, 2.25f, 1.25f).Ball(.72f, g, 13).Pop(); Eye(m, .32f, 2.45f, 1.85f, .13f);
+            for (int s = -1; s <= 1; s += 2) { m.Push().Move(s * .85f, 2.3f, 1.05f).Turn(0, s * 25, 0).Size(1, 1.15f, .18f).Ball(.62f, d, 11).Pop(); m.Push().Move(s * .3f, 1.85f, 1.85f).Turn(70, 0, 0).Cyl(.08f, .02f, .6f, Cream, 7).Pop(); }
+            for (int i = 0; i < 5; i++) m.Push().Move(0, 2.05f - i * .3f, 1.95f + M.Sin(i * .8f) * .22f).Ball(.25f - i * .025f, g, 8).Pop(); return m;
+        }
+        public static MeshData Monkey()
+        {
+            var m = New(); int b = 0x8A4E2A, f = 0xF2C79A; m.Push().Move(0, .6f, 0).Size(1, 1.15f, .9f).Ball(.45f, b, 11).Pop(); m.Push().Move(0, .58f, .2f).Size(.7f, .9f, .6f).Ball(.42f, f, 9).Pop(); m.Push().Move(0, 1.35f, 0).Ball(.42f, b, 12).Pop(); m.Push().Move(0, 1.28f, .2f).Size(1, .85f, .7f).Ball(.35f, f, 10).Pop(); Eye(m, .15f, 1.45f, .36f, .09f);
+            for (int s = -1; s <= 1; s += 2) { m.Push().Move(s * .44f, 1.4f, 0).Size(.5f, 1, 1).Ball(.17f, f, 8).Pop(); m.Push().Move(s * .55f, 1.0f, .05f).Turn(0, 0, s * 140).Pill(.11f, .28f, b, 7).Pop(); m.Push().Move(s * .25f, .15f, .15f).Turn(70, 0, 0).Pill(.13f, .15f, b, 7).Pop(); }
+            m.Push().Move(0, .5f, -.5f).Turn(-60, 0, 0).Cyl(.07f, .05f, .8f, b, 6).Pop(); return m;
+        }
+        public static MeshData Hut() { var m = New(); m.Cyl(1.3f, 1.25f, 1.5f, 0xD98A55, 12); m.Push().Move(0, 1.4f, 0).Cyl(1.9f, .1f, 1.7f, 0xE6BE6A, 12).Pop(); m.Push().Move(0, .6f, 1.2f).Box(.7f, 1.2f, .25f, 0x5A2C18, .04f).Pop(); for (int i = 0; i < 12; i++) m.Push().Turn(0, i * 30, 0).Move(0, 1.05f, 1.28f).Turn(0, 0, 45).Box(.2f, .2f, .05f, i % 2 == 0 ? Teal : Cream, 0).Pop(); return m; }
+        public static MeshData Palm(int v)
+        {
+            var m = New(); float x = 0, y = 0; m.Push(); for (int i = 0; i < 6; i++) { m.Cyl(.24f - i * .02f, .2f - i * .02f, .8f, (i & 1) == 0 ? 0xA8713C : 0x96622F, 7); m.Move(0, .76f, 0).Turn(0, 0, v % 2 == 0 ? 5 : -5); } 
+            for (int i = 0; i < 3; i++) m.Push().Turn(0, i * 120, 0).Move(.22f, -.12f, 0).Ball(.18f, 0x6B3F1E, 7).Pop();
+            for (int i = 0; i < 8; i++) { m.Push().Turn(0, i * 45, 0); int g = (i & 1) == 0 ? 0x3FA34D : 0x58B85A; Vector3 P(float a, float b, float c) => new Vector3(a, b, c); m.Quad(P(-.1f, 0, 0), P(-.4f, .42f, 1), P(0, .55f, 1), P(0, .1f, 0), g); m.Quad(P(0, .1f, 0), P(0, .55f, 1), P(.4f, .42f, 1), P(.1f, 0, 0), g); m.Quad(P(-.4f, .42f, 1), P(-.12f, -.35f, 2.4f), P(0, -.25f, 2.4f), P(0, .55f, 1), g); m.Quad(P(0, .55f, 1), P(0, -.25f, 2.4f), P(.12f, -.35f, 2.4f), P(.4f, .42f, 1), g); int k = Col.Dark(g, .3f); m.Quad(P(0, .5f, 1), P(-.4f, .4f, 1), P(-.1f, -.04f, 0), P(0, .05f, 0), k); m.Quad(P(.4f, .4f, 1), P(0, .5f, 1), P(0, .05f, 0), P(.1f, -.04f, 0), k); m.Quad(P(0, -.27f, 2.4f), P(-.12f, -.37f, 2.4f), P(-.4f, .4f, 1), P(0, .5f, 1), k); m.Quad(P(.12f, -.37f, 2.4f), P(0, -.27f, 2.4f), P(0, .5f, 1), P(.4f, .4f, 1), k); m.Pop(); }
+            m.Pop(); _ = x + y; return m;
+        }
+        public static MeshData Island(int v) { var m = New(); m.Lathe(new[] { new Vector2(5.2f, -.5f), new Vector2(4.3f, .15f), new Vector2(2.6f, .75f), new Vector2(0, 1f) }, 14, (i, s) => i == 0 ? 0xE9CF94 : 0xF8E4AE); m.Push().Move(.6f, .85f, .2f).Add(Palm(v)).Pop(); if (v % 2 == 0) { m.Push().Move(-1.9f, .5f, -1f).Turn(0, 80, 0).Size(.75f).Add(Palm(v + 1)).Pop(); m.Push().Move(-1.4f, .6f, 1.9f).Add(Parasol(v)).Pop(); } else m.Push().Move(-2, .5f, 1).Add(Rock(0xC9A77C)).Pop(); return m; }
+        public static MeshData Parasol(int v) { var m = New(); int a = new[] { Red, 0x1766C2, 0x1F9A50, 0xF07A2B }[v & 3]; m.Cyl(.06f, .06f, 2.2f, 0xE8D3A8, 6); m.Push().Move(0, 1.9f, 0).Lathe(new[] { new Vector2(1.4f, 0), new Vector2(.9f, .4f), new Vector2(0, .65f) }, 12, (i, s) => (s & 1) == 0 ? a : Cream).Lathe(new[] { new Vector2(0, .5f), new Vector2(1.4f, 0) }, 12, (i, s) => Col.Dark(a, .2f)).Pop(); return m; }
+        public static MeshData Boat() { var m = New(); Dhow(m, true); return m; }
+        public static MeshData Flamingo() { var m = New(); int p = 0xFF7FA0; for (int s = -1; s <= 1; s += 2) m.Push().Move(s * .1f, 0, 0).Cyl(.03f, .03f, 1f, 0xE85C84, 5).Pop(); m.Push().Move(0, 1.2f, 0).Size(.8f, .75f, 1.2f).Ball(.4f, p, 10).Pop(); for (int i = 0; i < 6; i++) m.Push().Move(0, 1.35f + i * .17f, .4f + M.Sin(i * .9f) * .14f).Ball(.1f, p, 6).Pop(); m.Push().Move(0, 2.3f, .4f).Ball(.16f, p, 8).Pop(); m.Push().Move(0, 2.25f, .5f).Turn(110, 0, 0).Cyl(.07f, .02f, .28f, 0x33262A, 6).Pop(); return m; }
+        public static MeshData Stall(int v)
+        {
+            var m = New(); int a = new[] { Red, 0x1766C2, 0x1F9A50, 0x7A3CC8 }[v & 3]; for (int i = 0; i < 4; i++) m.Push().Move((i & 1) * 2.4f - 1.2f, 0, (i & 2) - 1).Cyl(.07f, .07f, 2.4f, Wood, 6).Pop();
+            m.Push().Move(0, .5f, 0).Box(2.4f, 1f, 1.5f, Wood, .05f, 0x8A5426).Pop(); for (int i = 0; i < 8; i++) m.Push().Move(-1.4f + i * .4f, 2.5f, 0).Turn(18, 0, 0).Box(.4f, .08f, 2.7f, (i & 1) == 0 ? a : Cream, 0).Pop();
+            int[] f = { 0xF07A2B, 0x7CC043, 0xE23B3B, Gold }; for (int i = 0; i < 16; i++) m.Push().Move(-1 + i % 8 * .29f, 1.12f, i / 8 * .5f - .25f).Ball(.17f, f[i / 2 % 4], 6).Pop(); return m;
+        }
+        public static MeshData House(int v)
+        {
+            var m = New(); int a = new[] { 0xF0C27A, 0xE58A62, 0x7FC4B8, 0xF2E2B8, 0xD97A8E }[v % 5]; float h = 3f + v % 3; m.Push().Move(0, h / 2, 0).Box(4f, h, 4f, a, .08f).Move(0, h / 2 + .12f, 0).Box(4.4f, .3f, 4.4f, Col.Dark(a, .25f), .05f).Pop();
+            for (int f = 0; f < 4; f++) { m.Push().Turn(0, f * 90, 0); for (int y = 0; y < (int)(h / 1.7f); y++) for (int i = 0; i < 2; i++) m.Push().Move(i * 1.8f - .9f, 1 + y * 1.7f, 2.0f).Box(.8f, 1f, .12f, (v + y + i) % 3 == 0 ? 0x1766C2 : 0x7A3420, .03f).Pop(); m.Push().Move(0, h - .35f, 2.0f).Box(3.9f, .28f, .1f, v % 2 == 0 ? Teal : Red, 0).Pop(); m.Pop(); } return m;
+        }
+        public static MeshData Bunting(int v) { var m = New(); int[] f = { Red, Gold, 0x1F9A50, 0x1766C2, 0xF07A2B, 0x7A3CC8 }; for (int s = -1; s <= 1; s += 2) m.Push().Move(s * 7f, -7, 0).Cyl(.12f, .1f, 13.6f, Wood, 7).Move(0, 13.6f, 0).Ball(.22f, Gold, 8).Pop(); for (int i = 0; i < 24; i++) { float x = -6.9f + i * .6f, k = x / 7f, y = 6.4f - 1.4f * (1 - k * k); int c = f[(i + v) % 6]; Vector3 a = new Vector3(x - .26f, y, 0), b = new Vector3(x + .26f, y, 0), d = new Vector3(x, y - .62f, 0); m.Face(a, b, d, c); m.Face(b, a, d, c); m.Push().Move(x, y, 0).Box(.62f, .04f, .04f, Cream, 0).Pop(); } return m; }
+        public static MeshData Tower(int v)
+        {
+            var m = New(); int a = new[] { 0x3B2A8C, 0x5A2A8E, 0x2B3F9E, 0x6A2C7A }[v & 3], g = 0x25D0C8; float h = 11 + v * 5 % 13, w = 4 + v % 3 * .7f; var r = new Rng((uint)v + 50);
+            m.Push().Move(0, h / 2, 0).Box(w, h, w, a, .05f, Col.Light(a, .1f)).Pop(); m.Push().Move(0, h, 0).Box(w + .3f, .35f, w + .3f, v % 2 == 0 ? 0xEF3E96 : g, .04f).Move(0, .2f, 0).Cyl(.06f, .04f, 2f, Cream, 5).Move(0, 2, 0).Ball(.16f, Red, 6).Pop(); int n = (int)(h / 1.3f);
+            for (int f = 0; f < 4; f++) for (int y = 1; y < n; y++) for (int i = 0; i < 4; i++) { if (r.Chance(.3f)) continue; int c = r.Chance(.6f) ? 0xFFD766 : r.Chance(.5f) ? 0xFF8FC0 : 0x7FE3E8; float x = (i - 1.5f) * w * .22f, z = w / 2 + .02f, yy = y * 1.3f; m.Push().Turn(0, f * 90, 0); m.Quad(new Vector3(x + .28f, yy - .33f, z), new Vector3(x + .28f, yy + .33f, z), new Vector3(x - .28f, yy + .33f, z), new Vector3(x - .28f, yy - .33f, z), c); m.Pop(); } return m;
+        }
+        public static MeshData Lamp(int v) { var m = New(); m.Cyl(.12f, .08f, 4f, Navy, 6); m.Push().Move(0, 4.3f, 0).Lathe(new[] { new Vector2(.15f, -.45f), new Vector2(.42f, -.2f), new Vector2(.42f, .25f), new Vector2(.15f, .5f), new Vector2(0, .5f) }, 10, (i, s) => (i == 0 || i >= 2) ? Red : (v % 2 == 0 ? 0xFFE48A : 0xFFB3D4)).Pop(); return m; }
+        public static MeshData Pine(int v) { var m = New(); m.Cyl(.22f, .18f, .9f, 0x7A5236, 7); for (int i = 0; i < 3; i++) { float y = .7f + i * 1.05f, r = 1.45f - i * .38f; m.Push().Move(0, y, 0).Lathe(new[] { new Vector2(0, 0), new Vector2(r, 0), new Vector2(r * .55f, .75f), new Vector2(0, 1.6f) }, 9, (k, s) => k == 2 || (s + v) % 3 == 0 && k == 1 ? White : 0x2F8A6E).Pop(); } return m; }
+        public static MeshData Ice(int v) { var m = New(); for (int i = 0; i < 4; i++) m.Push().Move(M.Cos(i * 2.1f + v) * .7f, 0, M.Sin(i * 2.1f + v) * .7f).Turn(i * 6 - 9, 0, 10 - i * 7).Lathe(new[] { new Vector2(.5f, 0), new Vector2(.42f, 1f + i * .4f), new Vector2(0, 1.7f + i * .5f) }, 5, (k, s) => (s & 1) == 0 ? 0x9FD8F5 : 0xD5F0FF, false).Pop(); return m; }
+        public static MeshData Mountain(int body, int cap) { var m = New(); m.Lathe(new[] { new Vector2(34, 0), new Vector2(23, 9), new Vector2(13, 19), new Vector2(7, 25), new Vector2(4.5f, 27), new Vector2(0, 26.4f) }, 13, (i, s) => i >= 3 || i == 2 && s % 3 != 0 ? cap : (s & 1) == 0 ? body : Col.Dark(body, .08f), false); return m; }
+
+        // ---------- pick-ups and extras ----------
+        public static MeshData CoinMesh()
+        {
+            var m = New(); m.Push().Turn(90, 0, 0).Move(0, -.07f, 0).Lathe(new[] { new Vector2(0, .03f), new Vector2(.34f, .03f), new Vector2(.36f, 0), new Vector2(.45f, 0), new Vector2(.45f, .14f), new Vector2(.36f, .14f), new Vector2(.34f, .11f), new Vector2(0, .11f) }, 18, (i, s) => i == 0 || i == 6 ? 0xFFC83A : i == 3 ? 0xE08A10 : 0xFFB31A).Pop();
+            // A tiny elephant head on both sides.
+            for (int s = -1; s <= 1; s += 2) { m.Push().Size(1, 1, s).Move(0, .04f, .045f); int c = 0xD07A0C; m.Push().Size(1, 1, .3f).Ball(.13f, c, 8).Pop(); for (int k = -1; k <= 1; k += 2) m.Push().Move(k * .15f, .02f, -.005f).Size(.8f, 1.1f, .25f).Ball(.1f, c, 8).Pop(); for (int i = 0; i < 3; i++) m.Push().Move(0, -.12f - i * .055f, 0).Size(1, 1, .4f).Ball(.05f, c, 6).Pop(); m.Pop(); }
+            return m;
+        }
+        public static MeshData PowerMesh(PowerKind k)
+        {
+            var m = New();
+            if (k == PowerKind.Magnet) { for (int i = 0; i <= 8; i++) { float a = M.PI + M.PI * i / 8; m.Push().Move(M.Cos(a) * .3f, M.Sin(a) * .3f, 0).Ball(.13f, Red, 8).Pop(); } for (int s = -1; s <= 1; s += 2) { m.Push().Move(s * .3f, 0, 0).Cyl(.13f, .13f, .2f, Red, 9).Move(0, .2f, 0).Cyl(.135f, .135f, .16f, 0xE8ECF5, 9).Pop(); } }
+            else if (k == PowerKind.Shield) { m.Push().Size(1, 1, .4f).Lathe(new[] { new Vector2(0, -.55f), new Vector2(.3f, -.2f), new Vector2(.42f, .15f), new Vector2(.4f, .42f), new Vector2(0, .48f) }, 12, (i, s) => (s / 3 & 1) == 0 ? 0x2F7BE0 : 0x66A8F5).Pop(); m.Push().Move(0, .05f, .14f).Box(.12f, .5f, .08f, Cream, .02f).Box(.45f, .12f, .08f, Cream, .02f).Pop(); }
+            else { var p = new[] { new Vector2(.12f, .58f), new Vector2(-.3f, -.06f), new Vector2(-.03f, -.06f), new Vector2(-.14f, -.58f), new Vector2(.3f, .12f), new Vector2(.03f, .12f) }; Vector3 A(int i, float z) => new Vector3(p[i % 6].X, p[i % 6].Y, z); foreach (var t in new[] { 0, 5, 1, 1, 5, 2, 2, 5, 4, 2, 4, 3 }) { } int[] tr = { 0, 1, 5, 1, 2, 5, 2, 4, 5, 2, 3, 4 }; for (int i = 0; i < 12; i += 3) { m.Face(A(tr[i], -.1f), A(tr[i + 1], -.1f), A(tr[i + 2], -.1f), Gold); m.Face(A(tr[i], .1f), A(tr[i + 2], .1f), A(tr[i + 1], .1f), Gold); m.Face(A(tr[i], -.1f), A(tr[i + 2], -.1f), A(tr[i + 1], -.1f), Gold); m.Face(A(tr[i], .1f), A(tr[i + 1], .1f), A(tr[i + 2], .1f), Gold); } for (int i = 0; i < 6; i++) { m.Quad(A(i, -.1f), A(i + 1, -.1f), A(i + 1, .1f), A(i, .1f), 0xE08A10); m.Quad(A(i, .1f), A(i + 1, .1f), A(i + 1, -.1f), A(i, -.1f), 0xE08A10); } }
+            return m;
+        }
+        public static MeshData LanternPiece() { var m = New(); m.Lathe(new[] { new Vector2(0, -.5f), new Vector2(.3f, -.45f), new Vector2(.3f, -.35f), new Vector2(.24f, -.3f), new Vector2(.36f, 0), new Vector2(.24f, .3f), new Vector2(.32f, .35f), new Vector2(.12f, .55f), new Vector2(0, .58f) }, 12, (i, s) => i == 3 || i == 4 ? (s % 3 == 0 ? 0xE08A10 : 0xFFF0A0) : 0xC96A12); m.Push().Move(0, .66f, 0).Turn(90, 0, 0).Ring(.12f, .03f, 0xC96A12, 12, 5).Pop(); return m; }
+        public static MeshData FinishArch()
+        {
+            var m = New(); for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 6; i++) m.Push().Move(s * 3.9f, -1 + i, 0).Cyl(.3f, .3f, 1, (i & 1) == 0 ? Red : Cream, 10).Pop();
+            m.Push().Move(0, 4.9f, 0).Box(8.8f, 1.3f, .4f, Red, .08f).Pop(); for (int f = -1; f <= 1; f += 2) for (int i = 0; i < 16; i++) for (int j = 0; j < 2; j++) m.Push().Move(-4.125f + i * .55f, 4.4f + j * 1f, f * .21f).Box(.52f, .26f, .02f, ((i + j) & 1) == 0 ? Cream : Ink, 0).Pop();
+            for (int s = -1; s <= 1; s += 2) m.Push().Move(s * 3.9f, 5.8f, 0).Ball(.42f, Gold, 10).Pop(); return m;
+        }
+    }
+}

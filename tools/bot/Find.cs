@@ -1,0 +1,2 @@
+using BallGame.Core;
+public static class Find { public static void Run() { foreach (ObstacleKind k in Enum.GetValues<ObstacleKind>()) for (int n = LevelBuilder.FirstLevel[(int)k]; n <= 100; n++) { var o = LevelBuilder.Build(n).Obstacles.FirstOrDefault(x => x.Kind == k); if (o != null) { Console.Write($"{n}:{(int)o.S - (k == ObstacleKind.Boda ? 16 : k is ObstacleKind.Tiles or ObstacleKind.Bridge or ObstacleKind.Platform ? 10 : 8)}:tp "); break; } } Console.WriteLine(); } }

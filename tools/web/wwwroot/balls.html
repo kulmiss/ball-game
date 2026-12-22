@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><canvas id="c"></canvas><script type="module">
+import { make, api, THREE } from './view.js'; const S = make(document.getElementById('c'), true); S.size(256, 256); S.load(1);
+const sc = new THREE.Scene(), root = new THREE.Group(); root.scale.z = -1; root.rotation.set(.18, -.42, 0); sc.add(root); sc.add(new THREE.HemisphereLight(0xffffff, 0xd8b090, 2.1)); const l = new THREE.DirectionalLight(0xfff4e0, 2.1); l.position.set(-2, 4, 4); sc.add(l);
+const cam = new THREE.PerspectiveCamera(28, 1, .1, 20); cam.position.set(0, .06, 3.2); cam.lookAt(0, .06, 0);
+window.icon = i => { S.ball(i); const g = S.ballMesh.parent; g.position.set(0, 0, 0); const face = [16,17,18,21,22,27,28,30].includes(i); g.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)); root.rotation.set(face ? .06 : .3, face ? .32 : -.42, face ? 0 : .22); root.add(g); S.ballMesh.castShadow = false; S.r.shadowMap.enabled = false; S.r.setClearColor(0, 0); S.r.render(sc, cam); return S.r.domElement.toDataURL('image/png'); };
+window.names = api.BallInfo().split(';').map(x => x.split(',')[0]); window.ready = 1;
+</script>

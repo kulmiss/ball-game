@@ -3,6 +3,7 @@ using System.Diagnostics;
 using BallGame.Core;
 
 // Plays levels without a screen. Usage: bot [from] [to] [noise] [tries]
+if (args.Length > 0 && args[0] == "find") { Find.Run(); return; }
 int from = args.Length > 0 ? int.Parse(args[0]) : 1, to = args.Length > 1 ? int.Parse(args[1]) : from;
 float noise = args.Length > 2 ? float.Parse(args[2]) : 0; int tries = args.Length > 3 ? int.Parse(args[3]) : 1;
 var rows = new ConcurrentDictionary<int, string>(); int ok = 0; var sw = Stopwatch.StartNew();
