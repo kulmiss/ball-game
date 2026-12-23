@@ -58,7 +58,7 @@ public static partial class Api
         V(p); w.Write(sim.Spin.X); w.Write(sim.Spin.Y); w.Write(sim.Spin.Z); w.Write(sim.Spin.W); V(cam.Pos); V(cam.Look); w.Write(cam.Fov);
         var g = lv.At(sim.Ball.S); w.Write(sim.Ball.Grounded ? 1f : 0f); w.Write((float)sim.State); w.Write(sim.Progress); w.Write((float)sim.CoinsTaken); w.Write((float)lv.Coins.Count); w.Write((float)sim.Mult); w.Write(sim.TimeLeft); w.Write(sim.MagnetT); w.Write(sim.BoostT); w.Write(sim.Shield ? 1f : 0f); w.Write(sim.Time); w.Write(sim.Ball.V.Length());
         w.Write((float)sim.Stars); w.Write(sim.GotLantern ? 1f : 0f); V(cam.UpDir); w.Write((float)sim.Events.Count); foreach (var e in sim.Events) { w.Write((float)e.Kind); w.Write(e.Amount); cam.On(e); } sim.Events.Clear();
-        w.Write((float)parts.Count); foreach (var q in parts) { w.Write((float)q.Mesh); w.Write((float)q.Variant); V(q.P); w.Write(q.Q.X); w.Write(q.Q.Y); w.Write(q.Q.Z); w.Write(q.Q.W); V(q.Scale); }
+        w.Write((float)parts.Count); foreach (var q in parts) { w.Write((float)q.Mesh); w.Write((float)q.Variant); V(q.P); w.Write(q.Q.X); w.Write(q.Q.Y); w.Write(q.Q.Z); w.Write(q.Q.W); V(q.Scale); w.Write(q.Solid ? 1f : 0f); }
         return ms.ToArray();
     }
     [JSExport] public static byte[] Gone() { var b = new byte[sim.CoinGone.Length + sim.PowerGone.Length]; for (int i = 0; i < sim.CoinGone.Length; i++) b[i] = sim.CoinGone[i] ? (byte)1 : (byte)0; for (int i = 0; i < sim.PowerGone.Length; i++) b[sim.CoinGone.Length + i] = sim.PowerGone[i] ? (byte)1 : (byte)0; return b; }

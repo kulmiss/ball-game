@@ -92,7 +92,7 @@ namespace BallGame
         {
             if (_race == null) return; float t = Sim.PlayTime - (1 - k) * Sim.Dt; bool on = Sim.State == SimState.Rolling && t < _race.Time; if (_ghostT.gameObject.activeSelf != on) _ghostT.gameObject.SetActive(on); if (!on) return;
             var p = _race.At(t).U(); var d = p - _ghostWas; _ghostWas = p; _ghostT.position = p; if (d.sqrMagnitude > 1e-8f) _ghostT.rotation = Quaternion.AngleAxis(d.magnitude / .5f * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, d.normalized)) * _ghostT.rotation;
-            _ghostM.color = new Color(.8f, .92f, 1f, .5f * Mathf.Clamp01((Vector3.Distance(p, ball) - .5f) / 1.6f));   // fades away where it would cover the player's ball
+            _ghostM.color = new Color(1.5f, 1.8f, 2.1f, .62f * Mathf.Clamp01((Vector3.Distance(p, ball) - .5f) / 1.6f));   // fades away where it would cover the player's ball
         }
 
         /// <summary>Shows the current state. k is how far we are between two physics steps.</summary>
@@ -105,8 +105,8 @@ namespace BallGame
             for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.Time * 170 + i * 17); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.Time * 110);
             if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.Time * 85);
             foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, Time.time, _parts); float far = Cam.transform.position.z + _haze * Far; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
-            // Obstacles behind the ball dissolve in front of the camera. A chasing boss must stay in view.
-            { var eye = Cam.transform; _eye = eye.position; _eyeDir = eye.forward; float deep = Vector3.Dot(p.U() - _eye, _eyeDir); _fadeTo = Sim.State == SimState.Rolling && !Sim.BossOn ? deep + 1 : -1e9f; Shader.SetGlobalFloat(NearBall, deep); }
+            // Obstacles behind the ball dissolve in front of the camera. The chasing boss stays solid.
+            { var eye = Cam.transform; _eye = eye.position; _eyeDir = eye.forward; float deep = Vector3.Dot(p.U() - _eye, _eyeDir); _fadeTo = Sim.State == SimState.Rolling ? deep + 1 : -1e9f; Shader.SetGlobalFloat(NearBall, deep); }
             foreach (var q in _parts) Place(q); foreach (var g in _groups.Values) for (int i = g.Used; i < g.Items.Count; i++) if (g.Items[i].gameObject.activeSelf) g.Items[i].gameObject.SetActive(false);
             if (dt > 0 && Sim.State == SimState.Rolling && Sim.Ball.Grounded && (_dustT += dt * Sim.Ball.V.Length() * 2.6f) > 1) { _dustT = 0; if (Sim.Ball.V.Length() > 6) { _dust.transform.position = p.U() + new Vector3(Random.value < .5f ? -.34f : .34f, -.3f, 0); var q = _dustC; q.a = 46; _dust.Emit(new ParticleSystem.EmitParams { startColor = q, startSize = .22f, applyShapeToPosition = true }, 1); } }
             if (dt > 0 && (_airT += dt * 14) > 1) { _airT = 0; _air.transform.position = p.U() + new Vector3(Random.Range(-11f, 11f), Random.Range(1f, 7f), Random.Range(4f, 30f)); _air.Emit(new ParticleSystem.EmitParams { startColor = new Color32(255, 243, 184, 230), applyShapeToPosition = true }, 1); }
@@ -127,7 +127,7 @@ namespace BallGame
             if (q.Scale.X == 0) return;
             int key = (int)q.Mesh * 4096 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
             if (g.Used == g.Items.Count) { var made = Make(q.Mesh.ToString(), g.Mesh, _world, _pool, true); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
-            var look = Vector3.Dot(q.P.U() - _eye, _eyeDir) < _fadeTo ? _worldNear : _world; var r = g.Looks[g.Used]; if (r.sharedMaterial != look) r.sharedMaterial = look; var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
+            var look = !q.Solid && Vector3.Dot(q.P.U() - _eye, _eyeDir) < _fadeTo ? _worldNear : _world; var r = g.Looks[g.Used]; if (r.sharedMaterial != look) r.sharedMaterial = look; var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
         }
         /// <summary>The slow camera behind the main menu.</summary>
         /// <summary>True while the ball shop is open: the camera comes close and shows the ball above the list.</summary>

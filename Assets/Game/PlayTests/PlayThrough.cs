@@ -32,6 +32,7 @@ namespace BallGame.PlayTests
             UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1080, 2340, "Phone"); UnityEditor.EditorUtility.audioMasterMute = true;
 #endif
             string save = Path.Combine(Application.persistentDataPath, "save.json"), keep = save + ".test-keep"; if (File.Exists(save)) File.Copy(save, keep, true);
+            string ghosts = Path.Combine(Application.persistentDataPath, "ghosts"), keepGhosts = ghosts + ".test-keep"; if (Directory.Exists(ghosts) && !Directory.Exists(keepGhosts)) Directory.Move(ghosts, keepGhosts);
             try
             {
                 yield return new WaitForSeconds(1); var g = Find(); Assert.IsNotNull(g, "The game did not start"); Assert.AreEqual(Game.Mode.Menu, g.Now); yield return Shot("menu"); g.Data.Unlocked = 100; g.Data.SeenIntro = true;
@@ -69,6 +70,7 @@ namespace BallGame.PlayTests
 #endif
                 if (Find() is Game left) Object.DestroyImmediate(left.gameObject); // otherwise it saves the test progress when Unity stops
                 if (File.Exists(keep)) { File.Copy(keep, save, true); File.Delete(keep); } else { File.Delete(save); File.Delete(save + ".bak"); }
+                if (Directory.Exists(ghosts)) Directory.Delete(ghosts, true); if (Directory.Exists(keepGhosts)) Directory.Move(keepGhosts, ghosts);
             }
         }
     }
