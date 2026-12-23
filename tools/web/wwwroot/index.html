@@ -20,7 +20,7 @@ h1,h2,.b,.n{font-family:'Lilita One',Impact,sans-serif;font-weight:400;line-heig
 .card[hidden]{display:none}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.grid button{font:400 19px 'Lilita One',Impact,sans-serif;border:3px solid #3a1407;border-radius:12px;background:#fff;color:#3a1407;min-height:46px;padding:0}.grid .w{background:#ffc421}.grid .k{background:#d3222a;color:#fff}.grid .on{background:#b9e6c4}
 .row{display:flex;gap:10px}p{margin:0}.st{font-size:46px;text-align:center;color:#d9c39a;letter-spacing:6px;line-height:1}.st b{color:#ffb31a;font-weight:400}
 select{font:700 16px 'Baloo 2',sans-serif;color:#3a1407;background:#fff;border:3px solid #3a1407;border-radius:14px;min-height:48px;padding:0 10px;width:100%}label{display:flex;flex-direction:column;gap:3px;font-size:15px}
-#load{position:absolute;inset:0;background:#c6215f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font-size:18px;text-align:center;padding:24px}#load h1{font-size:44px}
+#load{position:absolute;inset:0;background:#c6215f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font-size:18px;text-align:center;padding:24px;box-sizing:border-box}#load h1{font-size:44px}#load p,#load small{max-width:100%;overflow-wrap:anywhere}#load small{font-size:12px;opacity:.75}
 @keyframes pop{0%{transform:scale(0) rotate(-40deg)}65%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1)}}@keyframes rise{from{transform:translateY(110%)}70%{transform:translateY(-3%)}to{transform:none}}@keyframes bump{40%{transform:scale(1.22)}}
 #end:not([hidden]){animation:rise .5s ease-out}.st b,.st span{display:inline-block}.st b{animation:pop .45s ease-out both;text-shadow:0 3px 0 #c47a00}#coins.go{animation:bump .22s}#toast.go{animation:pop .4s ease-out}
 .fly{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc421 45%,#e08a10);border:2px solid #c96a12;pointer-events:none;transition:transform .5s cubic-bezier(.5,-.2,.8,.6),opacity .5s}
@@ -68,5 +68,11 @@ try {
     for (const [k, a] of s.ev) { if (k === 0) { const now = performance.now(); coinN = now - coinT < 600 ? Math.min(coinN + 1, 12) : 0; coinT = now; fx('coin', .5, 2 ** (coinN / 12)); flyCoin(); } else if (k === 2) { if (a > 4) fx('land', Math.min(1, a / 14)); } else fx(FX[k], k === 10 ? .4 : .8); if (k === 7) toast('x' + a + '!'); if (k === 6) toast('Swipe!'); if (k === 11) toast('Lantern piece!'); if (k === 12) toast('Caught!'); if (k === 13) toast('Time up!'); if (k === 1 && navigator.vibrate) navigator.vibrate(20); }
     if (s.state >= 3 && !ended) { ended = 1; setTimeout(() => { if (ended) end(s); }, s.state === 4 ? 900 : 2600); }
   }; requestAnimationFrame(t => { last = t; loop(t); }); window.start = start; window.S = S; window.api = api;
-} catch (e) { $('lp').textContent = 'This browser could not start the test version: ' + e.message; }
+  try { sessionStorage.removeItem('ballTry'); } catch {}
+} catch (e) {
+  // A download can fail once. Try again two times before saying so.
+  console.error(e); let n = 9; try { n = +(sessionStorage.ballTry || 0); sessionStorage.ballTry = n + 1; } catch {}
+  if (n < 2) { $('lp').textContent = 'The download stopped. Trying again...'; setTimeout(() => location.reload(), 1500); }
+  else { try { sessionStorage.removeItem('ballTry'); } catch {} $('lp').textContent = 'The game could not load. Check your internet and open this page again.'; const d = document.createElement('small'); d.textContent = String(e.message).slice(0, 160); $('load').append(d); }
+}
 </script></body></html>
