@@ -10,9 +10,9 @@ namespace BallGame
     {
         public Camera Cam; public Light Sun; public Transform Ball { get; private set; }
         public Sim Sim { get; private set; } public readonly CameraRig Rig = new CameraRig();
-        Material _world, _glow, _sky, _ball, _fx, _shield; Transform _level, _pool, _skyT, _blob, _bubble; MeshRenderer _ballR; MeshFilter _extra; Mesh _coin; readonly Mesh[] _power = new Mesh[3]; Mesh _lanternM;
+        Material _world, _worldNear, _glow, _sky, _ball, _fx, _shield; Transform _level, _pool, _skyT, _blob, _bubble; MeshRenderer _ballR; MeshFilter _extra; Mesh _coin; readonly Mesh[] _power = new Mesh[3]; Mesh _lanternM;
         readonly List<Mesh> _levelMeshes = new List<Mesh>(); readonly List<Transform> _coins = new List<Transform>(), _powers = new List<Transform>(); Transform _lantern; readonly List<Part> _parts = new List<Part>();
-        sealed class Group { public Mesh Mesh; public readonly List<Transform> Items = new List<Transform>(); public int Used; }
+        sealed class Group { public Mesh Mesh; public readonly List<Transform> Items = new List<Transform>(); public readonly List<MeshRenderer> Looks = new List<MeshRenderer>(); public int Used; }
         readonly Dictionary<int, Group> _groups = new Dictionary<int, Group>(); readonly List<Mesh> _backs = new List<Mesh> { null, null, null, null, null }; Texture2D _paint; int _ballId = -1; ParticleSystem _spark, _trail, _confetti, _dust, _air; WorldMesh _scene; TrailRenderer _streak; readonly List<Renderer> _chunks = new List<Renderer>(); float _haze, _dustT, _airT, _partyT; Color32 _dustC; TrailDef _trailDef;
 
         public void Setup()
@@ -20,7 +20,7 @@ namespace BallGame
             if (!ModelBank.Loaded) { var file = Resources.Load<TextAsset>("Models/models"); if (file != null) ModelBank.Load(file.bytes); else Debug.LogError("The models are missing"); }
             var surfaces = Resources.Load<Texture2DArray>("Art/surfaces"); if (surfaces != null) Shader.SetGlobalTexture("_LookSurfaces", surfaces); else Debug.LogError("Run Ball Game > Set up project: the surface patterns are not imported");
             Material Mat(string n) => new Material(Resources.Load<Shader>("Shaders/" + n)) { enableInstancing = n == "World" };
-            _world = Mat("World"); _glow = Mat("World"); _glow.SetFloat("_Glow", 0.35f); _sky = Mat("Sky"); _ball = Mat("Ball"); _fx = Mat("Fx"); _fx.mainTexture = UnityBridge.Dot; _shield = Mat("Fx"); _shield.color = new Color(0.45f, 0.75f, 1f, 0.3f);
+            _world = Mat("World"); _worldNear = Mat("World"); _worldNear.EnableKeyword("NEAR_FADE"); _glow = Mat("World"); _glow.SetFloat("_Glow", 0.35f); _sky = Mat("Sky"); _ball = Mat("Ball"); _fx = Mat("Fx"); _fx.mainTexture = UnityBridge.Dot; _shield = Mat("Fx"); _shield.color = new Color(0.45f, 0.75f, 1f, 0.3f);
             _coin = UnityBridge.ToMesh(Props.CoinMesh(), "Coin"); for (int i = 0; i < 3; i++) _power[i] = UnityBridge.ToMesh(Props.PowerMesh((PowerKind)i), "Power"); _lanternM = UnityBridge.ToMesh(Props.LanternPiece(), "Lantern");
             _pool = New("Obstacles", transform); _skyT = Make("Sky", null, _sky, transform, false).transform;
             Ball = Make("Ball", UnityBridge.BallMesh(36, 20, 0.5f), _ball, transform, true).transform; _ballR = Ball.GetComponent<MeshRenderer>(); _extra = Make("Extra", null, _world, Ball, true).GetComponent<MeshFilter>(); _extra.transform.localScale = Vector3.one * 0.5f;
@@ -105,6 +105,8 @@ namespace BallGame
             for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.Time * 170 + i * 17); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.Time * 110);
             if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.Time * 85);
             foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, Time.time, _parts); float far = Cam.transform.position.z + _haze * Far; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
+            // Obstacles behind the ball dissolve in front of the camera. A chasing boss must stay in view.
+            { var eye = Cam.transform; _eye = eye.position; _eyeDir = eye.forward; float deep = Vector3.Dot(p.U() - _eye, _eyeDir); _fadeTo = Sim.State == SimState.Rolling && !Sim.BossOn ? deep + 1 : -1e9f; Shader.SetGlobalFloat(NearBall, deep); }
             foreach (var q in _parts) Place(q); foreach (var g in _groups.Values) for (int i = g.Used; i < g.Items.Count; i++) if (g.Items[i].gameObject.activeSelf) g.Items[i].gameObject.SetActive(false);
             if (dt > 0 && Sim.State == SimState.Rolling && Sim.Ball.Grounded && (_dustT += dt * Sim.Ball.V.Length() * 2.6f) > 1) { _dustT = 0; if (Sim.Ball.V.Length() > 6) { _dust.transform.position = p.U() + new Vector3(Random.value < .5f ? -.34f : .34f, -.3f, 0); var q = _dustC; q.a = 46; _dust.Emit(new ParticleSystem.EmitParams { startColor = q, startSize = .22f, applyShapeToPosition = true }, 1); } }
             if (dt > 0 && (_airT += dt * 14) > 1) { _airT = 0; _air.transform.position = p.U() + new Vector3(Random.Range(-11f, 11f), Random.Range(1f, 7f), Random.Range(4f, 30f)); _air.Emit(new ParticleSystem.EmitParams { startColor = new Color32(255, 243, 184, 230), applyShapeToPosition = true }, 1); }
@@ -119,11 +121,13 @@ namespace BallGame
             if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
         }
         void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
+        static readonly int NearBall = Shader.PropertyToID("_NearBall"); Vector3 _eye, _eyeDir; float _fadeTo;
         void Place(in Part q)
         {
             if (q.Scale.X == 0) return;
             int key = (int)q.Mesh * 4096 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
-            if (g.Used == g.Items.Count) g.Items.Add(Make(q.Mesh.ToString(), g.Mesh, _world, _pool, true).transform); var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
+            if (g.Used == g.Items.Count) { var made = Make(q.Mesh.ToString(), g.Mesh, _world, _pool, true); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
+            var look = Vector3.Dot(q.P.U() - _eye, _eyeDir) < _fadeTo ? _worldNear : _world; var r = g.Looks[g.Used]; if (r.sharedMaterial != look) r.sharedMaterial = look; var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
         }
         /// <summary>The slow camera behind the main menu.</summary>
         /// <summary>True while the ball shop is open: the camera comes close and shows the ball above the list.</summary>

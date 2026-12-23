@@ -12,6 +12,7 @@ Shader "BallGame/World"
         CBUFFER_START(UnityPerMaterial)
         float _Glow;
         CBUFFER_END
+        float _NearBall; // How deep in the picture the ball is. Set by GameView.
         float3 Sway (float3 w, half a)
         {
             float t = _Time.y, b = a * 255.0 + 0.5, k = (b - 32.0 * floor(b / 32.0)) / 31.0; k = k < 0.05 ? 0 : k;
@@ -28,6 +29,7 @@ Shader "BallGame/World"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_instancing
+            #pragma multi_compile_local_fragment _ NEAR_FADE
             #include "Look.hlsl"
             TEXTURE2D_ARRAY(_LookSurfaces); SAMPLER(sampler_LookSurfaces);
             struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -40,6 +42,10 @@ Shader "BallGame/World"
             }
             half4 frag (V i) : SV_Target
             {
+                #if defined(NEAR_FADE)
+                // Things the ball has passed dissolve before they cover the view.
+                float2 d = floor(i.p.xy); clip(saturate((-TransformWorldToView(i.w).z - _NearBall + 3.4) / 2.2) - (frac(52.9829189 * frac(dot(d, float2(0.06711056, 0.00583715)))) * 0.98 + 0.01));
+                #endif
                 float3 n = normalize(i.n.xyz); Light l = GetMainLight(TransformWorldToShadowCoord(i.w)); half lit = saturate(dot(n, l.direction)) * l.shadowAttenuation;
                 half4 s = SAMPLE_TEXTURE2D_ARRAY(_LookSurfaces, sampler_LookSurfaces, i.uv.xy, round(i.uv.z));
                 half3 c = i.c * s.rgb * 2 * (LookAmbient(n) + l.color * lit + _Glow);
