@@ -42,7 +42,7 @@ namespace BallGame
             Sound = new GameObject("Sound").AddComponent<Sound>(); Sound.Data = Data;
             View = new GameObject("View").AddComponent<GameView>(); View.Cam = cam; View.Sun = sun; View.Setup();
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { _pipe = Instantiate(a); QualitySettings.renderPipeline = _pipe; }
-            ApplyQuality(); UiKit.Click = () => Sound.Play("click", 0.7f);
+            _rate = new RateGuard(Device.ScreenRate, Data.FastScreen && !Application.isEditor); ApplyQuality(); UiKit.Click = () => Sound.Play("click", 0.7f);
             _ui = new GameObject("Screens").AddComponent<Screens>(); _ui.Setup(this); _ui.Loading();
         }
         void Start() => StartCoroutine(FirstScreen());
@@ -58,9 +58,13 @@ namespace BallGame
 
         /// <summary>Plans the message for tomorrow when the player leaves, and takes it back when they return.</summary>
         void Remind(bool leaving) { if (leaving && Data.Reminder) Reminder.Plan(Progress.ReminderAt(DateTime.Now), GameInfo.Title, "Your daily reward is ready. Come and collect it!"); else Reminder.Cancel(); }
-        SpeedGuard _guard; public void NewGuard() => _guard = null;
+        RateGuard _rate = new RateGuard(60, false); SpeedGuard _guard; public void NewGuard() => _guard = null;
         /// <summary>Lowers the detail during play when the phone is too slow for it.</summary>
-        void WatchSpeed() { if (!Data.AutoQuality || Robot != null) return; _guard ??= new SpeedGuard(Data.Detail); if (_guard.Frame(Time.unscaledDeltaTime)) { Data.Detail = _guard.Detail; ApplyQuality(); Debug.Log("[Speed] detail " + Data.Detail); } }
+        void WatchSpeed()
+        {
+            if (Robot != null) return; if (_rate.Frame(Time.unscaledDeltaTime)) { Data.FastScreen = false; Application.targetFrameRate = 60; _guard?.Rest(); } if (_rate.Target > 60 || !Data.AutoQuality) return;
+            _guard ??= new SpeedGuard(Data.Detail); if (_guard.Frame(Time.unscaledDeltaTime)) { Data.Detail = _guard.Detail; ApplyQuality(); Debug.Log("[Speed] detail " + Data.Detail); }
+        }
         public void ApplyQuality()
         {
             // Low, medium and high are steps 1, 3 and 4 of the automatic detail.
@@ -74,7 +78,7 @@ namespace BallGame
         // ---------- moving between screens ----------
         public void ShowMenu()
         {
-            Now = Mode.Menu; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+            Now = Mode.Menu; Application.targetFrameRate = 60; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
         void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(true); return; } View.Load(level); _loadedFor = level; }
         public void Play(int level)
@@ -84,11 +88,11 @@ namespace BallGame
         System.Collections.IEnumerator LoadThenPlay()
         {
             Now = Mode.Over; yield return null; yield return null;     // lets the loading screen appear first
-            _guard?.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
+            _guard?.Rest(); _rate.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
             if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else if (Level == 1 && !Data.SeenIntro) { Data.SeenIntro = true; Save(); _ui.Intro(Begin); } else Begin();
         }
-        public void Begin() { Services.Counts.LevelStart(Level); Roll(); }
-        void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; _ui.Hud(); }
+        public void Begin() { Services.Counts.LevelStart(Level); Roll(); if (Rules.NeedsShield(Level)) { View.Sim.Shield = true; _ui.Toast("Free shield!"); } }
+        void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; Application.targetFrameRate = _rate.Target; _ui.Hud(); }
         public void Restart() { View.Sim.Restart(); View.Rig.Snap(); Begin(); }
         public void Pause() { if (Now != Mode.Playing || _ending) return; Now = Mode.Paused; _ui.Pause(); }
         public void Resume() { _swipe = Vector2.zero; Now = Mode.Playing; _ui.Hud(); }

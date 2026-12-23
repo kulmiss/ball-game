@@ -13,6 +13,8 @@ namespace BallGame.Core
         public int Every = 18; public float Look = 1.5f;
         /// <summary>Higher noise plays less exactly, like a new player.</summary>
         public float Noise; public uint Seed { set => _r = new Rng(value); } Rng _r = new Rng(5);
+        /// <summary>Steps between seeing something and acting on it. 0 is a robot, 30 is a person.</summary>
+        public int React; float _nextX, _nextV = 9f; int _wait;
         static readonly float[] Speeds = { 13f, 9f, 5f, 0f, -3f };
         float _bestX, _bestV = 9f;
 
@@ -62,9 +64,11 @@ namespace BallGame.Core
                             float x = a / 3f * (w - 0.6f) + (a == -3 ? -2.8f * Wide() : a == 3 ? 2.8f * Wide() : 0), sc = Score(x, v);
                             if (sc > best) { best = sc; bx = x; bv = v; }
                         }
-                    _bestX = bx + (Noise > 0 ? _r.Range(-Noise, Noise) : 0); _bestV = bv + (Noise > 0 ? _r.Range(-Noise, Noise) * 2 : 0);
+                    float px = bx + (Noise > 0 ? _r.Range(-Noise, Noise) : 0); float pv = bv + (Noise > 0 ? _r.Range(-Noise, Noise) * 2 : 0);
+                    if (React <= 0) { _bestX = px; _bestV = pv; } else { _nextX = px; _nextV = pv; _wait = React; }
                 }
             }
+            if (_wait > 0 && --_wait == 0) { _bestX = _nextX; _bestV = _nextV; }
             return Steer(_me, _bestX, _bestV);
         }
         // Splits are wider than the guide line says.

@@ -46,6 +46,11 @@ namespace BallGame.Tests
             }
         }
         [Test] public void AfterAContinueTheBossWaitsForTheFirstSwipe() { var s = New(20); s.Step(new Vector2(0, 0.01f)); Run(s, 12, Vector2.Zero); Assert.AreEqual(SimState.Fell, s.State); s.Continue(); Assert.IsFalse(s.BossOn); float at = s.BossS; Run(s, 3, Vector2.Zero); Assert.AreEqual(at, s.BossS); Assert.AreEqual(SimState.Ready, s.State); }
+        [Test] public void AFingerMovementIsSpreadButNotLost()
+        {
+            var s = New(1); s.Advance(1 / 60f, new Vector2(0, 0.3f)); float first = s.Ball.V.Length(); for (int i = 0; i < 15; i++) s.Advance(1 / 60f, Vector2.Zero); float all = s.Ball.V.Length();
+            var h = New(1); h.Step(new Vector2(0, 0.3f)); for (int i = 0; i < 31; i++) h.Step(Vector2.Zero); Assert.Less(first, all * 0.6f); Assert.AreEqual(h.Ball.V.Length(), all, 0.25f);
+        }
         [Test] public void FrameRateDoesNotChangeTheResult()
         {
             Vector3 At(float fps) { var s = New(1); for (int i = 0; i < 2 * fps; i++) s.Advance(1 / fps, new Vector2(0.1f, 0.8f) / fps); return s.Ball.P; }

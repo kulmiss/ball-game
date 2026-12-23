@@ -18,7 +18,7 @@ namespace BallGame.Core
         bool HasRiver => lv.World == 0 || lv.World == 4;
         float[] _gy, _gx; int _placed; float _z0; int _nz;
 
-        public WorldMesh(LevelData level) { lv = level; th = Theme.All[level.World]; r = new Rng((uint)level.Number * 31u + 7u); BuildTrack(); BuildGround(); BuildProps(); DropHidden(); }
+        public WorldMesh(LevelData level) { lv = level; th = Theme.All[level.World]; r = new Rng((uint)level.Number * 31u + 7u); BuildTrack(); BuildGround(); BuildProps(); DropHidden(); Track.RemoveAll(m => m.T.Count == 0); Scenery.RemoveAll(m => m.T.Count == 0); }
 
         /// <summary>Takes out the faces of the scenery that no camera can ever see, such as the far sides of the houses. Faces near the track that catch the sun stay, because they make the shadows.</summary>
         void DropHidden()

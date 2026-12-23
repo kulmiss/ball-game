@@ -18,6 +18,10 @@ namespace BallGame.Core
         /// <summary>Seconds for sideways and forward speed to fade.</summary>
         public float SideFade = 0.42f, RollFade = 5.5f;
         public float AirControl = 0.45f;
+        /// <summary>Seconds over which a finger movement is spread, so that steering has no steps in it.</summary>
+        public float SwipeEase = 0.035f;
+        /// <summary>How fast a boss is when it is close behind.</summary>
+        public float BossPace = 8.4f;
         public float Bounce = 0.22f, HitBounce = 0.75f, HitMin = 5.5f, HitMax = 13f;
     }
 
@@ -40,7 +44,7 @@ namespace BallGame.Core
         public readonly List<SimEvent> Events = new List<SimEvent>();
         public bool Quiet;              // no events, used when looking ahead
         float _jumpTime, _hitCool, _fallTime; Vector3 _ground = Vector3.UnitY;
-        Vector2 _swipe; float _acc;
+        Vector2 _swipe, _owed; float _acc;
         public Vector3 PrevP;
 
         public Sim(LevelData lv)
@@ -69,7 +73,7 @@ namespace BallGame.Core
         void PutAt(float s)
         {
             var f = Level.At(s); Ball.P = f.At(0, R); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity;
-            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = 0; _swipe = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = Vector3.Zero;
+            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = 0; _swipe = _owed = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = Vector3.Zero;
         }
 
         public void CopyFrom(Sim o)
@@ -92,8 +96,8 @@ namespace BallGame.Core
         {
             _swipe += swipe; _acc += Math.Min(dt, 0.1f);
             int n = (int)(_acc / Dt); if (n == 0) return _acc / Dt;
-            var each = _swipe / n; _swipe = Vector2.Zero; _acc -= n * Dt;
-            for (int i = 0; i < n; i++) Step(each);
+            var each = _swipe / n; _swipe = Vector2.Zero; _acc -= n * Dt; float part = 1 - M.Exp(-Dt / Feel.SwipeEase);
+            for (int i = 0; i < n; i++) { _owed += each; var now = _owed.LengthSquared() < 1e-7f ? _owed : _owed * part; _owed -= now; Step(now); }
             return _acc / Dt;
         }
 
@@ -301,7 +305,7 @@ namespace BallGame.Core
             if (!BossOn || State != SimState.Rolling) return;
             float gap = Ball.S - BossS;
             // The boss keeps pace: quick when far behind, a bit slower when close.
-            float v = gap > 20 ? 18f : gap > 9f ? Math.Max(10f, Ball.V.Length() + 0.6f) : 7.4f + 0.4f * Level.World;
+            float v = gap > 20 ? 18f : gap > 9f ? Math.Max(10f, Ball.V.Length() + 0.6f) : Feel.BossPace + 0.4f * Level.World;
             BossS += v * Dt;
         }
 

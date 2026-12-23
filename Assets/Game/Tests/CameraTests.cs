@@ -15,6 +15,16 @@ namespace BallGame.Tests
             for (float t = 0; t < 1.6f; t += Frame) { pace = rig.Pace(Frame); low = System.Math.Min(low, pace); }
             Assert.Less(low, .5f, "no slow motion"); Assert.Greater(pace, .98f, "still slow after 1.6 seconds");
         }
+        /// <summary>A late picture must not make the ball jump on the screen.</summary>
+        [Test] public void AHiccupDoesNotMoveTheCameraOffItsPath()
+        {
+            var even = Run(false); var rough = Run(true); Assert.Less((even - rough).Length(), .02f);
+            Vector3 Run(bool hiccup)
+            {
+                var s = new Sim(LevelBuilder.Build(1)); var rig = new CameraRig(); rig.Snap(); var start = s.Ball.P; float t = 0; void Go(float dt) { t += dt; rig.Update(s, start + new Vector3(0, 0, t * 12), dt); }
+                Go(Frame); for (int i = 0; i < 60; i++) Go(Frame); if (hiccup) Go(Frame * 3); else for (int i = 0; i < 3; i++) Go(Frame); return rig.Pos;
+            }
+        }
         /// <summary>The camera may lean in turns, but only a little, and it stands straight again after the finish.</summary>
         [Test] public void CameraComesUpright([Values(1, 4, 8, 13, 20, 47)] int n)
         {

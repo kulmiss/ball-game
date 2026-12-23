@@ -23,8 +23,8 @@ namespace BallGame.Core
         float railChance; float coinSide = 1;
         readonly List<List<Coin>> coinGroups = new List<List<Coin>>();
 
-        public static LevelData Build(int number) => new LevelBuilder().Make(number, 0, false);
-        public static LevelData Build(int number, uint seed) => new LevelBuilder().Make(number, seed, true);
+        public static LevelData Build(int number) => new LevelBuilder().Make(number, 0, 0, false);
+        public static LevelData Build(int number, uint seed, float extra = 0) => new LevelBuilder().Make(number, seed, extra, true);
 
         public static int WorldOf(int n) => (n - 1) / PerWorld;
         public static int IndexOf(int n) => (n - 1) % PerWorld + 1;
@@ -34,13 +34,13 @@ namespace BallGame.Core
 
         int S => lv.Guide.Count - 1;
 
-        LevelData Make(int n, uint seed, bool forced)
+        LevelData Make(int n, uint seed, float extra, bool forced)
         {
-            if (!forced && Reseed.TryGetValue(n, out var rs)) seed = rs;
+            if (!forced) { Reseed.TryGetValue(n, out seed); LevelTuning.Extra.TryGetValue(n, out extra); }
             lv = new LevelData { Number = n, World = WorldOf(n), IndexInWorld = IndexOf(n), Kind = KindOf(n) };
             if (lv.Kind == LevelKind.Boss) lv.Boss = (BossKind)(lv.World + 1);
             r = new Rng((uint)n * 7919u + seed * 104729u + 17u);
-            D = Difficulty(n);
+            D = M.Clamp01(Difficulty(n) + extra);
             width = M.Lerp(3.4f, 2.5f, D);
             railChance = n <= 3 ? 1f : M.Lerp(0.9f, 0.3f, D);
             pitch = Flat;

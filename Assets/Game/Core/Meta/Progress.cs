@@ -55,6 +55,8 @@ namespace BallGame.Core
         public void AddCoins(int n) { if (n > 0) Data.Coins = (int)Math.Min(int.MaxValue / 2L, (long)Data.Coins + n); }
 
         public void Fell(int level) => Data.Fails[level]++;
+        /// <summary>After three falls the next tries start with a shield.</summary>
+        public bool NeedsShield(int level) => Data.Fails[level] >= 3;
         public bool CanSkip(int level) => Data.Fails[level] >= SkipAfterFalls && level < LevelBuilder.LevelCount && Data.Unlocked == level;
         /// <summary>Opens the next level without stars or coins.</summary>
         public bool Skip(int level) { if (!CanSkip(level)) return false; Data.Fails[level] = 0; Open(level + 1); return true; }
