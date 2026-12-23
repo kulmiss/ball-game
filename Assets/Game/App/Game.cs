@@ -75,10 +75,20 @@ namespace BallGame
         public int Today => Progress.DayOf(DateTime.Now);
         public bool DailyReady => Rules.DailyReady(Today);
 
+        // ---------- racing the best run, and the daily missions ----------
+        Ghost _best; readonly RunCounter _count = new RunCounter();
+        /// <summary>For the winning screen: the time of this run, the best one before it (0 if none) and how many missions it finished.</summary>
+        public float RunTime { get; private set; } public float BestBefore { get; private set; } public int MissionsDone { get; private set; }
+        void ReadyToRace() { _count.Clear(); _best = View.Sim.Level.Kind == LevelKind.Bonus ? null : SaveStore.ReadGhost(View.Sim.Level); View.Race(Data.Ghost ? _best : null); }
+        void KeepBest(Sim sim)
+        {
+            var run = sim.Rec?.Done; RunTime = run?.Time ?? 0; BestBefore = _best?.Time ?? 0; if (run == null || (_best != null && run.Time >= _best.Time)) return; _best = run; SaveStore.WriteGhost(Level, run);
+        }
+
         // ---------- moving between screens ----------
         public void ShowMenu()
         {
-            Now = Mode.Menu; Application.targetFrameRate = 60; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+            Now = Mode.Menu; Rules.Missions.Refresh(Today); View.Race(null); Application.targetFrameRate = 60; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
         void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(true); return; } View.Load(level); _loadedFor = level; }
         public void Play(int level)
@@ -91,7 +101,7 @@ namespace BallGame
             _guard?.Rest(); _rate.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
             if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else if (Level == 1 && !Data.SeenIntro) { Data.SeenIntro = true; Save(); _ui.Intro(Begin); } else Begin();
         }
-        public void Begin() { Services.Counts.LevelStart(Level); Roll(); if (Rules.NeedsShield(Level)) { View.Sim.Shield = true; _ui.Toast("Free shield!"); } }
+        public void Begin() { ReadyToRace(); Services.Counts.LevelStart(Level); Roll(); if (Rules.NeedsShield(Level)) { View.Sim.Shield = true; _ui.Toast("Free shield!"); } }
         void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; Application.targetFrameRate = _rate.Target; _ui.Hud(); }
         public void Restart() { View.Sim.Restart(); View.Rig.Snap(); Begin(); }
         public void Pause() { if (Now != Mode.Playing || _ending) return; Now = Mode.Paused; _ui.Pause(); }
@@ -158,7 +168,8 @@ namespace BallGame
                 case Ev.Land: if (e.Amount > 4) { Sound.Play("land", Mathf.Clamp01(e.Amount / 14)); View.Puff(p, 12); } break;
                 case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.1f); break;
                 case Ev.Caught: Sound.Play("caught"); Buzz(90); _ui.Toast("Caught!"); Finishing(1.2f); break;
-                case Ev.Checkpoint: Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
+                case Ev.Near: Sound.Play("jump", .45f, 1.7f); Buzz(12); View.Burst(p, 0xFFFFFF, 10); _ui.Toast("Close! +" + Sim.CoinsPerNear); break;
+                case Ev.Checkpoint: if (Data.Ghost && _best?.Lead((int)e.Amount, View.Sim.PlayTime) is float lead && View.Sim.Rec != null) _ui.Toast(lead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).TrimStart('-') + (lead >= 0 ? " s ahead!" : " s behind")); Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
                 case Ev.Power: Sound.Play("power"); View.Burst(p, 0x5AC0F0, 16); break;
                 case Ev.ShieldBreak: Sound.Play("shield"); Buzz(30); View.Burst(p, 0x7AC8FF, 20); break;
                 case Ev.TileCrack: Sound.Play("crack", 0.7f); break;
@@ -171,12 +182,12 @@ namespace BallGame
         }
         void End()
         {
-            Now = Mode.Over; var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus; { bool won = sim.State == SimState.Won || bonus; Services.Counts.LevelEnd(Level, won, won ? sim.Stars : 0, Mathf.RoundToInt(sim.Progress * 100)); }
+            Now = Mode.Over; var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus; MissionsDone = Rules.Missions.Add(Today, _count.Take(sim, sim.State == SimState.Won || bonus)).Count; { bool won = sim.State == SimState.Won || bonus; Services.Counts.LevelEnd(Level, won, won ? sim.Stars : 0, Mathf.RoundToInt(sim.Progress * 100)); }
             if (sim.State == SimState.Won || bonus)
             {
-                Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern); Save(); _ui.Win(sim);
+                KeepBest(sim); Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern, sim.NearMisses); Save(); _ui.Win(sim);
             }
-            else { Rules.Fell(Level); Save(); if (Rules.CanSkip(Level)) _ui.Skip(sim); else _ui.Fall(sim); }
+            else { Rules.Fell(Level); Save(); if (Rules.CanSkip(Level)) _ui.Skip(sim); else _ui.Fall(sim); if (MissionsDone > 0) _ui.Toast("Mission done!"); }
         }
     }
 }

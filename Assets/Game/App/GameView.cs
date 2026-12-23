@@ -80,10 +80,25 @@ namespace BallGame
         /// <summary>A soft cloud of dust under the ball.</summary>
         public void Puff(Vector3 p, int n) { _dust.transform.position = p + Vector3.down * 0.4f; _dust.Emit(new ParticleSystem.EmitParams { startColor = _dustC, applyShapeToPosition = true }, n); }
 
+        Transform _ghostT; Material _ghostM; Ghost _race; Vector3 _ghostWas;
+        /// <summary>Shows the best run as a see-through ball, or nothing.</summary>
+        public void Race(Ghost g)
+        {
+            _race = g; if (g == null) { if (_ghostT != null) _ghostT.gameObject.SetActive(false); return; }
+            if (_ghostT == null) { var m = UnityBridge.BallMesh(28, 16, 0.5f); var c = new Color32[m.vertexCount]; for (int i = 0; i < c.Length; i++) c[i] = Color.white; m.colors32 = c; _ghostM = new Material(_fx); _ghostT = Make("Ghost", m, _ghostM, transform, false).transform; _ghostT.gameObject.SetActive(false); }
+            _ghostM.mainTexture = _paint; _ghostT.rotation = Quaternion.identity; _ghostWas = g.At(0).U();
+        }
+        void DrawGhost(float k, Vector3 ball)
+        {
+            if (_race == null) return; float t = Sim.PlayTime - (1 - k) * Sim.Dt; bool on = Sim.State == SimState.Rolling && t < _race.Time; if (_ghostT.gameObject.activeSelf != on) _ghostT.gameObject.SetActive(on); if (!on) return;
+            var p = _race.At(t).U(); var d = p - _ghostWas; _ghostWas = p; _ghostT.position = p; if (d.sqrMagnitude > 1e-8f) _ghostT.rotation = Quaternion.AngleAxis(d.magnitude / .5f * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, d.normalized)) * _ghostT.rotation;
+            _ghostM.color = new Color(.8f, .92f, 1f, .5f * Mathf.Clamp01((Vector3.Distance(p, ball) - .5f) / 1.6f));   // fades away where it would cover the player's ball
+        }
+
         /// <summary>Shows the current state. k is how far we are between two physics steps.</summary>
         public void Draw(float k, float dt, bool followCamera)
         {
-            var p = System.Numerics.Vector3.Lerp(Sim.PrevP, Sim.Ball.P, k); Ball.SetPositionAndRotation(p.U(), Sim.Spin.U());
+            var p = System.Numerics.Vector3.Lerp(Sim.PrevP, Sim.Ball.P, k); DrawGhost(k, p.U()); Ball.SetPositionAndRotation(p.U(), Sim.Spin.U());
             if (followCamera) { Rig.Update(Sim, p, dt); Cam.transform.position = Rig.Pos.U(); Cam.transform.rotation = Quaternion.LookRotation(Rig.Look.U() - Rig.Pos.U(), Rig.UpDir.U()); Cam.fieldOfView = Rig.Fov; }
             _skyT.position = Cam.transform.position - Vector3.up * 4; var f = Sim.Level.At(Sim.Ball.S);
             _blob.gameObject.SetActive(Sim.Ball.Grounded); _blob.SetPositionAndRotation(p.U() - f.U.U() * 0.475f, f.Rot.U()); _bubble.gameObject.SetActive(Sim.Shield || Sim.GhostT > 0.4f); _bubble.position = p.U();

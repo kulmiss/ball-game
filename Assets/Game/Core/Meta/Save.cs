@@ -22,6 +22,9 @@ namespace BallGame.Core
         public bool[] WorldBonus = new bool[5];
         public int DailyIndex, DailyClaims, LastDaily;     // LastDaily is a day number, 0 = never
         public int LevelsDone, LevelsSinceAd;
+        /// <summary>The three goals of the day: which day, which kind, how much is needed, how far, and what was paid.</summary>
+        public int MissionDay; public int[] MissionKind = new int[3], MissionNeed = new int[3], MissionHave = new int[3]; public bool[] MissionPaid = new bool[3]; public bool MissionBonus;
+        public bool Ghost = true;
         public bool NoAds, Sound = true, Music = true, Vibration = true, Reminder, AskedReminder, SeenIntro, AskedReview;
         public bool FastScreen = true;                      // false once the phone could not keep up with a 90 or 120 screen
         public bool AutoQuality = true; public int Detail = SpeedGuard.Start; // the game picks the detail by itself
@@ -36,6 +39,7 @@ namespace BallGame.Core
             int n = LevelBuilder.LevelCount + 1;
             if (Stars == null || Stars.Length != n) Array.Resize(ref Stars, n); if (Fails == null || Fails.Length != n) Array.Resize(ref Fails, n);
             if (Lanterns == null || Lanterns.Length != 5) Array.Resize(ref Lanterns, 5); if (WorldBonus == null || WorldBonus.Length != 5) Array.Resize(ref WorldBonus, 5);
+            if (MissionKind == null || MissionKind.Length != 3 || MissionNeed == null || MissionNeed.Length != 3 || MissionHave == null || MissionHave.Length != 3 || MissionPaid == null || MissionPaid.Length != 3) { MissionDay = 0; MissionKind = new int[3]; MissionNeed = new int[3]; MissionHave = new int[3]; MissionPaid = new bool[3]; }
             Balls ??= new List<string>(); Trails ??= new List<string>(); Orders ??= new List<string>();
             if (!Balls.Contains("classic")) Balls.Insert(0, "classic"); if (!Trails.Contains("none")) Trails.Insert(0, "none");
             if (Ball == null || !Balls.Contains(Ball)) Ball = "classic"; if (Trail == null || !Trails.Contains(Trail)) Trail = "none";

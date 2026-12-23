@@ -5,7 +5,7 @@ using System.Numerics;
 namespace BallGame.Core
 {
     public enum SimState { Ready, Rolling, Jumping, Won, Fell, TimeUp }
-    public enum Ev { Coin, Hit, Land, Fall, Checkpoint, Power, Finish, PadLand, ShieldBreak, TileCrack, Bump, Lantern, Caught, TimeUp }
+    public enum Ev { Coin, Hit, Land, Fall, Checkpoint, Power, Finish, PadLand, ShieldBreak, TileCrack, Bump, Lantern, Caught, TimeUp, Near }
     public struct SimEvent { public Ev Kind; public Vector3 P; public float Amount; }
 
     /// <summary>All numbers that change how the ball feels.</summary>
@@ -35,6 +35,13 @@ namespace BallGame.Core
         public SimState State;
         public float Time, PlayTime;
         public int CoinsTaken, Falls, Mult = 1;
+        /// <summary>Obstacles passed very closely without a touch. Each pays CoinsPerNear at the end, apart from the coins on the track.</summary>
+        public int NearMisses; public const int CoinsPerNear = 5; const float NearGap = 0.6f;
+        readonly float[] _near; readonly bool[] _nearDone;
+        /// <summary>Power-ups picked up, for the daily missions.</summary>
+        public int PowersTaken;
+        /// <summary>Keeps the path of the ball so that a later try can race it. Empty while looking ahead.</summary>
+        public GhostRecorder Rec;
         public bool UsedContinue, GotLantern;
         public float MagnetT, BoostT, GhostT; public bool Shield;
         public int LastCheckpoint;
@@ -48,7 +55,7 @@ namespace BallGame.Core
         public Vector3 PrevP;
 
         public Sim(LevelData lv)
-        { Level = lv; CoinGone = new bool[lv.Coins.Count]; PowerGone = new bool[lv.Powers.Count]; Restart(); }
+        { Level = lv; CoinGone = new bool[lv.Coins.Count]; PowerGone = new bool[lv.Powers.Count]; _near = new float[lv.Obstacles.Count]; _nearDone = new bool[lv.Obstacles.Count]; Restart(); }
 
         public bool Chase => Level.Boss == BossKind.Rhino || Level.Boss == BossKind.Matatu || Level.Boss == BossKind.Snowball;
         public float Progress => M.Clamp01(Ball.S / Level.FinishS);
@@ -60,12 +67,13 @@ namespace BallGame.Core
             Array.Clear(CoinGone, 0, CoinGone.Length); Array.Clear(PowerGone, 0, PowerGone.Length);
             foreach (var o in Level.Obstacles) o.Reset();
             Time = PlayTime = 0; CoinsTaken = 0; Falls = 0; Mult = 1; UsedContinue = false; GotLantern = false; LastCheckpoint = 0; Shield = false;
+            NearMisses = PowersTaken = 0; Array.Clear(_nearDone, 0, _nearDone.Length); if (!Quiet && Level.Kind != LevelKind.Bonus) Rec = new GhostRecorder();
             PutAt(3f); BossS = -14f; BossOn = false;
         }
         /// <summary>Continue after a fall from the last checkpoint. Costs the "no falls" star.</summary>
         public void Continue()
         {
-            UsedContinue = true; Falls++;
+            UsedContinue = true; Falls++; Rec = null;   // only a run in one go can be raced
             foreach (var o in Level.Obstacles) o.Reset();
             float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; BossOn = false; GhostT = 1.5f;
             if (Level.TimeLimit > 0) PlayTime = Math.Min(PlayTime, Level.TimeLimit - 8);
@@ -73,7 +81,7 @@ namespace BallGame.Core
         void PutAt(float s)
         {
             var f = Level.At(s); Ball.P = f.At(0, R); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity;
-            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = 0; _swipe = _owed = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = Vector3.Zero;
+            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = 0; Array.Clear(_near, 0, _near.Length); _swipe = _owed = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = Vector3.Zero;
         }
 
         public void CopyFrom(Sim o)
@@ -113,7 +121,7 @@ namespace BallGame.Core
             if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); return; }
             if (State == SimState.Fell) { _fallTime += Dt; if (_fallTime < 2f) { Ball.V.Y -= Feel.Gravity * Dt; Ball.P += Ball.V * Dt; } return; }
             PlayTime += Dt;
-            Drive(swipe); Move(); Collect(); Timers(); Rules();
+            Drive(swipe); Move(); Collect(); if (!Quiet) { NearMiss(); if (State == SimState.Rolling) Rec?.Add(PlayTime, Ball.P); } Timers(); Rules();
         }
 
         void StepObstacles()
@@ -248,7 +256,7 @@ namespace BallGame.Core
                         if (o is BreakingTiles bt && !bt.Cracked(k)) Say(Ev.TileCrack, at);
                         o.OnTouch(k, Ball); Ball.V -= sv; Resolve(n, depth, Feel.Bounce, true); Ball.V += sv; if (n.Y > 0.6f) gv = sv; continue;
                     }
-                    o.OnTouch(k, Ball);
+                    o.OnTouch(k, Ball); _nearDone[i] = true;
                     if (Shield) { Shield = false; GhostT = 1.2f; Say(Ev.ShieldBreak, at); break; }
                     // Knock the ball mostly sideways, never straight up.
                     n.Y = M.Clamp(n.Y, -0.1f, 0.25f); n = M.Norm(n); Ball.P += n * depth;
@@ -261,6 +269,20 @@ namespace BallGame.Core
                         if (_hitCool <= 0) { Say(kind == Touch.Bumper ? Ev.Bump : Ev.Hit, at, -vn); _hitCool = 0.2f; }
                     }
                 }
+            }
+        }
+
+        /// <summary>Counts an obstacle once the ball is past it, if it came very close and never touched.</summary>
+        void NearMiss()
+        {
+            if (State != SimState.Rolling) return; var l = Level.Obstacles;
+            for (int i = 0; i < l.Count; i++)
+            {
+                var o = l[i]; if (_nearDone[i] || M.Abs(o.S - Ball.S) > o.Reach) continue; float gap = 9;
+                for (int k = 0; k < o.Shapes.Length; k++) if (o.Shapes[k].On && o.Shapes[k].HasPrev && o.Shapes[k].Touch == Touch.Hazard) gap = Math.Min(gap, o.Shapes[k].Gap(Ball.P, R));
+                if (gap < 0.01f || GhostT > 0) { if (gap < NearGap) _nearDone[i] = true; continue; }
+                if (gap < NearGap && Ball.V.LengthSquared() > 25f) _near[i] = 1;
+                if (_near[i] > 0 && gap > 1f && Ball.Grounded && (Ball.S > o.S + 0.8f || o.Kind == ObstacleKind.Boda)) { _nearDone[i] = true; NearMisses++; Say(Ev.Near, Ball.P, NearMisses); }
             }
         }
 
@@ -293,7 +315,7 @@ namespace BallGame.Core
             {
                 if (PowerGone[i]) continue; var c = Level.Powers[i];
                 if (M.Abs(c.S - Ball.S) > 4f || (c.P - Ball.P).LengthSquared() > 1.5f) continue;
-                PowerGone[i] = true; Say(Ev.Power, c.P, (int)c.Kind);
+                PowerGone[i] = true; PowersTaken++; Say(Ev.Power, c.P, (int)c.Kind);
                 if (c.Kind == PowerKind.Magnet) MagnetT = 8f; else if (c.Kind == PowerKind.Shield) Shield = true; else BoostT = 3f;
             }
             if (Level.Lantern is Vector3 lp && !GotLantern && (lp - Ball.P).LengthSquared() < 1.6f) { GotLantern = true; Say(Ev.Lantern, lp); }
@@ -312,8 +334,8 @@ namespace BallGame.Core
         void Rules()
         {
             var cps = Level.Checkpoints;
-            while (LastCheckpoint + 1 < cps.Count && Ball.S > cps[LastCheckpoint + 1].S && Ball.Grounded) { LastCheckpoint++; Say(Ev.Checkpoint, Ball.P); }
-            if (State == SimState.Rolling && Ball.S >= Level.FinishS && Ball.Grounded) { State = SimState.Jumping; BossOn = false; Say(Ev.Finish, Ball.P); }
+            while (LastCheckpoint + 1 < cps.Count && Ball.S > cps[LastCheckpoint + 1].S && Ball.Grounded) { LastCheckpoint++; Rec?.Pass(LastCheckpoint, PlayTime); Say(Ev.Checkpoint, Ball.P, LastCheckpoint); }
+            if (State == SimState.Rolling && Ball.S >= Level.FinishS && Ball.Grounded) { State = SimState.Jumping; BossOn = false; if (!Quiet) Rec?.Finish(Level, PlayTime); Say(Ev.Finish, Ball.P); }
             if (State == SimState.Rolling && Level.TimeLimit > 0 && PlayTime >= Level.TimeLimit) { State = SimState.TimeUp; Say(Ev.TimeUp, Ball.P); return; }
             if (BossOn && Ball.S - BossS < 1.6f)
             {
