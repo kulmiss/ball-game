@@ -13,15 +13,15 @@ namespace BallGame.Core
     {
         public float Gravity = 26f;
         /// <summary>Speed gained by a swipe as long as the screen is wide.</summary>
-        public float PushForward = 9.5f, PushBack = 15f, PushSide = 17f;
-        public float MaxSpeed = 16f, BoostSpeed = 21f, JumpSpeed = 27f;
+        public float PushForward = 13f, PushBack = 19f, PushSide = 17f;
+        public float MaxSpeed = 21f, BoostSpeed = 26f, JumpSpeed = 27f;
         /// <summary>Seconds for sideways and forward speed to fade.</summary>
-        public float SideFade = 0.42f, RollFade = 5.5f;
+        public float SideFade = 0.42f, RollFade = 7.5f;
         public float AirControl = 0.45f;
         /// <summary>Seconds over which a finger movement is spread, so that steering has no steps in it.</summary>
         public float SwipeEase = 0.035f;
         /// <summary>How fast a boss is when it is close behind.</summary>
-        public float BossPace = 8.4f;
+        public float BossPace = 10.6f;
         public float Bounce = 0.22f, HitBounce = 0.75f, HitMin = 5.5f, HitMax = 13f;
     }
 
@@ -305,7 +305,7 @@ namespace BallGame.Core
             if (!BossOn || State != SimState.Rolling) return;
             float gap = Ball.S - BossS;
             // The boss keeps pace: quick when far behind, a bit slower when close.
-            float v = gap > 20 ? 18f : gap > 9f ? Math.Max(10f, Ball.V.Length() + 0.6f) : Feel.BossPace + 0.4f * Level.World;
+            float v = gap > 20 ? 23f : gap > 9f ? Math.Max(12.5f, Ball.V.Length() + 0.6f) : Feel.BossPace + 0.4f * Level.World;
             BossS += v * Dt;
         }
 

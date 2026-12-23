@@ -146,6 +146,12 @@ namespace BallGame.Core
             lv.Powers.Add(new PowerUp { P = lv.At(s).At(x, 0.9f), S = s, Kind = k });
         }
 
+        /// <summary>No speed boost right before a place that asks for care. Level 22 shows the boost for the first time and keeps it.</summary>
+        void Calm()
+        {
+            int i = lv.Powers.Count - 1; if (i < 0 || lv.Number == 22) return; var p = lv.Powers[i]; if (p.Kind != PowerKind.Boost || S - p.S > 40) return; p.Kind = PowerKind.Magnet; lv.Powers[i] = p;
+        }
+
         // ---------- pieces ----------
         void Rest(int len) { Rails(out var a, out var b); int s = S; Go(len, 0, Flat, width, true, a, b); if (len >= 8) Coins(s + 2, S - 1); }
 
@@ -179,14 +185,14 @@ namespace BallGame.Core
         }
         void Narrow()
         {
-            lv.Sections.Add("Narrow"); float w = width, n = M.Lerp(1.7f, 1.05f, D); int s = S;
+            lv.Sections.Add("Narrow"); Calm(); float w = width, n = M.Lerp(1.7f, 1.05f, D); int s = S;
             Go(6, 0, Flat, n, true, 0, 0); Go(r.Range(12, 20), Turn(M.Lerp(5, 28, D) * M.Deg), Flat, n, true, 0, 0);
             CoinRow(s + 6, S - 1, 0, 0, 5); Go(6, 0, Flat, w, true, 0, 0);
         }
         /// <summary>Two paths: one wide and safe, one narrow with more coins.</summary>
         void Split()
         {
-            lv.Sections.Add("Split"); float w = width; int s0 = S; const int len = 36; const float sep = 4.6f;
+            lv.Sections.Add("Split"); Calm(); float w = width; int s0 = S; const int len = 36; const float sep = 4.6f;
             Go(4, 0, Flat, w, true); s0 = S; float side = r.Sign(); Go(len, Turn(20 * M.Deg), Flat, w, false);
             var a = new Ribbon(); var b = new Ribbon(); float nw = M.Lerp(1.5f, 1.15f, D);
             for (int i = s0; i <= S; i++)
@@ -224,7 +230,7 @@ namespace BallGame.Core
 
         void Hazard(ObstacleKind k, int count, bool easy)
         {
-            lv.Sections.Add(k.ToString()); Rails(out var ra, out var rb); if (easy) ra = rb = Curb;
+            lv.Sections.Add(k.ToString()); Rails(out var ra, out var rb); if (easy) ra = rb = Curb; if (k == ObstacleKind.Platform || k == ObstacleKind.Matatus || k == ObstacleKind.Tiles || k == ObstacleKind.Bridge) Calm();
             int s; float w = width;
             switch (k)
             {
@@ -313,7 +319,7 @@ namespace BallGame.Core
         // ---------- level kinds ----------
         void NormalBody()
         {
-            int n = lv.Number; float target = M.Lerp(170, 330, M.Sqrt(M.Clamp01(D / 0.98f))) * (n == 1 ? 0.75f : 1f);
+            int n = lv.Number; float target = M.Lerp(215, 400, M.Sqrt(M.Clamp01(D / 0.98f))) * (n == 1 ? 0.75f : 1f);
             var known = Known(false); int last = -1, lastHaz = -1, fresh = -1, made = 0; bool hidden = false;
             for (int i = 0; i < 15; i++) if (FirstLevel[i] == n) fresh = i;
             if (n == 2) { Hill(); Coins(S - 6, S); }
@@ -339,7 +345,7 @@ namespace BallGame.Core
         {
             lv.TimeLimit = 25; width = 4f; railChance = 1; float save = D; D = 0.1f; int last = -1;
             Go(6, 0, Flat, width, true);
-            while (S < 250)
+            while (S < 310)
             {
                 int p; do p = r.Range(0, 5); while (p == last); last = p; Shape(p);
                 int s = S; Go(20, 0, Flat, width, true);
@@ -353,7 +359,7 @@ namespace BallGame.Core
         void BossBody()
         {
             bool chase = lv.Boss == BossKind.Rhino || lv.Boss == BossKind.Matatu || lv.Boss == BossKind.Snowball;
-            float target = chase ? 330 : 280; int last = -1; float save = D;
+            float target = chase ? 410 : 340; int last = -1; float save = D;
             if (chase)
             {
                 D *= 0.75f; width += 0.35f; railChance = 1; Go(14, 0, Flat, width, true);

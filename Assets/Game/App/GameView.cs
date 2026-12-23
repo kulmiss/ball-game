@@ -99,8 +99,8 @@ namespace BallGame
             }
             float speed = Sim.Ball.V.Length(); 
             // A smooth streak of light behind a fast ball. It is one ribbon, so it has no gaps on a slow phone.
-            bool fast = _trailDef == null && speed > 9 && (Sim.State == SimState.Rolling || Sim.State == SimState.Jumping); { var way = speed > .5f ? Sim.Ball.V.U().normalized : f.F.U(); var up = f.U.U(); _streak.transform.SetPositionAndRotation(p.U() - way * .3f - up * .42f, Quaternion.LookRotation(-up, way)); } if (Sim.State == SimState.Ready) _streak.Clear(); _streak.emitting = fast;
-            { var c = Sim.BoostT > 0 ? new Color(.5f, .91f, 1f) : new Color(1f, .87f, .5f); c.a = Mathf.Clamp01((speed - 9) * .08f) * .55f; _streak.startColor = c; c.a = 0; _streak.endColor = c; }
+            bool fast = _trailDef == null && speed > 11 && (Sim.State == SimState.Rolling || Sim.State == SimState.Jumping); { var way = speed > .5f ? Sim.Ball.V.U().normalized : f.F.U(); var up = f.U.U(); _streak.transform.SetPositionAndRotation(p.U() - way * .3f - up * .42f, Quaternion.LookRotation(-up, way)); } if (Sim.State == SimState.Ready) _streak.Clear(); _streak.emitting = fast;
+            { var c = Sim.BoostT > 0 ? new Color(.5f, .91f, 1f) : new Color(1f, .87f, .5f); c.a = Mathf.Clamp01((speed - 11) * .07f) * .55f; _streak.startColor = c; c.a = 0; _streak.endColor = c; }
             if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
         }
         void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }

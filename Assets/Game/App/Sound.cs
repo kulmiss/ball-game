@@ -22,7 +22,7 @@ namespace BallGame
         public void Roll(float speed, bool ground)
         {
             if (_roll.clip == null) { _roll.clip = Clip("roll"); if (_roll.clip != null) _roll.Play(); }
-            float want = Data.Sound && ground ? Mathf.Clamp01(speed / 16f) * 0.35f : 0; _roll.volume = Mathf.MoveTowards(_roll.volume, want, Time.unscaledDeltaTime * 3); _roll.pitch = 0.6f + speed * 0.05f;
+            float want = Data.Sound && ground ? Mathf.Clamp01(speed / 20f) * 0.35f : 0; _roll.volume = Mathf.MoveTowards(_roll.volume, want, Time.unscaledDeltaTime * 3); _roll.pitch = 0.6f + speed * 0.04f;
         }
         void Update() { _musicVol = Mathf.MoveTowards(_musicVol, Data != null && Data.Music ? 0.5f : 0, Time.unscaledDeltaTime * 0.8f); _music.volume = _musicVol; }
     }
