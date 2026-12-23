@@ -9,6 +9,10 @@ namespace BallGame
     public static class SaveStore
     {
         static string File_ => Path.Combine(Application.persistentDataPath, "save.json");
+        static string GhostFile(int level) => Path.Combine(Application.persistentDataPath, "ghosts", level + ".bin");
+        /// <summary>The fastest run of a level, or null.</summary>
+        public static Ghost ReadGhost(LevelData lv) { try { var f = GhostFile(lv.Number); return File.Exists(f) ? Ghost.Load(File.ReadAllBytes(f), lv) : null; } catch (Exception e) { Debug.LogWarning("Could not read ghost: " + e.Message); return null; } }
+        public static void WriteGhost(int level, Ghost g) { try { var f = GhostFile(level); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, g.Save()); } catch (Exception e) { Debug.LogWarning("Could not save ghost: " + e.Message); } }
         static string Backup => File_ + ".bak";
         public static SaveData Load() => Read(File_) ?? Read(Backup) ?? new SaveData();
         static SaveData Read(string p)

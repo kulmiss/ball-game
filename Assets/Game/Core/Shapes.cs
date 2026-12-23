@@ -70,6 +70,13 @@ namespace BallGame.Core
             return true;
         }
 
+        /// <summary>The free space between this shape and a ball. Below zero they touch.</summary>
+        public float Gap(Vector3 c, float r)
+        {
+            var d = c - P; if (Kind == ShapeKind.Sphere) return d.Length() - R - r; var l = M.Rot(Quaternion.Conjugate(Q), d);
+            if (Kind == ShapeKind.Capsule) return (l - new Vector3(M.Clamp(l.X, -Half.X, Half.X), 0, 0)).Length() - R - r;
+            return (l - new Vector3(M.Clamp(l.X, -Half.X, Half.X), M.Clamp(l.Y, -Half.Y, Half.Y), M.Clamp(l.Z, -Half.Z, Half.Z))).Length() - r;
+        }
         public Vector3 VelocityAt(Vector3 p, float dt)
         {
             if (!HasPrev) return Vector3.Zero;

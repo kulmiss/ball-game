@@ -6,7 +6,7 @@ public static class People
 {
     public static readonly (string Name, int React, int Every, float Look, float Noise)[] Kinds = { ("new", 36, 42, 1.0f, 1.1f), ("normal", 26, 30, 1.2f, .75f), ("good", 18, 22, 1.4f, .4f) };
     public static float Boss = new Feel().BossPace;
-    public static (SimState State, float Time, float S, string Where, int Hits) Play(int n, int kind, uint no, uint? seed = null, float extra = 0)
+    public static (SimState State, float Time, float S, string Where, int Hits, int Near) Play(int n, int kind, uint no, uint? seed = null, float extra = 0)
     {
         LevelData Mk() => seed is uint q ? LevelBuilder.Build(n, q, extra) : LevelBuilder.Build(n);
         var k = Kinds[kind]; var lv = Mk(); var s = new Sim(lv); s.Feel.BossPace = Boss; var bot = new AutoPilot(s, Mk()) { React = k.React, Every = k.Every, Look = k.Look, Noise = k.Noise, Seed = no * 31 + 7 }; int hits = 0;
@@ -14,16 +14,16 @@ public static class People
         while (s.State is SimState.Ready or SimState.Rolling or SimState.Jumping && s.PlayTime < 90) { s.Step(bot.Next()); foreach (var e in s.Events) if (e.Kind == Ev.Hit) hits++; s.Events.Clear(); }
         string where = ""; if (s.State != SimState.Won) foreach (var o in lv.Obstacles) if (Math.Abs(o.S - s.Ball.S) < o.Reach) { where = o.Kind.ToString(); break; }
         if (s.State == SimState.Fell && where == "") where = s.Chase && s.Ball.S - s.BossS < 3 ? "caught" : "edge";
-        return (s.State, s.PlayTime, s.Ball.S, where, hits);
+        return (s.State, s.PlayTime, s.Ball.S, where, hits, s.NearMisses);
     }
     public static void Curve(int tries, int first, int last)
     {
-        var jobs = from n in Enumerable.Range(first, last - first + 1) from k in Enumerable.Range(0, 3) from t in Enumerable.Range(0, tries) select (n, k, t); var res = new ConcurrentBag<(int n, int k, bool won, float time, string where, float s, int hits)>();
-        Parallel.ForEach(jobs.OrderBy(j => j.t), j => { var r = Play(j.n, j.k, (uint)j.t + 8); bool ok = r.State == SimState.Won || (LevelBuilder.KindOf(j.n) == LevelKind.Bonus && r.State == SimState.TimeUp); res.Add((j.n, j.k, ok, r.Time, r.Where, r.S, r.Hits)); });
+        var jobs = from n in Enumerable.Range(first, last - first + 1) from k in Enumerable.Range(0, 3) from t in Enumerable.Range(0, tries) select (n, k, t); var res = new ConcurrentBag<(int n, int k, bool won, float time, string where, float s, int hits, int near)>();
+        Parallel.ForEach(jobs.OrderBy(j => j.t), j => { var r = Play(j.n, j.k, (uint)j.t + 8); bool ok = r.State == SimState.Won || (LevelBuilder.KindOf(j.n) == LevelKind.Bonus && r.State == SimState.TimeUp); res.Add((j.n, j.k, ok, r.Time, r.Where, r.S, r.Hits, r.Near)); });
         foreach (var g in res.GroupBy(r => r.n).OrderBy(g => g.Key))
         {
             var lv = LevelBuilder.Build(g.Key); string row = $"{g.Key,3} {lv.Kind,-6}"; for (int k = 0; k < 3; k++) row += $" {g.Count(r => r.k == k && r.won) * 100 / tries,4}%";
-            var won = g.Where(r => r.k == 1 && r.won).ToList(); row += $"  {(won.Count > 0 ? lv.FinishS / won.Average(r => r.time) : 0),4:0.0}m/s {g.Where(r => r.k < 2).Average(r => r.won ? 1 : 0):0.00} aim {Aim(g.Key):0.00} {(won.Count > 0 ? won.Average(r => r.time) : 0),5:0.0}s  " + string.Join(" ", g.Where(r => !r.won && r.k < 2).GroupBy(r => r.where).OrderByDescending(x => x.Count()).Take(4).Select(x => x.Key + "x" + x.Count())); Console.WriteLine(row);
+            var won = g.Where(r => r.k == 1 && r.won).ToList(); row += $"  {(won.Count > 0 ? lv.FinishS / won.Average(r => r.time) : 0),4:0.0}m/s {g.Where(r => r.k < 2).Average(r => r.won ? 1 : 0):0.00} aim {Aim(g.Key):0.00} near {g.Average(r => r.near):0.0} {(won.Count > 0 ? won.Average(r => r.time) : 0),5:0.0}s  " + string.Join(" ", g.Where(r => !r.won && r.k < 2).GroupBy(r => r.where).OrderByDescending(x => x.Count()).Take(4).Select(x => x.Key + "x" + x.Count())); Console.WriteLine(row);
         }
         for (int k = 0; k < 3; k++) Console.WriteLine(Kinds[k].Name + ": " + string.Join(" ", Enumerable.Range(0, 10).Select(d => res.Where(r => r.k == k && (r.n - 1) / 10 == d).ToList()).Where(l => l.Count > 0).Select(l => l.Count(r => r.won) * 100 / l.Count + "%")));
     }

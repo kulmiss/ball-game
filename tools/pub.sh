@@ -14,3 +14,4 @@ PY
 # The host does not allow folder names that start with an underscore.
 rm -rf /tmp/webout/wwwroot/framework && mv /tmp/webout/wwwroot/_framework /tmp/webout/wwwroot/framework
 P="$(cd ../../.. && pwd)/preview"; mkdir -p "$P" && cp -r /tmp/webout/wwwroot/index.html /tmp/webout/wwwroot/view.js /tmp/webout/wwwroot/three.module.min.js /tmp/webout/wwwroot/framework /tmp/webout/wwwroot/audio /tmp/webout/wwwroot/look "$P/"
+# When updating the online preview, send every file under framework: dotnet.js holds a checksum of each, and one old file stops the game from loading.
