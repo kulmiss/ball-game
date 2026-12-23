@@ -38,9 +38,12 @@ namespace BallGame.Core
         {
             try
             {
-                if (file == null || file.Length < 12) return null; var r = new BinaryReader(new MemoryStream(file)); if (r.ReadByte() != Version) return null; var g = new Ghost { Stamp = r.ReadUInt32(), Time = r.ReadSingle() }; if (g.Stamp != StampOf(lv) || !(g.Time > 1)) return null;
+                if (file == null || file.Length < 12) return null; var r = new BinaryReader(new MemoryStream(file)); if (r.ReadByte() != Version) return null; var g = new Ghost { Stamp = r.ReadUInt32(), Time = r.ReadSingle() }; if (g.Stamp != StampOf(lv) || !(g.Time > 1 && g.Time < 3600)) return null;
                 int s = r.ReadByte(); for (int i = 0; i < s; i++) g.Splits.Add(r.ReadSingle()); int n = r.ReadUInt16(); if (n < 2) return null; var at = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); g.Path.Add(at);
-                for (int i = 1; i < n; i++) { at += new Vector3(r.ReadInt16(), r.ReadInt16(), r.ReadInt16()) / 200; g.Path.Add(at); } return g;
+                for (int i = 1; i < n; i++) { at += new Vector3(r.ReadInt16(), r.ReadInt16(), r.ReadInt16()) / 200; g.Path.Add(at); }
+                // A damaged file must never put the ghost somewhere impossible.
+                foreach (var p in g.Path) if (!(M.Abs(p.X) < 1e5f && M.Abs(p.Y) < 1e5f && M.Abs(p.Z) < 1e5f)) return null; foreach (var t in g.Splits) if (!(t >= 0 && t <= g.Time)) return null; if (n < g.Time * Rate - 2) return null;
+                return g;
             }
             catch (IOException) { return null; }
         }
@@ -54,6 +57,6 @@ namespace BallGame.Core
         public Ghost Done { get; private set; }
         public void Add(float time, Vector3 p) { if (Done == null && _g.Path.Count < 60 * Ghost.Rate * 5 && time * Ghost.Rate >= _g.Path.Count) _g.Path.Add(p); }
         public void Pass(int checkpoint, float time) { while (_g.Splits.Count < checkpoint) _g.Splits.Add(time); }
-        public void Finish(LevelData lv, float time) { if (Done != null || _g.Path.Count < 2) return; _g.Time = time; _g.Stamp = Ghost.StampOf(lv); Done = _g; }
+        public void Finish(LevelData lv, float time) { if (Done != null || _g.Path.Count < 2 || _g.Path.Count < time * Ghost.Rate - 2) return; _g.Time = time; _g.Stamp = Ghost.StampOf(lv); Done = _g; }
     }
 }

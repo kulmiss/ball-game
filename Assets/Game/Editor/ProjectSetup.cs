@@ -64,7 +64,7 @@ namespace BallGame.EditorTools
         }
         static void Player()
         {
-            var and = NamedBuildTarget.Android; PlayerSettings.companyName = "MyAPK"; PlayerSettings.productName = GameInfo.Title; PlayerSettings.SetApplicationIdentifier(and, GameInfo.PackageId); if (PlayerSettings.bundleVersion == "1.0" || PlayerSettings.bundleVersion == "0.1") PlayerSettings.bundleVersion = "0.1.0";
+            var and = NamedBuildTarget.Android; PlayerSettings.companyName = "MyAPK"; PlayerSettings.productName = GameInfo.Title; PlayerSettings.SetApplicationIdentifier(and, GameInfo.PackageId); if (PlayerSettings.bundleVersion == "1.0" || PlayerSettings.bundleVersion == "0.1" || PlayerSettings.bundleVersion == "0.1.0") PlayerSettings.bundleVersion = "1.0.0";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.SetScriptingBackend(and, ScriptingImplementation.IL2CPP); PlayerSettings.SetManagedStrippingLevel(and, ManagedStrippingLevel.Low);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64; PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26; PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.Android.optimizedFramePacing = true;   // shows the pictures at even times

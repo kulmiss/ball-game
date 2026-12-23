@@ -80,17 +80,18 @@ namespace BallGame.Core
             }
         }
 
+        static void Keep(int first, List<Part> o) { for (int i = first; i < o.Count; i++) { var p = o[i]; p.Solid = true; o[i] = p; } }
         /// <summary>Everything that moves in the scene: obstacles, boss and animals. time keeps going while the game waits.</summary>
         public static void Scene(Sim s, WorldMesh w, float time, List<Part> o)
         {
             foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - 25 && b.S < s.Ball.S + 130) b.Parts(s.Time, o);
-            s.BossParts(o); _eye = s.Ball.P;
+            int first = o.Count; s.BossParts(o); Keep(first, o); _eye = s.Ball.P;
             if (!ModelBank.Loaded) return;
             // Swap the simple animals for the sculpted, moving ones.
             int n = o.Count; for (int i = 0; i < n; i++)
             {
                 var p = o[i]; if (p.Mesh != MeshId.Zebra && p.Mesh != MeshId.Rhino) continue; bool boss = p.Mesh == MeshId.Rhino; p.Mesh = MeshId.Model; float size = p.Scale.X; p.Scale = Vector3.Zero; p.Variant = 0; o[i] = p;
-                if (boss) Pose(Beast.Rhino, p.P, p.Q, 1.55f, time, s.Time * 2.6f, s.BossOn ? 2 : 0, s.BossOn ? .3f : 0, 0, o); else Pose(Beast.Zebra, p.P, p.Q, size, time + p.P.X, s.Time * 1.9f + i * .3f, 1.6f, 0, 0, o);
+                if (boss) { first = o.Count; Pose(Beast.Rhino, p.P, p.Q, 1.55f, time, s.Time * 2.6f, s.BossOn ? 2 : 0, s.BossOn ? .3f : 0, 0, o); Keep(first, o); } else Pose(Beast.Zebra, p.P, p.Q, size, time + p.P.X, s.Time * 1.9f + i * .3f, 1.6f, 0, 0, o);
             }
             var ball = s.Ball.P;
             foreach (var c in w.Animals)

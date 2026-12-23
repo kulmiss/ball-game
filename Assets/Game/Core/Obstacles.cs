@@ -27,7 +27,9 @@ namespace BallGame.Core
     public struct Part
     {
         public MeshId Mesh; public Vector3 P; public Quaternion Q; public Vector3 Scale; public int Variant;
-        public Part(MeshId m, Vector3 p, Quaternion q, Vector3 s, int v = 0) { Mesh = m; P = p; Q = q; Scale = s; Variant = v; }
+        /// <summary>Never dissolves in front of the camera: the chasing boss.</summary>
+        public bool Solid;
+        public Part(MeshId m, Vector3 p, Quaternion q, Vector3 s, int v = 0) { Mesh = m; P = p; Q = q; Scale = s; Variant = v; Solid = false; }
     }
 
     public struct Ball

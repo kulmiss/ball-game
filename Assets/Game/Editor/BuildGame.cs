@@ -20,10 +20,26 @@ namespace BallGame.EditorTools
         public static void StoreBundle()
         {
             // The signing key stays outside the project. Its place and passwords come from the computer, never from the code.
+            var open = ReleaseProblems(); foreach (var p in open) Debug.LogWarning("[Release] " + p);
+            if (open.Count > 0 && Environment.GetEnvironmentVariable("BALLGAME_REHEARSAL") != "1") throw new BuildFailedException("Not ready for the store: " + string.Join("; ", open) + ". For a rehearsal build set BALLGAME_REHEARSAL=1");
             string key = Environment.GetEnvironmentVariable("BALLGAME_KEYSTORE"); if (string.IsNullOrEmpty(key) || !File.Exists(key)) throw new BuildFailedException("Set BALLGAME_KEYSTORE, BALLGAME_KEYSTORE_PASS, BALLGAME_KEY and BALLGAME_KEY_PASS first");
             PlayerSettings.Android.useCustomKeystore = true; PlayerSettings.Android.keystoreName = key; PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("BALLGAME_KEYSTORE_PASS"); PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("BALLGAME_KEY"); PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("BALLGAME_KEY_PASS");
-            try { Build("Builds/ball-game.aab", BuildOptions.CompressWithLz4HC, true); } finally { PlayerSettings.Android.useCustomKeystore = false; PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keyaliasName = ""; }
+            try { Build("Builds/safari-roll-" + PlayerSettings.bundleVersion + "-" + PlayerSettings.Android.bundleVersionCode + ".aab", BuildOptions.CompressWithLz4HC, true); } finally { PlayerSettings.Android.useCustomKeystore = false; PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keyaliasName = ""; }
         }
+        /// <summary>What still has to be filled in before the app may go to Google Play. Empty when all is ready.</summary>
+        public static System.Collections.Generic.List<string> ReleaseProblems()
+        {
+            var l = new System.Collections.Generic.List<string>();
+            if (!GameInfo.InStore) l.Add("GameInfo.InStore is false");
+            if (!GameInfo.PrivacyUrl.StartsWith("https://")) l.Add("GameInfo.PrivacyUrl has no https address");
+            if (GameInfo.RewardAdId == "" || GameInfo.BetweenAdId == "") l.Add("the AdMob ad unit IDs in GameInfo are empty, so the app would show no ads");
+            const string ads = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset"; if (File.Exists(ads) && File.ReadAllText(ads).Contains("ca-app-pub-3940256099942544")) l.Add("the AdMob app ID is still Google's sample");
+            if (PlayerSettings.Android.bundleVersionCode < 1 || PlayerSettings.bundleVersion.Split('.').Length != 3) l.Add("the version is not like 1.0.0 with a version code");
+            if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != GameInfo.PackageId) l.Add("the package ID is not " + GameInfo.PackageId);
+            return l;
+        }
+        [MenuItem("Ball Game/Check release")]
+        public static void CheckRelease() { var l = ReleaseProblems(); if (l.Count == 0) Debug.Log("[Release] Everything is filled in"); foreach (var p in l) Debug.LogWarning("[Release] Open: " + p); }
         static void Build(string path, BuildOptions o, bool bundle)
         {
             ProjectSetup.Run(); Directory.CreateDirectory("Builds"); EditorUserBuildSettings.buildAppBundle = bundle;
