@@ -67,7 +67,9 @@ namespace BallGame
         {
             if (!RewardReady) { done(false); return; } bool earned = false, over = false; var ad = _reward;
             void End() { if (over) return; over = true; Quiet(false); LoadReward(); done(earned); }
-            ad.OnAdFullScreenContentClosed += End; ad.OnAdFullScreenContentFailed += e => End(); Quiet(true); ad.Show(r => earned = true);
+            // The two messages may arrive in the wrong order, so a missing reward gets a moment to come after the ad has closed.
+            System.Collections.IEnumerator Closed() { for (float t = 0; t < .7f && !earned; t += Time.unscaledDeltaTime) yield return null; End(); }
+            ad.OnAdFullScreenContentClosed += () => StartCoroutine(Closed()); ad.OnAdFullScreenContentFailed += e => End(); Quiet(true); ad.Show(r => earned = true);
         }
         public void ShowBetweenLevels(Action done)
         {

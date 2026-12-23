@@ -23,7 +23,7 @@ public static class People
         foreach (var g in res.GroupBy(r => r.n).OrderBy(g => g.Key))
         {
             var lv = LevelBuilder.Build(g.Key); string row = $"{g.Key,3} {lv.Kind,-6}"; for (int k = 0; k < 3; k++) row += $" {g.Count(r => r.k == k && r.won) * 100 / tries,4}%";
-            var won = g.Where(r => r.k == 1 && r.won).ToList(); row += $"  {g.Where(r => r.k < 2).Average(r => r.won ? 1 : 0):0.00} aim {Aim(g.Key):0.00} {(won.Count > 0 ? won.Average(r => r.time) : 0),5:0.0}s  " + string.Join(" ", g.Where(r => !r.won && r.k < 2).GroupBy(r => r.where).OrderByDescending(x => x.Count()).Take(4).Select(x => x.Key + "x" + x.Count())); Console.WriteLine(row);
+            var won = g.Where(r => r.k == 1 && r.won).ToList(); row += $"  {(won.Count > 0 ? lv.FinishS / won.Average(r => r.time) : 0),4:0.0}m/s {g.Where(r => r.k < 2).Average(r => r.won ? 1 : 0):0.00} aim {Aim(g.Key):0.00} {(won.Count > 0 ? won.Average(r => r.time) : 0),5:0.0}s  " + string.Join(" ", g.Where(r => !r.won && r.k < 2).GroupBy(r => r.where).OrderByDescending(x => x.Count()).Take(4).Select(x => x.Key + "x" + x.Count())); Console.WriteLine(row);
         }
         for (int k = 0; k < 3; k++) Console.WriteLine(Kinds[k].Name + ": " + string.Join(" ", Enumerable.Range(0, 10).Select(d => res.Where(r => r.k == k && (r.n - 1) / 10 == d).ToList()).Where(l => l.Count > 0).Select(l => l.Count(r => r.won) * 100 / l.Count + "%")));
     }
@@ -45,7 +45,7 @@ public static class People
             foreach (float step in new[] { .08f, .16f, 0f, .24f }) for (uint q = 0; q < 5 && tried < 16; q++)
             {
                 if (step == 0 && q == 0) continue; tried++; float e = e0 + dir * step; uint seed = s0 + q; var lv = LevelBuilder.Build(n, seed, e); var sim = new Sim(lv); var bot = new AutoPilot(sim, LevelBuilder.Build(n, seed, e));
-                while (sim.State is SimState.Ready or SimState.Rolling or SimState.Jumping && sim.PlayTime < 40) { sim.Step(bot.Next()); sim.Events.Clear(); } if (sim.State != SimState.Won || (n > 4 && sim.PlayTime < 19) || sim.CoinsTaken < lv.Coins.Count * .55f) continue;
+                while (sim.State is SimState.Ready or SimState.Rolling or SimState.Jumping && sim.PlayTime < 40) { sim.Step(bot.Next()); sim.Events.Clear(); } if (sim.State != SimState.Won || (n > 4 && sim.PlayTime < 17) || lv.Coins.Count < 18 || sim.CoinsTaken < lv.Coins.Count * .55f) continue;
                 float p = Rate(n, seed, e, 0, 4); if (Math.Abs(p - aim) > .26f) continue; p = (p + Rate(n, seed, e, 4, 8)) / 2; float gap = Math.Abs(p - aim); if (gap < bestGap) { bestGap = gap; best = $"{seed} {e:0.00} {p:0.00}"; } if (gap < .08f) goto done;
             }
             done: Console.WriteLine($"{n} was {now:0.00} aim {aim:0.00} -> {best}");

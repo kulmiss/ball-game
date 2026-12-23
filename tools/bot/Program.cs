@@ -28,6 +28,7 @@ if (args.Length > 1 && args[0] == "seeds")
 }
 // "curve [tries] [from] [to]" plays like people do: they see, wait a moment, and steer less exactly. Shows how often each kind of player wins a level at the first go.
 if (args.Length > 0 && args[0] == "curve") { if (args.Length > 4) People.Boss = float.Parse(args[4]); People.Curve(args.Length > 1 ? int.Parse(args[1]) : 8, args.Length > 2 ? int.Parse(args[2]) : 1, args.Length > 3 ? int.Parse(args[3]) : 100); return; }
+if (args.Length > 0 && args[0] == "where") { int n = int.Parse(args[1]), k = int.Parse(args[2]); foreach (var r in Enumerable.Range(0, 12).AsParallel().Select(t => People.Play(n, k, (uint)t))) Console.WriteLine(r); return; } // level kind: where each try ends
 if (args.Length > 0 && args[0] == "rate") { foreach (var a in args.Skip(1).AsParallel().Select(a => { var p = a.Split(":"); return a + " " + People.Rate(int.Parse(p[0]), uint.Parse(p[1]), float.Parse(p[2]), 0, 12).ToString("0.00"); })) Console.WriteLine(a); return; } // level:seed:extra
 if (args.Length > 0 && args[0] == "tune") { People.Tune(int.Parse(args[1]), int.Parse(args[2])); return; }
 int from = args.Length > 0 ? int.Parse(args[0]) : 1, to = args.Length > 1 ? int.Parse(args[1]) : from;

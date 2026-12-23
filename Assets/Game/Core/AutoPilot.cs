@@ -14,9 +14,9 @@ namespace BallGame.Core
         /// <summary>Higher noise plays less exactly, like a new player.</summary>
         public float Noise; public uint Seed { set => _r = new Rng(value); } Rng _r = new Rng(5);
         /// <summary>Steps between seeing something and acting on it. 0 is a robot, 30 is a person.</summary>
-        public int React; float _nextX, _nextV = 9f; int _wait;
-        static readonly float[] Speeds = { 13f, 9f, 5f, 0f, -3f };
-        float _bestX, _bestV = 9f;
+        public int React; float _nextX, _nextV = 12f; int _wait;
+        static readonly float[] Speeds = { 17f, 12f, 7f, 2f, -3f };
+        float _bestX, _bestV = 12f;
 
         public AutoPilot(Sim s, LevelData copy) { _me = s; _lv = copy; _try = new Sim(copy) { Quiet = true }; }
 
