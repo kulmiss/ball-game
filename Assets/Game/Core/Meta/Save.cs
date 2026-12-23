@@ -40,6 +40,7 @@ namespace BallGame.Core
             if (Stars == null || Stars.Length != n) Array.Resize(ref Stars, n); if (Fails == null || Fails.Length != n) Array.Resize(ref Fails, n);
             if (Lanterns == null || Lanterns.Length != 5) Array.Resize(ref Lanterns, 5); if (WorldBonus == null || WorldBonus.Length != 5) Array.Resize(ref WorldBonus, 5);
             if (MissionKind == null || MissionKind.Length != 3 || MissionNeed == null || MissionNeed.Length != 3 || MissionHave == null || MissionHave.Length != 3 || MissionPaid == null || MissionPaid.Length != 3) { MissionDay = 0; MissionKind = new int[3]; MissionNeed = new int[3]; MissionHave = new int[3]; MissionPaid = new bool[3]; }
+            for (int i = 0; i < 3; i++) if (MissionDay != 0 && (MissionNeed[i] <= 0 || MissionKind[i] < 0 || MissionKind[i] > 6 || MissionHave[i] < 0)) MissionDay = 0;   // damaged goals are made again
             Balls ??= new List<string>(); Trails ??= new List<string>(); Orders ??= new List<string>();
             if (!Balls.Contains("classic")) Balls.Insert(0, "classic"); if (!Trails.Contains("none")) Trails.Insert(0, "none");
             if (Ball == null || !Balls.Contains(Ball)) Ball = "classic"; if (Trail == null || !Trails.Contains(Trail)) Trail = "none";

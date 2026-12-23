@@ -61,6 +61,21 @@ namespace BallGame.Tests
         {
             var s = new Sim(LevelBuilder.Build(1)); var c = new RunCounter(); s.CoinsTaken = 7; s.NearMisses = 1; var a = c.Take(s, false); Assert.AreEqual((7, 1, false), (a.Coins, a.Near, a.Won)); s.CoinsTaken = 10; a = c.Take(s, true); Assert.AreEqual((3, 0, true), (a.Coins, a.Near, a.Won)); c.Clear(); Assert.AreEqual(10, c.Take(s, true).Coins);
         }
+        [Test] public void ADamagedGhostFileIsNeverShown()
+        {
+            var s = Play(1); var file = s.Rec.Done.Save(); var r = new Rng(3); int kept = 0;
+            for (int i = 0; i < 3000; i++)
+            {
+                var d = (byte[])file.Clone(); for (int k = r.Range(1, 5); k > 0; k--) d[r.Range(0, d.Length)] = (byte)r.Range(0, 256); if (i % 3 == 0) System.Array.Resize(ref d, r.Range(0, d.Length));
+                var g = Ghost.Load(d, s.Level); if (g == null) continue; kept++; for (float t = 0; t < g.Time + 1; t += .25f) { var p = g.At(t); Assert.IsFalse(float.IsNaN(p.X + p.Y + p.Z)); Assert.Less(p.Length(), 2e5f); }
+            }
+            Assert.Greater(kept, 0); var nan = (byte[])file.Clone(); System.BitConverter.GetBytes(float.NaN).CopyTo(nan, 12 + nan[9] * 4); Assert.IsNull(Ghost.Load(nan, s.Level));
+        }
+        [Test] public void DamagedMissionsAreMadeAgain()
+        {
+            var d = new SaveData { MissionDay = 3000, MissionNeed = new[] { 0, 5, 5 }, MissionKind = new[] { 0, 1, 2 } }; var p = new Progress(d); Assert.AreEqual(0, d.MissionDay); Assert.IsFalse(p.Missions.AnyToCollect); p.Missions.Refresh(3000); Assert.AreEqual(0, d.Coins); Assert.Greater(d.MissionNeed[0], 0);
+            d = new SaveData { MissionDay = 3000, MissionNeed = new[] { 5, 5, 5 }, MissionKind = new[] { 0, 99, 2 } }; d.Fix(); Assert.AreEqual(0, d.MissionDay);
+        }
         [Test] public void OldSavesGetMissions() { var d = new SaveData { MissionKind = null, MissionPaid = new bool[1], MissionDay = 9 }; d.Fix(); var p = new Progress(d); p.Missions.Refresh(3000); Assert.AreEqual(3000, d.MissionDay); Assert.AreEqual(3, d.MissionPaid.Length); }
     }
 }
