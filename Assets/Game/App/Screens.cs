@@ -12,7 +12,7 @@ namespace BallGame
     {
         const float NA = float.NaN;
         Game _g; UIDocument _doc; PanelSettings _panel; VisualElement _root, _toastBox; Action _back; Vector2Int _size; Rect _safe; Action _again;
-        Label _coins, _time, _hudCoins; VisualElement _bar, _hint, _powers, _drag; int _finger = -1; Vector2 _last; float _barW; int _shopTab, _shopBall, _shownCoins = -1, _shownTime = -1, _shownPower = -1;
+        Label _coins, _time, _hudCoins; VisualElement _bar, _hint, _powers, _drag; int _finger = -1; Vector2 _last; float _barW; int _shopTab, _shopBall = -1, _page, _shownCoins = -1, _shownTime = -1, _shownPower = -1;
         SaveData D => _g.Data;
 
         public void Setup(Game g)
@@ -26,11 +26,14 @@ namespace BallGame
         }
         void Update() { if (_size.x == Screen.width && _size.y == Screen.height && _safe == Screen.safeArea) return; Fit(); _again?.Invoke(); }
         public void Back() => _back?.Invoke();
+        VisualElement _block;
+        /// <summary>Lies over everything and swallows taps while an ad opens.</summary>
+        public void Block(bool on) { _block?.RemoveFromHierarchy(); _block = null; if (on) (_root.parent ?? _root).Add(_block = new VisualElement().Fill()); }
 
         /// <summary>Clears the screen and returns the area inside the safe edges, at most 430 wide.</summary>
         VisualElement Page(Action again, Action back, Color bg, bool dim = false)
         {
-            _again = again; _back = back; _g.LookAtShop(false); _root.Clear(); _finger = -1; _hint = _powers = null; var full = new VisualElement().Fill().Bg(dim ? new Color(.16f, .05f, .08f, .55f) : bg); if (bg.a == 0 && !dim) full.pickingMode = PickingMode.Ignore; _root.Add(full);
+            _page++; _again = again; _back = back; _g.LookAtShop(false); _root.Clear(); _finger = -1; _hint = _powers = null; var full = new VisualElement().Fill().Bg(dim ? new Color(.16f, .05f, .08f, .55f) : bg); if (bg.a == 0 && !dim) full.pickingMode = PickingMode.Ignore; _root.Add(full);
             float s = _panel.scale; var area = new VisualElement { pickingMode = PickingMode.Ignore }.At(_safe.x / s, (Screen.height - _safe.yMax) / s, (Screen.width - _safe.xMax) / s, _safe.y / s); area.style.alignItems = Align.Center; _root.Add(area);
             var page = new VisualElement { pickingMode = PickingMode.Ignore }.Size(Mathf.Min(430, _safe.width / s), -1); page.style.flexGrow = 1; area.Add(page);
             _toastBox = new VisualElement { pickingMode = PickingMode.Ignore }.At(0, _safe.height / s * .24f, 0, NA); page.Add(_toastBox); return page;
@@ -90,7 +93,7 @@ namespace BallGame
         public void Hud()
         {
             var p = Page(Hud, _g.Pause, Clear); _shownCoins = _shownTime = _shownPower = -1; _drag = new VisualElement().Fill(); _root.Insert(0, _drag);
-            _drag.RegisterCallback<PointerDownEvent>(e => { if (_finger >= 0) return; _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); }); _drag.RegisterCallback<PointerMoveEvent>(e => { if (e.pointerId != _finger) return; Vector2 q = e.position, d = q - _last; _last = q; float w = _root.resolvedStyle.width; if (w > 0) _g.Swipe(new Vector2(d.x, -d.y) / w); });
+            _drag.RegisterCallback<PointerDownEvent>(e => { if (_finger >= 0 && _drag.HasPointerCapture(_finger)) _drag.ReleasePointer(_finger); _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); }); _drag.RegisterCallback<PointerMoveEvent>(e => { if (_finger < 0 && e.pressedButtons != 0) { _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); return; } if (e.pointerId != _finger) return; Vector2 q = e.position, d = q - _last; _last = q; float w = _root.resolvedStyle.width; if (w > 0) _g.Swipe(new Vector2(d.x, -d.y) / w); });
             _drag.RegisterCallback<PointerUpEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCancelEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.pointerId == _finger) _finger = -1; });
             var lv = _g.View.Sim.Level; var top = Box(p, true).Pad(16, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.FlexStart; Square(top, "pause", _g.Pause);
             var mid = Box(top); mid.pickingMode = PickingMode.Ignore; mid.style.alignItems = Align.Center; Title(mid, lv.Kind == LevelKind.Boss ? Theme.All[lv.World].BossName : lv.Kind == LevelKind.Bonus ? "Bonus level" : "Level " + _g.Level, 22); _barW = 150; Bar(mid, _barW, out _bar).Gap(5); _time = lv.TimeLimit > 0 ? Title(mid, "", 34) : null; _hudCoins = CoinPill(top, 0);
@@ -184,7 +187,7 @@ namespace BallGame
         }
         void Shop(int tab)
         {
-            _shopTab = tab; if (tab == 0 && _shopBall == 0) _shopBall = Balls.IndexOf(D.Ball); var p = Page(() => Shop(_shopTab), _g.ShowMenu, tab == 0 ? Clear : Teal); Head(p, "Shop", _g.ShowMenu, true).Pad(20, 16); var t = Box(p, true).Pad(0, 13); string[] names = { "Balls", "Trails", "Coins" };
+            _shopTab = tab; if (_shopBall < 0) _shopBall = Balls.IndexOf(D.Ball); var p = Page(() => Shop(_shopTab), _g.ShowMenu, tab == 0 ? Clear : Teal); Head(p, "Shop", _g.ShowMenu, true).Pad(20, 16); var t = Box(p, true).Pad(0, 13); string[] names = { "Balls", "Trails", "Coins" };
             for (int i = 0; i < 3; i++) { int k = i; var b = Btn(t, i == tab ? Gold : Cream, 46, names[i], 20, () => Shop(k)).Grow(); b.style.marginLeft = b.style.marginRight = 3; }
             if (tab == 0) { ShopBalls(p); return; } var body = Box(p).Grow().Pad(10, 16); if (tab == 1) ShopTrails(body); else ShopCoins(body);
         }
@@ -215,8 +218,8 @@ namespace BallGame
         }
         void ShopCoins(VisualElement p)
         {
-            if (!_g.Store.Ready) { Pic(p, "coin", 90).Gap(40).style.alignSelf = Align.Center; Text(p, "The coin shop needs the internet and Google Play. Everything else works offline.", 18, Cream).Gap(14); return; }
-            var s = Scroll(p); void Row(string id, string name, string sub) { var b = Btn(s, Cream, 92, () => _g.Store.Buy(id, ok => { _g.Save(); if (ok) { _g.Sound.Play("coins"); Shop(2); } else Toast("Not bought"); })).Gap(10); b.style.width = Length.Percent(100); if (id != Progress.RemoveAdsId) Pic(b, "coin", 46); else Icon(b, "shield", 42, Green); var v = Box(b).Grow(); v.style.marginLeft = 12; Text(v, name, 21, Ink, true).style.unityTextAlign = TextAnchor.MiddleLeft; Text(v, sub, 14, Ink).style.unityTextAlign = TextAnchor.MiddleLeft; Text(b, _g.Store.Price(id) ?? "", 20, Ink, true); }
+            if (!_g.Store.Ready) { Pic(p, "coin", 90).Gap(40).style.alignSelf = Align.Center; Text(p, "The coin shop needs the internet and Google Play. Everything else works offline.", 18, Cream).Gap(14); p.schedule.Execute(() => { if (_g.Store.Ready) Shop(2); }).Every(500); return; }
+            var s = Scroll(p); void Row(string id, string name, string sub) { var b = Btn(s, Cream, 92, () => { int at = _page; _g.Store.Buy(id, ok => { _g.Save(); if (at != _page) return; if (ok) { _g.Sound.Play("coins"); Shop(2); } else Toast("Not bought"); }); }).Gap(10); b.style.width = Length.Percent(100); if (id != Progress.RemoveAdsId) Pic(b, "coin", 46); else Icon(b, "shield", 42, Green); var v = Box(b).Grow(); v.style.marginLeft = 12; Text(v, name, 21, Ink, true).style.unityTextAlign = TextAnchor.MiddleLeft; Text(v, sub, 14, Ink).style.unityTextAlign = TextAnchor.MiddleLeft; Text(b, _g.Store.Price(id) ?? "", 20, Ink, true); }
             if (!D.NoAds) Row(Progress.RemoveAdsId, "Remove Ads", "No ads between levels. Pay once, keep it forever."); string[] sub_ = { "Handful of coins", "Bag of coins", "Cart of coins" }; for (int i = 0; i < Progress.Packs.Length; i++) Row(Progress.Packs[i].Id, Progress.Packs[i].Coins.ToString("N0"), sub_[i]);
         }
         void Settings(Action back)
@@ -225,7 +228,7 @@ namespace BallGame
             Row("Sound", D.Sound, v => D.Sound = v); Row("Music", D.Music, v => D.Music = v); Row("Vibration", D.Vibration, v => { D.Vibration = v; if (v) Device.Buzz(40); }); if (Reminder.Possible) Row("Reminder", D.Reminder, v => { D.AskedReminder = true; D.Reminder = v; if (v) Reminder.Ask(ok => { if (ok) return; D.Reminder = false; _g.Save(); Settings(back); Toast("Turned off on this phone"); }); });
             Text(b, "Graphics quality", 18, Ink).style.unityTextAlign = TextAnchor.MiddleLeft; var q = Box(b, true).Gap(4); string[] n3 = { "Auto", "Low", "Mid", "High" }; int sel = D.AutoQuality ? 0 : D.Quality + 1; for (int i = 0; i < 4; i++) { int k = i; var e = Btn(q, sel == i ? Teal : Sand, 46, () => { D.AutoQuality = k == 0; if (k == 0) D.Detail = SpeedGuard.Start; else D.Quality = k - 1; _g.NewGuard(); _g.ApplyQuality(); _g.Save(); Settings(back); }).Grow(); e.style.marginLeft = e.style.marginRight = 3; Text(e, n3[i], 17, sel == i ? Color.white : Ink); }
             Text(b, "Swipe sensitivity", 18, Ink).Gap(12).style.unityTextAlign = TextAnchor.MiddleLeft; var w = Box(b, true).Gap(4); string[] ns = { "Slow", "Normal", "Fast" }; float[] vs = { .75f, 1f, 1.3f }; for (int i = 0; i < 3; i++) { float v = vs[i]; bool on = Mathf.Abs(D.Swipe - v) < .05f; var e = Btn(w, on ? Teal : Sand, 46, () => { D.Swipe = v; _g.Save(); Settings(back); }).Grow(); e.style.marginLeft = e.style.marginRight = 3; Text(e, ns[i], 17, on ? Color.white : Ink); }
-            if (_g.Store.Ready) Btn(b, Cream, 50, "Restore purchases", 18, () => _g.Store.Restore(ok => { _g.Save(); Toast(ok ? "Restored" : "Nothing to restore"); })).Gap(14); var two = Box(b, true).Gap(10); if (_g.Ads.PrivacyChoice) Btn(two, Cream, 50, "Ad choices", 17, _g.Ads.ShowPrivacy).Grow().style.marginRight = GameInfo.PrivacyUrl != "" ? 8 : 0; if (GameInfo.PrivacyUrl != "") Btn(two, Cream, 50, "Privacy policy", 17, () => Application.OpenURL(GameInfo.PrivacyUrl)).Grow();
+            if (_g.Store.Ready) Btn(b, Cream, 50, "Restore purchases", 18, () => _g.Store.Restore(ok => { _g.Save(); Toast(ok ? D.NoAds ? "Restored" : "Nothing to restore" : "Try again later"); })).Gap(14); var two = Box(b, true).Gap(10); if (_g.Ads.PrivacyChoice) Btn(two, Cream, 50, "Ad choices", 17, _g.Ads.ShowPrivacy).Grow().style.marginRight = GameInfo.PrivacyUrl != "" ? 8 : 0; if (GameInfo.PrivacyUrl != "") Btn(two, Cream, 50, "Privacy policy", 17, () => Application.OpenURL(GameInfo.PrivacyUrl)).Grow();
             Btn(b, Gold, 58, "Done", 24, () => back(), "check").Gap(14); Text(b, "Version " + Application.version, 13, Ink).Gap(8);
         }
     }

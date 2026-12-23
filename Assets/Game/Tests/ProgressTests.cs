@@ -35,6 +35,8 @@ namespace BallGame.Tests
             for (int i = 0; i < 7; i++) { int day = d + i * 3; Assert.IsTrue(p.DailyReady(day)); int c = p.ClaimDaily(day); Assert.AreEqual(Progress.Daily[i], c); sum += c; Assert.AreEqual(0, p.ClaimDaily(day)); Assert.AreEqual(0, p.ClaimDaily(day - 1)); }
             Assert.AreEqual(1000, sum); Assert.AreEqual(1000, p.Data.Coins); Assert.IsTrue(p.Data.Balls.Contains("goldlion")); Assert.AreEqual(50, p.ClaimDaily(d + 100));
         }
+        [Test] public void AWrongClockDoesNotLockTheDailyReward()
+        { var p = New(); Assert.AreEqual(50, p.ClaimDaily(5000)); Assert.AreEqual(0, p.ClaimDaily(2000)); Assert.AreEqual(75, p.ClaimDaily(2001)); Assert.AreEqual(0, p.ClaimDaily(2000)); Assert.AreEqual(100, p.ClaimDaily(2002)); }
         [Test] public void AdsStartAfterLevel5AndThenEvery4()
         {
             var p = New(); var at = new List<int>(); for (int n = 1; n <= 20; n++) { p.Finish(LevelBuilder.Build(n), 1, 1, 1, false); if (p.AdDue(n)) { at.Add(n); p.AdShown(); } }
@@ -42,6 +44,7 @@ namespace BallGame.Tests
         }
         [Test] public void APurchaseIsDeliveredOnce() { var p = New(); Assert.IsTrue(p.Deliver("coins_small", "o1")); Assert.IsFalse(p.Deliver("coins_small", "o1")); Assert.IsFalse(p.Deliver("coins_small", "")); Assert.IsFalse(p.Deliver("other", "o2")); Assert.AreEqual(1000, p.Data.Coins); }
         [Test] public void SkipOpensAfter4Falls() { var p = New(); for (int i = 0; i < 3; i++) p.Fell(1); Assert.IsFalse(p.Skip(1)); p.Fell(1); Assert.IsTrue(p.CanSkip(1)); Assert.IsTrue(p.Skip(1)); Assert.AreEqual(2, p.Data.Unlocked); Assert.AreEqual(0, p.Data.Stars[1]); Assert.IsFalse(p.CanSkip(1)); }
+        [Test] public void AShieldHelpsAfter3Falls() { var p = New(); p.Fell(1); p.Fell(1); Assert.IsFalse(p.NeedsShield(1)); p.Fell(1); Assert.IsTrue(p.NeedsShield(1)); p.Finish(LevelBuilder.Build(1), 1, 1, 1, false); Assert.IsFalse(p.NeedsShield(1)); }
         [Test] public void DamagedSaveIsRepaired() { var d = new SaveData { Coins = -5, Unlocked = 999, Stars = new[] { 9 }, Balls = null, Ball = "nothing", Trails = null, Trail = null, Lanterns = null, DailyIndex = -3, Swipe = 0 }; d.Fix(); Assert.AreEqual(0, d.Coins); Assert.AreEqual(100, d.Unlocked); Assert.AreEqual(101, d.Stars.Length); Assert.AreEqual("classic", d.Ball); Assert.AreEqual("none", d.Trail); Assert.AreEqual(1f, d.Swipe); Assert.That(d.DailyIndex, Is.InRange(0, 6)); }
     }
 }

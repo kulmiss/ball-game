@@ -34,6 +34,23 @@ namespace BallGame.Tests
         }
         [Test] public void BossCatchesABallThatStops() { foreach (int n in new[] { 20, 80, 100 }) { var s = New(n); s.Step(new Vector2(0, 0.01f)); Run(s, 12, Vector2.Zero); Assert.AreEqual(SimState.Fell, s.State, "level " + n); } }
         [Test] public void BonusLevelEndsWhenTimeIsUp() { var s = New(9); s.Step(new Vector2(0, 0.001f)); for (int i = 0; i < 120 * 40 && s.State == SimState.Rolling; i++) { s.Step(Vector2.Zero); s.Ball.V *= 0.9f; } Assert.AreEqual(SimState.TimeUp, s.State); }
+        [Test] public void SwipingDownAtTheStartDoesNotRollOffTheBack() { var s = New(1); Run(s, 6, new Vector2(0, -3)); Assert.AreEqual(SimState.Rolling, s.State); Assert.Greater(s.Ball.S, 0.5f); }
+        static Sim AtTheJump(int n) { var s = New(n); s.Ball.P = s.Level.At(s.Level.FinishS + 1).At(0, Sim.R); s.Ball.S = s.Level.FinishS + 1; s.Step(new Vector2(0, 0.001f)); for (int i = 0; i < 60 && s.State == SimState.Rolling; i++) s.Step(Vector2.Zero); Assert.AreEqual(SimState.Jumping, s.State); return s; }
+        [Test] public void TheFinishAlwaysEndsWithTheBallOnAPad()
+        {
+            foreach (int n in new[] { 1, 20, 63 }) for (int way = 0; way < 4; way++)
+            {
+                // Swipes hard, never swipes, stops on the ramp, or flies off to the side.
+                var s = AtTheJump(n); for (int i = 0; i < 120 * 14 && s.State == SimState.Jumping; i++) { s.Step(way == 0 ? new Vector2(0, 0.03f) : Vector2.Zero); if (way == 2) s.Ball.V *= 0.9f; if (way == 3 && s.Ball.S > s.Level.FinishS + 31) s.Ball.V += s.Level.At(s.Ball.S).R * 1.5f; }
+                Assert.AreEqual(SimState.Won, s.State, $"level {n} way {way}"); Run(s, 3, Vector2.Zero); float y = s.Level.Pads[0].F.P.Y + Sim.R; Assert.AreEqual(y, s.Ball.P.Y, 0.4f, $"level {n} way {way} is not on a pad"); Assert.GreaterOrEqual(s.Mult, 1);
+            }
+        }
+        [Test] public void AfterAContinueTheBossWaitsForTheFirstSwipe() { var s = New(20); s.Step(new Vector2(0, 0.01f)); Run(s, 12, Vector2.Zero); Assert.AreEqual(SimState.Fell, s.State); s.Continue(); Assert.IsFalse(s.BossOn); float at = s.BossS; Run(s, 3, Vector2.Zero); Assert.AreEqual(at, s.BossS); Assert.AreEqual(SimState.Ready, s.State); }
+        [Test] public void AFingerMovementIsSpreadButNotLost()
+        {
+            var s = New(1); s.Advance(1 / 60f, new Vector2(0, 0.3f)); float first = s.Ball.V.Length(); for (int i = 0; i < 15; i++) s.Advance(1 / 60f, Vector2.Zero); float all = s.Ball.V.Length();
+            var h = New(1); h.Step(new Vector2(0, 0.3f)); for (int i = 0; i < 31; i++) h.Step(Vector2.Zero); Assert.Less(first, all * 0.6f); Assert.AreEqual(h.Ball.V.Length(), all, 0.25f);
+        }
         [Test] public void FrameRateDoesNotChangeTheResult()
         {
             Vector3 At(float fps) { var s = New(1); for (int i = 0; i < 2 * fps; i++) s.Advance(1 / fps, new Vector2(0.1f, 0.8f) / fps); return s.Ball.P; }

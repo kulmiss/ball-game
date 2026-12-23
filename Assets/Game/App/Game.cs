@@ -42,23 +42,29 @@ namespace BallGame
             Sound = new GameObject("Sound").AddComponent<Sound>(); Sound.Data = Data;
             View = new GameObject("View").AddComponent<GameView>(); View.Cam = cam; View.Sun = sun; View.Setup();
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { _pipe = Instantiate(a); QualitySettings.renderPipeline = _pipe; }
-            ApplyQuality(); UiKit.Click = () => Sound.Play("click", 0.7f);
+            _rate = new RateGuard(Device.ScreenRate, Data.FastScreen && !Application.isEditor); ApplyQuality(); UiKit.Click = () => Sound.Play("click", 0.7f);
             _ui = new GameObject("Screens").AddComponent<Screens>(); _ui.Setup(this); _ui.Loading();
         }
         void Start() => StartCoroutine(FirstScreen());
         System.Collections.IEnumerator FirstScreen() { yield return null; yield return null; ShowMenu(); }
 
         /// <summary>Hands out a purchase once and saves. True also if this order was handled before, so that the store can close it.</summary>
-        bool GiveOrder(string product, string order) { if (order != null && Data.Orders.Contains(order)) return true; if (!Rules.Deliver(product, order)) return false; Save(); return true; }
-        public void Save() => SaveStore.Write(Data);
+        bool GiveOrder(string product, string order) => ((order != null && Data.Orders.Contains(order)) || Rules.Deliver(product, order)) && Save();   // not stored on the phone: the store keeps it open and tries again
+        public bool Save() => SaveStore.Write(Data);
         void OnApplicationPause(bool away) { if (Data == null) return; Remind(away); if (!away) return; Save(); if (Now == Mode.Playing && !_ending) Pause(); }
+        /// <summary>Something lies over the game, such as the privacy form or the phone's own menu.</summary>
+        void OnApplicationFocus(bool here) { if (!here && !Application.isEditor && Now == Mode.Playing && !_ending) Pause(); }
         void OnApplicationQuit() { if (Data != null) Save(); }
 
         /// <summary>Plans the message for tomorrow when the player leaves, and takes it back when they return.</summary>
         void Remind(bool leaving) { if (leaving && Data.Reminder) Reminder.Plan(Progress.ReminderAt(DateTime.Now), GameInfo.Title, "Your daily reward is ready. Come and collect it!"); else Reminder.Cancel(); }
-        SpeedGuard _guard; public void NewGuard() => _guard = null;
+        RateGuard _rate = new RateGuard(60, false); SpeedGuard _guard; public void NewGuard() => _guard = null;
         /// <summary>Lowers the detail during play when the phone is too slow for it.</summary>
-        void WatchSpeed() { if (!Data.AutoQuality || Robot != null) return; _guard ??= new SpeedGuard(Data.Detail); if (_guard.Frame(Time.unscaledDeltaTime)) { Data.Detail = _guard.Detail; ApplyQuality(); Debug.Log("[Speed] detail " + Data.Detail); } }
+        void WatchSpeed()
+        {
+            if (Robot != null) return; if (_rate.Frame(Time.unscaledDeltaTime)) { Data.FastScreen = false; Application.targetFrameRate = 60; _guard?.Rest(); } if (_rate.Target > 60 || !Data.AutoQuality) return;
+            _guard ??= new SpeedGuard(Data.Detail); if (_guard.Frame(Time.unscaledDeltaTime)) { Data.Detail = _guard.Detail; ApplyQuality(); Debug.Log("[Speed] detail " + Data.Detail); }
+        }
         public void ApplyQuality()
         {
             // Low, medium and high are steps 1, 3 and 4 of the automatic detail.
@@ -72,7 +78,7 @@ namespace BallGame
         // ---------- moving between screens ----------
         public void ShowMenu()
         {
-            Now = Mode.Menu; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+            Now = Mode.Menu; Application.targetFrameRate = 60; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
         void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(true); return; } View.Load(level); _loadedFor = level; }
         public void Play(int level)
@@ -82,30 +88,42 @@ namespace BallGame
         System.Collections.IEnumerator LoadThenPlay()
         {
             Now = Mode.Over; yield return null; yield return null;     // lets the loading screen appear first
-            _guard?.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
+            _guard?.Rest(); _rate.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
             if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else if (Level == 1 && !Data.SeenIntro) { Data.SeenIntro = true; Save(); _ui.Intro(Begin); } else Begin();
         }
-        public void Begin() { Services.Counts.LevelStart(Level); Roll(); }
-        void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; _ui.Hud(); }
+        public void Begin() { Services.Counts.LevelStart(Level); Roll(); if (Rules.NeedsShield(Level)) { View.Sim.Shield = true; _ui.Toast("Free shield!"); } }
+        void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; Application.targetFrameRate = _rate.Target; _ui.Hud(); }
         public void Restart() { View.Sim.Restart(); View.Rig.Snap(); Begin(); }
         public void Pause() { if (Now != Mode.Playing || _ending) return; Now = Mode.Paused; _ui.Pause(); }
         public void Resume() { _swipe = Vector2.zero; Now = Mode.Playing; _ui.Hud(); }
-        public void ContinueAfterAd() => Ads.ShowReward(ok => { if (!ok) { _ui.Toast("No reward this time"); return; } View.Sim.Continue(); View.Rig.Snap(); Roll(); });
-        public void SkipAfterAd() => Ads.ShowReward(ok => { if (ok && Rules.Skip(Level)) { Services.Counts.LevelSkip(Level); Save(); Play(Level + 1); } else _ui.Toast("No reward this time"); });
-        public void DoubleCoins(Action<bool> done) => Ads.ShowReward(ok => { if (ok) { Rules.AddCoins(Reward.Coins); Save(); } done(ok); });
+        
+        // ---------- ads ----------
+        int _adNo; bool _adOpen; float _adT;
+        /// <summary>Holds all buttons until the ad is over, so that a second tap cannot start anything behind it.</summary>
+        void WithReward(Action<bool> done) { if (_adOpen) return; int no = OpenAd(); Ads.ShowReward(ok => { if (CloseAd(no)) done(ok); }); _adFail = () => done(false); if (!_adOpen) _adFail = null; }
+        void Between(Action done) { if (_adOpen) return; int no = OpenAd(); Ads.ShowBetweenLevels(() => { if (CloseAd(no)) done(); }); _adFail = _adOpen ? done : null; }
+        Action _adFail;
+        int OpenAd() { _adOpen = true; _adT = 0; _ui.Block(true); return ++_adNo; }
+        bool CloseAd(int no) { if (!_adOpen || no != _adNo) return false; _adOpen = false; _adFail = null; _ui.Block(false); return true; }
+        /// <summary>The game stands still behind a real ad. If it keeps running, the ad never came, and the player must not wait forever.</summary>
+        void WatchAd() { if (!_adOpen || !Application.isFocused || (_adT += Mathf.Min(.1f, Time.unscaledDeltaTime)) < 10) return; var go = _adFail; CloseAd(_adNo); AudioListener.pause = false; go?.Invoke(); }
+
+        public void ContinueAfterAd() => WithReward(ok => { if (!ok) { _ui.Toast("No reward this time"); return; } View.Sim.Continue(); View.Rig.Snap(); Roll(); });
+        public void SkipAfterAd() => WithReward(ok => { if (ok && Rules.Skip(Level)) { Services.Counts.LevelSkip(Level); Save(); Play(Level + 1); } else _ui.Toast("No reward this time"); });
+        public void DoubleCoins(Action<bool> done) => WithReward(ok => { if (ok) { Rules.AddCoins(Reward.Coins); Save(); } done(ok); });
         /// <summary>From the score screen: maybe an ad, then a new world, new balls, and the next level.</summary>
         public void Next()
         {
             void After()
             {
                 var steps = new Queue<Action<Action>>(); var r = Reward;
-                if (r.FinishedGame) steps.Enqueue(_ui.GameFinished); else if (r.OpenedWorld) steps.Enqueue(_ui.WorldOpen);
-                if (GameInfo.InStore && !Data.AskedReview && LevelBuilder.KindOf(Level) == LevelKind.Boss) { Data.AskedReview = true; Save(); steps.Enqueue(_ui.Rate); }
+                                if (GameInfo.InStore && !Data.AskedReview && LevelBuilder.KindOf(Level) == LevelKind.Boss) { Data.AskedReview = true; Save(); steps.Enqueue(_ui.Rate); }
                 foreach (var id in r.NewBalls) { var b = id; steps.Enqueue(d => _ui.NewBall(b, d)); }
+                if (r.FinishedGame) steps.Enqueue(_ui.GameFinished); else if (r.OpenedWorld) steps.Enqueue(_ui.WorldOpen);   // last, because its map button leaves this row
                 void Run() { if (steps.Count > 0) steps.Dequeue()(Run); else if (Level < LevelBuilder.LevelCount) Play(Level + 1); else ShowMenu(); }
                 Run();
             }
-            if (Rules.AdDue(Level)) { Rules.AdShown(); Save(); Ads.ShowBetweenLevels(After); } else After();
+            if (Rules.AdDue(Level)) { Rules.AdShown(); Save(); Between(After); } else After();
         }
 
         // ---------- every frame ----------
@@ -114,7 +132,7 @@ namespace BallGame
 
         void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) _ui.Back();
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_adOpen) _ui.Back(); WatchAd();
             var sim = View.Sim; if (sim == null) return; float dt = Time.deltaTime;
             if (Now == Mode.Menu) { View.Draw(1, dt, false); _menuT += dt; View.MenuCamera(_menuT); Sound.Roll(0, false); return; }
             if (Now == Mode.Paused || (Now == Mode.Over && !_ending)) { Sound.Roll(0, false); return; }
@@ -125,7 +143,7 @@ namespace BallGame
             if (_ending && (_endT -= dt) <= 0) { _ending = false; End(); }
         }
         /// <summary>Shows a ball of the shop in the 3D world behind the menu.</summary>
-        public void LookAtShop(bool on, int ball = 0) { if (View == null) return; View.ShopLook = on && Now == Mode.Menu; if (View.ShopLook && _shopShown != ball) { _shopShown = ball; View.SetBall(ball); } }
+        public void LookAtShop(bool on, int ball = 0) { if (View == null) return; View.ShopLook = Critters.HideGreeters = on && Now == Mode.Menu; if (View.ShopLook && _shopShown != ball) { _shopShown = ball; View.SetBall(ball); } }
         int _shopShown = -1;
         void Buzz(int ms) { if (Data.Vibration) Device.Buzz(ms); }
         void Finishing(float wait) { if (_ending) return; _ending = true; _endT = wait; }

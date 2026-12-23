@@ -23,6 +23,7 @@ namespace BallGame.Core
         public int DailyIndex, DailyClaims, LastDaily;     // LastDaily is a day number, 0 = never
         public int LevelsDone, LevelsSinceAd;
         public bool NoAds, Sound = true, Music = true, Vibration = true, Reminder, AskedReminder, SeenIntro, AskedReview;
+        public bool FastScreen = true;                      // false once the phone could not keep up with a 90 or 120 screen
         public bool AutoQuality = true; public int Detail = SpeedGuard.Start; // the game picks the detail by itself
         public int Quality = 1;                             // 0 low, 1 medium, 2 high
         public float Swipe = 1f;

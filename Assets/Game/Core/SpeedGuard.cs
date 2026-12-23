@@ -27,4 +27,20 @@ namespace BallGame.Core
             _before = mean; Detail--; _rest = .5f; return true;
         }
     }
+
+    /// <summary>
+    /// Picks how many pictures a second to show. Screens of 90 or 120 get all of them while the phone keeps up, because 60 looks uneven there.
+    /// </summary>
+    public sealed class RateGuard
+    {
+        public int Target { get; private set; } = 60; float _rest = 1.5f, _sum; int _n;
+        public RateGuard(float screen, bool allowed) { if (allowed && screen >= 80) Target = (int)(screen > 120 ? screen % 60 < 1 ? 120 : screen / 2 >= 60 ? screen / 2 : 60 : screen + .5f); }
+        public void Rest() { _rest = 1.5f; _sum = 0; _n = 0; }
+        /// <summary>Takes the time of one picture. Returns true once, when the phone turns out to be too slow and 60 is the better choice.</summary>
+        public bool Frame(float dt)
+        {
+            if (Target <= 60 || dt <= 0 || dt > .25f) return false; if (_rest > 0) { _rest -= dt; return false; }
+            _sum += dt; _n++; if (_sum < 2) return false; float mean = _sum / _n; _sum = 0; _n = 0; if (mean < 1.15f / Target) return false; Target = 60; return true;
+        }
+    }
 }

@@ -5,6 +5,12 @@ namespace BallGame
     /// <summary>Phone features: short vibrations and sharing.</summary>
     public static class Device
     {
+        /// <summary>How many pictures a second the screen can show.</summary>
+#if UNITY_2022_2_OR_NEWER
+        public static float ScreenRate => (float)Screen.currentResolution.refreshRateRatio.value;
+#else
+        public static float ScreenRate => Screen.currentResolution.refreshRate;
+#endif
 #if UNITY_ANDROID && !UNITY_EDITOR
         static AndroidJavaObject _vib; static int _sdk;
         static AndroidJavaObject Activity => UnityEngine.Android.AndroidApplication.currentActivity;

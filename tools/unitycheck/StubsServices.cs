@@ -17,12 +17,12 @@ namespace UnityEngine.Purchasing
 {
     public enum ProductType { Consumable, NonConsumable } public class ProductDefinition { public ProductDefinition(string id, ProductType t) { } public string id => ""; } public class ProductMetadata { public string localizedPriceString => ""; } public class Product { public ProductDefinition definition => null; public ProductMetadata metadata => null; public bool availableToPurchase => false; }
     public class CartItem { public Product Product => null; } public interface ICart { IReadOnlyList<CartItem> Items(); } public interface IOrderInfo { string TransactionID { get; } } public abstract class Order { public ICart CartOrdered => null; public IOrderInfo Info => null; }
-    public class PendingOrder : Order { } public class ConfirmedOrder : Order { } public class FailedOrder : Order { } public class DeferredOrder : Order { } public class Orders { public IReadOnlyList<ConfirmedOrder> ConfirmedOrders => null; } public class ProductFetchFailed { public string FailureReason => ""; } public class StoreConnectionFailureDescription { public string message => ""; }
+    public class PendingOrder : Order { } public class ConfirmedOrder : Order { } public class FailedOrder : Order { } public class DeferredOrder : Order { } public class Orders { public IReadOnlyList<ConfirmedOrder> ConfirmedOrders => null; } public class PurchasesFetchFailureDescription { } public class ProductFetchFailed { public string FailureReason => ""; } public class StoreConnectionFailureDescription { public string message => ""; }
     public static class UnityIAPServices { public static StoreController StoreController() => null; }
     public class StoreController
     {
 #pragma warning disable 67
-        public event Action<PendingOrder> OnPurchasePending; public event Action<FailedOrder> OnPurchaseFailed; public event Action<DeferredOrder> OnPurchaseDeferred; public event Action<List<Product>> OnProductsFetched; public event Action<ProductFetchFailed> OnProductsFetchFailed; public event Action<Orders> OnPurchasesFetched; public event Action<StoreConnectionFailureDescription> OnStoreDisconnected;
+        public event Action<PendingOrder> OnPurchasePending; public event Action<FailedOrder> OnPurchaseFailed; public event Action<DeferredOrder> OnPurchaseDeferred; public event Action<List<Product>> OnProductsFetched; public event Action<ProductFetchFailed> OnProductsFetchFailed; public event Action<Orders> OnPurchasesFetched; public event Action<PurchasesFetchFailureDescription> OnPurchasesFetchFailed; public event Action<StoreConnectionFailureDescription> OnStoreDisconnected;
         public Task Connect() => null; public void FetchProducts(List<ProductDefinition> l) { } public void FetchPurchases() { } public void PurchaseProduct(Product p) { } public void ConfirmPurchase(PendingOrder o) { } public Product GetProductById(string id) => null; public void RestoreTransactions(Action<bool, string> a) { }
     }
 }

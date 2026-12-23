@@ -55,6 +55,8 @@ namespace BallGame.Core
         public void AddCoins(int n) { if (n > 0) Data.Coins = (int)Math.Min(int.MaxValue / 2L, (long)Data.Coins + n); }
 
         public void Fell(int level) => Data.Fails[level]++;
+        /// <summary>After three falls the next tries start with a shield.</summary>
+        public bool NeedsShield(int level) => Data.Fails[level] >= 3;
         public bool CanSkip(int level) => Data.Fails[level] >= SkipAfterFalls && level < LevelBuilder.LevelCount && Data.Unlocked == level;
         /// <summary>Opens the next level without stars or coins.</summary>
         public bool Skip(int level) { if (!CanSkip(level)) return false; Data.Fails[level] = 0; Open(level + 1); return true; }
@@ -93,7 +95,11 @@ namespace BallGame.Core
         /// <summary>A day number in the player's own time zone.</summary>
         public static int DayOf(DateTime local) => (int)(local.Date - new DateTime(2020, 1, 1)).TotalDays + 1;
         /// <summary>True once per day. Setting the clock back does not give a second reward.</summary>
-        public bool DailyReady(int today) => Data.LastDaily == 0 || today > Data.LastDaily;
+        public bool DailyReady(int today)
+        {
+            // Collected while the clock was set to a later date: count from today, or the reward would stay locked until then.
+            if (Data.LastDaily > today + 1) Data.LastDaily = today; return Data.LastDaily == 0 || today > Data.LastDaily;
+        }
         public int ClaimDaily(int today, List<string> fresh = null)
         {
             if (!DailyReady(today)) return 0; int c = Daily[Data.DailyIndex]; Data.LastDaily = today; Data.DailyIndex = (Data.DailyIndex + 1) % 7; Data.DailyClaims++; AddCoins(c); Award(fresh); return c;
