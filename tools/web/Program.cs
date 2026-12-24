@@ -22,8 +22,8 @@ public static partial class Api
     [JSExport] public static int ModelIndex(string name) => ModelBank.Index(name);
     [JSExport] public static string Load(int n)
     {
-        lv = LevelBuilder.Build(n); race = null; sim = new Sim(lv); wm = new WorldMesh(lv); cam.Snap(true); bot = null; var t = Theme.All[lv.World]; var sb = new StringBuilder();
-        sb.Append($"{{\"n\":{n},\"world\":{lv.World},\"name\":\"{t.Name}\",\"kind\":{(int)lv.Kind},\"boss\":\"{t.BossName}\",\"track\":{wm.Track.Count},\"scenery\":{wm.Scenery.Count},\"fog\":{t.Fog},\"fs\":{t.FogStart},\"fe\":{t.FogEnd},\"sun\":{t.SunLight},\"amb\":{t.Ambient},\"top\":{t.SkyTop},\"low\":{t.SkyLow},\"sy\":{t.SunYaw},\"sp\":{t.SunPitch},\"limit\":{lv.TimeLimit},\"coins\":[");
+        lv = LevelBuilder.Build(n); race = null; sim = new Sim(lv); wm = new WorldMesh(lv); cam.Snap(true); bot = null; var t = Theme.For(lv); sim.Ground = wm.LandAt; sim.Water = wm.WaterAt; sim.PushOut = wm.PushOut; var sb = new StringBuilder();
+        sb.Append($"{{\"n\":{n},\"world\":{lv.World},\"name\":\"{t.Name}\",\"kind\":{(int)lv.Kind},\"boss\":\"{t.BossName}\",\"track\":{wm.Track.Count},\"scenery\":{wm.Scenery.Count},\"fog\":{t.Fog},\"fs\":{t.FogStart},\"fe\":{t.FogEnd},\"sun\":{t.SunLight},\"amb\":{t.Ambient},\"top\":{t.SkyTop},\"low\":{t.SkyLow},\"sy\":{t.SunYaw},\"sp\":{t.SunPitch},\"limit\":{lv.TimeLimit},\"title\":\"{lv.Title}\",\"say\":\"{lv.Say}\",\"goal\":{(int)lv.Goal},\"need\":{lv.Need},\"finish\":{lv.FinishS:0},\"key\":\"{t.Key}\",\"rain\":{(t.Rain ? 1 : 0)},\"flies\":{(t.Flies ? 1 : 0)},\"coins\":[");
         sb.Append(string.Join(",", lv.Coins.Select(c => FormattableString.Invariant($"{c.P.X:0.##},{c.P.Y:0.##},{c.P.Z:0.##}")))); sb.Append("],\"powers\":[");
         sb.Append(string.Join(",", lv.Powers.Select(c => FormattableString.Invariant($"{c.P.X:0.##},{c.P.Y:0.##},{c.P.Z:0.##},{(int)c.Kind}")))); sb.Append("],\"lantern\":[");
         if (lv.Lantern is Vector3 l) sb.Append(FormattableString.Invariant($"{l.X:0.##},{l.Y:0.##},{l.Z:0.##}")); sb.Append("]}"); return sb.ToString();
@@ -40,7 +40,7 @@ public static partial class Api
     [JSExport] public static byte[] TrackMesh(int i) => Pack(wm.Track[i]);
     [JSExport] public static byte[] SceneryMesh(int i) => Pack(wm.Scenery[i]);
     [JSExport] public static byte[] PartMesh(int id, int v) => Pack(Props.For((MeshId)id, v));
-    [JSExport] public static byte[] NamedMesh(string k) => Pack(k switch { "coin" => Props.CoinMesh(), "p0" => Props.PowerMesh(PowerKind.Magnet), "p1" => Props.PowerMesh(PowerKind.Shield), "p2" => Props.PowerMesh(PowerKind.Boost), "lantern" => Props.LanternPiece(), _ when k.StartsWith("house") => Props.House(int.Parse(k[5..])), _ when k.StartsWith("tower") => Props.Tower(int.Parse(k[5..])), _ when k.StartsWith("map") => MapArt.Island(int.Parse(k[3..])), _ => WorldMesh.Backdrop(int.Parse(k)) });
+    [JSExport] public static byte[] NamedMesh(string k) => Pack(k switch { "coin" => Props.CoinMesh(), "p0" => Props.PowerMesh(PowerKind.Magnet), "p1" => Props.PowerMesh(PowerKind.Shield), "p2" => Props.PowerMesh(PowerKind.Boost), "lantern" => Props.LanternPiece(), _ when k.StartsWith("house") => Props.House(int.Parse(k[5..])), _ when k.StartsWith("tower") => Props.Tower(int.Parse(k[5..])), _ when k.StartsWith("map") => MapArt.Island(int.Parse(k[3..])), _ => WorldMesh.Backdrop(Theme.For(lv), lv.World) });
     [JSExport] public static byte[] BallTexture(int b, int w, int h) => Balls.Texture(b, w, h);
     [JSExport] public static byte[] BallExtra(int b) { var m = new MeshData(); Balls.All[b].Extra?.Invoke(m); return Pack(m); }
     [JSExport] public static string BallInfo() => string.Join(";", Balls.All.Select(b => b.Name + "," + b.Shine.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + b.Glow.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -57,7 +57,7 @@ public static partial class Api
         var ms = new MemoryStream(); var w = new BinaryWriter(ms); void V(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
         V(p); w.Write(sim.Spin.X); w.Write(sim.Spin.Y); w.Write(sim.Spin.Z); w.Write(sim.Spin.W); V(cam.Pos); V(cam.Look); w.Write(cam.Fov);
         var g = lv.At(sim.Ball.S); w.Write(sim.Ball.Grounded ? 1f : 0f); w.Write((float)sim.State); w.Write(sim.Progress); w.Write((float)sim.CoinsTaken); w.Write((float)lv.Coins.Count); w.Write((float)sim.Mult); w.Write(sim.TimeLeft); w.Write(sim.MagnetT); w.Write(sim.BoostT); w.Write(sim.Shield ? 1f : 0f); w.Write(sim.Time); w.Write(sim.Ball.V.Length());
-        w.Write((float)sim.Stars); w.Write(sim.GotLantern ? 1f : 0f); V(cam.UpDir); w.Write((float)sim.Events.Count); foreach (var e in sim.Events) { w.Write((float)e.Kind); w.Write(e.Amount); cam.On(e); } sim.Events.Clear();
+        w.Write((float)sim.Stars); w.Write(sim.GotLantern ? 1f : 0f); V(cam.UpDir); w.Write(sim.Gust); w.Write(M.Clamp01(sim.RivalS / lv.FinishS)); w.Write((float)sim.Why); w.Write((float)sim.Events.Count); foreach (var e in sim.Events) { w.Write((float)e.Kind); w.Write(e.Amount); cam.On(e); } sim.Events.Clear();
         w.Write((float)parts.Count); foreach (var q in parts) { w.Write((float)q.Mesh); w.Write((float)q.Variant); V(q.P); w.Write(q.Q.X); w.Write(q.Q.Y); w.Write(q.Q.Z); w.Write(q.Q.W); V(q.Scale); w.Write(q.Solid ? 1f : 0f); }
         return ms.ToArray();
     }

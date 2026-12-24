@@ -3,7 +3,13 @@ using System.Numerics;
 namespace BallGame.Core
 {
     public enum ShapeKind { Sphere, Capsule, Box }
-    public enum Touch { Hazard, Floor, Bumper }
+    public enum Touch { Hazard, Floor, Bumper,
+        /// <summary>Throws the ball into the air.</summary>
+        Launch,
+        /// <summary>Makes the ball fast. It is only a place, not a solid.</summary>
+        Dash,
+        /// <summary>Loose things that fly away when the ball hits them.</summary>
+        Loose }
 
     /// <summary>A moving solid. Capsules lie along their local X axis.</summary>
     public struct Shape

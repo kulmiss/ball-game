@@ -85,6 +85,32 @@ namespace BallGame.Core
                 }
                 case MeshId.Rhino: Rhino(m); break;
                 case MeshId.Balloon: Balloon(m, v); break;
+                case MeshId.Spring:
+                    // A drum skin on a low frame. Two arrows show the way.
+                    m.Skin(Surf.Planks).Push().Move(0, .02f, 0).Box(2, .1f, 2.3f, 0x8A4A22, 0).Pop(); m.Skin(Surf.Cloth).Push().Move(0, .11f, 0).Box(1.9f, .09f, 2.05f, 0xFFF0D0, 0).Pop(); m.Skin(Surf.Paint); for (int i = 0; i < 12; i++) m.Push().Move(-.92f + i * .167f, .165f, i % 2 == 0 ? 1.0f : -1.0f).Box(.09f, .02f, .24f, i % 4 < 2 ? Red : Teal, 0).Pop();
+                    m.Skin(Surf.Paint, MeshData.Glow); for (int i = 0; i < 2; i++) { float z = i * .62f - .5f; m.Quad(new Vector3(-.5f, .17f, z - .1f), new Vector3(0, .17f, z + .5f), new Vector3(0, .17f, z + .16f), new Vector3(-.5f, .17f, z - .44f), 0xFF7A2E); m.Quad(new Vector3(0, .17f, z + .5f), new Vector3(.5f, .17f, z - .1f), new Vector3(.5f, .17f, z - .44f), new Vector3(0, .17f, z + .16f), 0xFF7A2E); } m.Skin(Surf.Paint); break;
+                case MeshId.Dash: { int c = v == 1 ? 0xFFF3A0 : 0x28C8F0; m.Skin(Surf.Paint, MeshData.Glow); m.Quad(new Vector3(-1, 0, -.35f), new Vector3(0, 0, .55f), new Vector3(0, 0, .05f), new Vector3(-1, 0, -.85f), c); m.Quad(new Vector3(0, 0, .55f), new Vector3(1, 0, -.35f), new Vector3(1, 0, -.85f), new Vector3(0, 0, .05f), c); m.Skin(Surf.Paint); break; }
+                case MeshId.Vent: m.Skin(Surf.Rock).Lathe(new[] { new Vector2(.98f, 0), new Vector2(.86f, .1f), new Vector2(.66f, .12f), new Vector2(.6f, .03f), new Vector2(0, .03f) }, 14, (i, s) => i < 2 ? (s % 2 == 0 ? 0x9AA0A8 : 0x868D98) : i == 2 ? 0x5A6A78 : 0x3FC8E0); m.Skin(Surf.Paint); break;
+                case MeshId.Water:
+                    m.Skin(Surf.Metal).Lathe(new[] { new Vector2(.5f, 0), new Vector2(.62f, .9f), new Vector2(.5f, 2f), new Vector2(.66f, 2.9f), new Vector2(.4f, 3.5f), new Vector2(0, 3.7f) }, 12, (i, s) => (s + i) % 3 == 0 ? 0xFFFFFF : s % 2 == 0 ? 0x8FE4F6 : 0x5CC8EC); m.Skin(Surf.Paint);
+                    for (int i = 0; i < 9; i++) m.Push().Turn(0, i * 40, 0).Move(.75f + i % 3 * .16f, 2.3f + i % 4 * .42f, 0).Ball(.17f - i % 3 * .03f, i % 2 == 0 ? White : 0xA8ECFA, 6).Pop(); for (int i = 0; i < 8; i++) m.Push().Turn(0, i * 45, 0).Move(.62f, .1f, 0).Ball(.2f, White, 6).Pop(); break;
+                case MeshId.Log:
+                    // One metre long: the game stretches it.
+                    m.Skin(Surf.Planks).Push().Move(-.5f, 0, 0).Turn(0, 0, -90).Lathe(new[] { new Vector2(.55f, 0), new Vector2(.57f, .5f), new Vector2(.55f, 1) }, 14, (i, s) => s % 3 == 0 ? 0x7A4826 : 0x94592F).Pop(); for (int e = -1; e <= 1; e += 2) for (int i = 0; i < 3; i++) { float q = .55f - i * .17f, x = e * (.5f + i * .002f); int c = i % 2 == 0 ? 0xF0CF96 : 0xCF9A5A; for (int s = 0; s < 14; s++) { float a = s * M.PI / 7, b = a + M.PI / 7; var p = new Vector3(x, M.Cos(a) * q, M.Sin(a) * q); var w = new Vector3(x, M.Cos(b) * q, M.Sin(b) * q); if (e > 0) m.Face(new Vector3(x, 0, 0), p, w, c); else m.Face(new Vector3(x, 0, 0), w, p, c); } }
+                    m.Skin(Surf.Paint); for (int e = -1; e <= 1; e += 2) m.Push().Move(e * .36f, 0, 0).Turn(0, 0, 90).Move(0, -.03f, 0).Lathe(new[] { new Vector2(.555f, 0), new Vector2(.6f, .015f), new Vector2(.6f, .045f), new Vector2(.555f, .06f) }, 14, (i, s) => Red).Pop(); break;
+                case MeshId.Gate:
+                {
+                    // A tall painted shield, one by one: the game stretches it.
+                    int a = v == 0 ? Red : 0x1766C2; m.Skin(Surf.Planks).Box(1, 1, .3f, 0x7A3F1E, .02f); for (int f = -1; f <= 1; f += 2) { m.Push().Turn(0, f < 0 ? 180 : 0, 0); void El(float w, float h, float z, int c) { for (int i = 0; i < 24; i++) { float q = i * M.PI / 12, u = q + M.PI / 12; m.Face(new Vector3(0, 0, z), new Vector3(M.Cos(q) * w, M.Sin(q) * h, z), new Vector3(M.Cos(u) * w, M.Sin(u) * h, z), c); } }
+                        m.Skin(Surf.Cloth); El(.46f, .47f, .155f, Cream); El(.42f, .43f, .16f, a); El(.27f, .40f, .165f, Cream); El(.22f, .36f, .17f, 0x2A1810); El(.10f, .28f, .175f, Gold); m.Skin(Surf.Paint); m.Pop(); } break;
+                }
+                case MeshId.Pot:
+                {
+                    int a = new[] { 0xC8643A, 0xE08A4A, 0xA84E32 }[v % 3]; m.Skin(Surf.Rock).Push().Move(0, -.42f, 0).Lathe(new[] { new Vector2(0, 0), new Vector2(.22f, 0), new Vector2(.40f, .24f), new Vector2(.42f, .42f), new Vector2(.32f, .62f), new Vector2(.2f, .72f), new Vector2(.26f, .82f), new Vector2(.18f, .80f), new Vector2(0, .7f) }, 14, (i, s) => i == 2 ? (s % 2 == 0 ? Cream : 0x2A1810) : i == 3 ? Gold : i > 6 ? 0x4A2414 : a).Pop(); m.Skin(Surf.Paint); break;
+                }
+                case MeshId.Boulder:
+                    m.Skin(Surf.Rock).Ball(1, 22, (i, s) => (i * 7 + s * 3) % 5 == 0 ? 0xA85A34 : (i + s) % 3 == 0 ? 0xC97848 : 0xBA683E); for (int i = 0; i < 26; i++) { float y = 1 - (i + .5f) / 13, q = M.Sqrt(Math.Max(0, 1 - y * y)), g = i * 2.4f; m.Push().Move(M.Cos(g) * q * .9f, y * .9f, M.Sin(g) * q * .9f).Turn(i * 31, i * 57, 0).Box(.42f, .36f, .4f, i % 2 == 0 ? 0xD28A58 : 0x9C5230, .08f).Pop(); } m.Skin(Surf.Paint); break;
+                case MeshId.Rival: m.Skin(Surf.Paint).Ball(.5f, 26, (i, s) => (s / 3 & 1) == 0 ? 0x8A3CE0 : 0xC79AFF); m.Push().Move(0, -.06f, 0).Turn(0, 0, 0).Lathe(new[] { new Vector2(.497f, 0), new Vector2(.515f, .06f), new Vector2(.497f, .12f) }, 28, (i, s) => Gold).Pop(); break;
                 case MeshId.Model: m.Add(ModelBank.Get(v)); break;
             }
             return m;

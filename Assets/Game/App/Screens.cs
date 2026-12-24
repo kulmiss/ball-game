@@ -97,16 +97,21 @@ namespace BallGame
             _drag.RegisterCallback<PointerDownEvent>(e => { if (_finger >= 0 && _drag.HasPointerCapture(_finger)) _drag.ReleasePointer(_finger); _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); }); _drag.RegisterCallback<PointerMoveEvent>(e => { if (_finger < 0 && e.pressedButtons != 0) { _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); return; } if (e.pointerId != _finger) return; Vector2 q = e.position, d = q - _last; _last = q; float w = _root.resolvedStyle.width; if (w > 0) _g.Swipe(new Vector2(d.x, -d.y) / w); });
             _drag.RegisterCallback<PointerUpEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCancelEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.pointerId == _finger) _finger = -1; });
             var lv = _g.View.Sim.Level; var top = Box(p, true).Pad(16, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.FlexStart; Square(top, "pause", _g.Pause);
-            var mid = Box(top); mid.pickingMode = PickingMode.Ignore; mid.style.alignItems = Align.Center; Title(mid, lv.Kind == LevelKind.Boss ? Theme.All[lv.World].BossName : lv.Kind == LevelKind.Bonus ? "Bonus level" : "Level " + _g.Level, 22); _barW = 150; Bar(mid, _barW, out _bar).Gap(5); _time = lv.TimeLimit > 0 ? Title(mid, "", 34) : null; _hudCoins = CoinPill(top, 0);
+            var mid = Box(top); mid.pickingMode = PickingMode.Ignore; mid.style.alignItems = Align.Center; Title(mid, lv.Kind == LevelKind.Boss ? Theme.All[lv.World].BossName : lv.Kind == LevelKind.Bonus ? "Bonus level" : "Level " + _g.Level, 22); if (lv.Title != "" && lv.Kind != LevelKind.Boss) Text(mid, lv.Title, 14, Cream, true); _barW = 150; var bar = Bar(mid, _barW, out _bar).Gap(5); _rival = null; if (lv.Goal == Goal.Rival) { _rival = Box(bar).Size(10, 10).Round(5).Bg(Purple); _rival.style.position = Position.Absolute; _rival.style.top = 0; } _time = lv.TimeLimit > 0 ? Title(mid, "", 34) : null; _hudCoins = CoinPill(top, 0);
             _powers = Box(p, true); _powers.pickingMode = PickingMode.Ignore; _powers.style.justifyContent = Justify.Center;
+            if (_g.View.Sim.State == SimState.Ready && lv.Title != "") { _goal = Box(p).At(20, 150, 20, NA); _goal.pickingMode = PickingMode.Ignore; _goal.style.alignItems = Align.Center; Title(_goal, lv.Title, 40).Arrive(0, -40); Title(_goal, GoalText(lv), 21).Gap(6); }
             if (_g.View.Sim.State == SimState.Ready) { _hint = Box(p).At(0, NA, 0, 8); _hint.pickingMode = PickingMode.Ignore; _hint.style.alignItems = Align.Center; Icon(_hint, "hand", 42, Cream); Title(_hint, lv.Kind == LevelKind.Bonus ? "Grab all you can" : _g.Level <= 2 ? "Swipe up to roll" : "Swipe to start", 28); float t = 0; var h = _hint[0]; h.schedule.Execute(x => { t += x.deltaTime / 1000f; h.style.translate = new Translate(0, -10 * Mathf.Repeat(t, 1.2f), 0); }).Every(16); }
         }
+        /// <summary>What to do in this level, in one line.</summary>
+        static string GoalText(LevelData lv) => lv.Goal == Goal.Coins ? "Collect " + lv.Need + " coins before the finish" : lv.Goal == Goal.Clock ? "Finish in " + Mathf.RoundToInt(lv.TimeLimit) + " seconds" : lv.Say;
+        VisualElement _goal, _rival;
         void Lift(int id) { if (id != _finger) return; if (_drag.HasPointerCapture(id)) _drag.ReleasePointer(id); _finger = -1; }
         public void TickHud(Sim s)
         {
             if (_hint != null) _hint.style.opacity = _g.View.Rig.Arriving ? 0 : 1; // not in front of the ball while the camera flies in
-            if (_hint != null && s.State != SimState.Ready) { _hint.RemoveFromHierarchy(); _hint = null; if (_g.Level == 1) Toast("Steer with swipes"); }
-            _bar.style.width = (_barW - 6) * s.Progress; if (s.CoinsTaken != _shownCoins) { _shownCoins = s.CoinsTaken; _hudCoins.text = _shownCoins.ToString(); }
+            if (_hint != null && s.State != SimState.Ready) { _hint.RemoveFromHierarchy(); _hint = null; _goal?.RemoveFromHierarchy(); _goal = null; if (_g.Level == 1) Toast("Steer with swipes"); }
+            if (_rival != null) _rival.style.left = (_barW - 16) * Mathf.Clamp01(s.RivalS / s.Level.FinishS);
+            _bar.style.width = (_barW - 6) * s.Progress; if (s.CoinsTaken != _shownCoins) { _shownCoins = s.CoinsTaken; _hudCoins.text = s.Level.Need > 0 ? _shownCoins + "/" + s.Level.Need : _shownCoins.ToString(); }
             if (_time != null) { int t = Mathf.CeilToInt(s.TimeLeft); if (t != _shownTime) { _shownTime = t; _time.text = "0:" + t.ToString("00"); } }
             int m = (s.MagnetT > 0 ? 1 : 0) | (s.Shield ? 2 : 0) | (s.BoostT > 0 ? 4 : 0); if (m == _shownPower) return; _shownPower = m; _powers.Clear(); string[] n = { "magnet", "shield", "boost" }; Color[] c = { Red, Blue, Gold };
             for (int i = 0; i < 3; i++) if ((m >> i & 1) == 1) { var b = Box(_powers).Size(44, 44).Round(22).Bg(c[i]).Border(3, Ink).Center(); b.style.marginLeft = b.style.marginRight = 4; Icon(b, n[i], 24, i == 2 ? Ink : Color.white); }
@@ -116,16 +121,17 @@ namespace BallGame
             var c = Column(Page(Pause, _g.Resume, Clear, true)); Title(c, "Paused", 44); int n = _g.Level; Text(c, "Level " + n + ", " + Theme.All[LevelBuilder.WorldOf(n)].Name, 18, Cream).Gap(4); PopIn(Card(c, out var b).Gap(16));
             Btn(b, Gold, 64, "Resume", 28, _g.Resume, "play"); Btn(b, Cream, 56, "Restart", 22, _g.Restart, "restart").Gap(12); Btn(b, Cream, 56, "Settings", 22, () => Settings(Pause), "gear").Gap(12); Btn(b, Cream, 56, "Quit to menu", 22, _g.ShowMenu, "home").Gap(12);
         }
-        static string FallWord(Sim s) => s.Chase && s.Ball.S < s.BossS + 4 ? "Caught!" : s.Level.World == 1 ? "Splash!" : "Oops!";
+        static string FallWord(Sim s) => s.Why == Lost.Caught ? "Caught!" : s.Why == Lost.Time ? "Time is up!" : s.Why == Lost.Rival ? "The rival won!" : s.Why == Lost.Coins ? "Too few coins!" : s.Level.World == 1 ? "Splash!" : "Oops!";
+        static string FallLine(Sim s) => s.Why == Lost.Coins ? "You have " + s.CoinsTaken + " of " + s.Level.Need + ". Look for more on the way." : "You got " + Mathf.RoundToInt(s.Progress * 100) + "% of the way";
         public void Fall(Sim s)
         {
-            var c = Column(Page(() => Fall(s), _g.ShowMenu, Clear, true)); Title(c, FallWord(s), 50); Text(c, "You got " + Mathf.RoundToInt(s.Progress * 100) + "% of the way", 20, Cream).Gap(4); PopIn(Card(c, out var b).Gap(18));
-            bool ad = !s.UsedContinue && _g.Ads.RewardReady && s.Progress > .08f; if (ad) Btn(b, Green, 68, "Continue here", 24, _g.ContinueAfterAd, "video", "Watch an ad. Once per level."); Btn(b, Gold, 62, ad ? "Restart for free" : "Try again", 25, _g.Restart, "restart").Gap(ad ? 12 : 0); Btn(b, Cream, 54, "Quit to menu", 20, _g.ShowMenu, "home").Gap(12);
+            var c = Column(Page(() => Fall(s), _g.ShowMenu, Clear, true)); Title(c, FallWord(s), s.Why > Lost.Caught ? 42 : 50); Text(c, FallLine(s), 20, Cream).Gap(4); PopIn(Card(c, out var b).Gap(18));
+            bool ad = s.CanContinue && _g.Ads.RewardReady && s.Progress > .08f; if (ad) Btn(b, Green, 68, "Continue here", 24, _g.ContinueAfterAd, "video", "Watch an ad. Once per level."); Btn(b, Gold, 62, ad ? "Restart for free" : "Try again", 25, _g.Restart, "restart").Gap(ad ? 12 : 0); Btn(b, Cream, 54, "Quit to menu", 20, _g.ShowMenu, "home").Gap(12);
         }
         public void Skip(Sim s)
         {
             var c = Column(Page(() => Skip(s), _g.ShowMenu, Clear, true)); Title(c, "Tough level?", 42); PopIn(Card(c, out var b).Gap(18)); bool ad = _g.Ads.RewardReady;
-            Text(b, "You have tried this one " + D.Fails[_g.Level] + " times. Keep going" + (ad ? ", or skip it and come back later." : ". You are getting closer."), 17, Ink); if (ad && !s.UsedContinue && s.Progress > .08f) Btn(b, Green, 64, "Continue here", 22, _g.ContinueAfterAd, "video", "Watch an ad. Once per level.").Gap(14);
+            Text(b, "You have tried this one " + D.Fails[_g.Level] + " times. Keep going" + (ad ? ", or skip it and come back later." : ". You are getting closer."), 17, Ink); if (ad && s.CanContinue && s.Progress > .08f) Btn(b, Green, 64, "Continue here", 22, _g.ContinueAfterAd, "video", "Watch an ad. Once per level.").Gap(14);
             Btn(b, Gold, 62, "Try again", 25, _g.Restart, "restart").Gap(12); if (ad) Btn(b, Cream, 64, "Skip this level", 20, _g.SkipAfterAd, "video", "Watch an ad. No stars earned.").Gap(12); Btn(b, Cream, 54, "Quit to menu", 20, _g.ShowMenu, "home").Gap(12);
         }
         public void Win(Sim s) => Win(s, false);

@@ -46,7 +46,7 @@ namespace BallGame.Core
                 for (int i = 0; i < 90 && !_try.Ball.Grounded && _try.State == SimState.Rolling; i++) _try.Step(Steer(_try, x, v));
                 if (_try.State == SimState.Fell || !_try.Ball.Grounded) return -900;
             }
-            return (_try.Ball.S - s0) + (_try.CoinsTaken - c0) * 2.5f - pen - 0.3f * M.Abs(x) - 0.4f * M.Abs(x - _bestX);
+            return (_try.Ball.S - s0) + (_try.CoinsTaken - c0) * (_lv.Need > 0 ? 5f : 2.5f) - pen - 0.3f * M.Abs(x) - 0.4f * M.Abs(x - _bestX);
         }
 
         public Vector2 Next()

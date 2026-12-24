@@ -42,6 +42,8 @@ namespace BallGame.EditorTools
         }
         static void Textures()
         {
+            // Once it has layers, the search below no longer finds this one.
+            if (AssetImporter.GetAtPath("Assets/Game/Resources/Art/surfaces.png") is TextureImporter tall) Surfaces(tall);
             foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Game/Resources/Art", "Assets/Game/Art" }))
             {
                 if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is TextureImporter t)) continue; if (t.assetPath.EndsWith("/surfaces.png")) { Surfaces(t); continue; } bool app = t.assetPath.StartsWith("Assets/Game/Art/");

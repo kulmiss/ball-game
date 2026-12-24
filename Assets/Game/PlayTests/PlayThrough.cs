@@ -35,10 +35,13 @@ namespace BallGame.PlayTests
             string ghosts = Path.Combine(Application.persistentDataPath, "ghosts"), keepGhosts = ghosts + ".test-keep"; if (Directory.Exists(ghosts) && !Directory.Exists(keepGhosts)) Directory.Move(ghosts, keepGhosts);
             try
             {
+#if UNITY_EDITOR
+                UnityEditor.ShaderUtil.allowAsyncCompilation = false;   // else the first pictures show a plain blue-green while Unity builds the shader
+#endif
                 yield return new WaitForSeconds(1); var g = Find(); Assert.IsNotNull(g, "The game did not start"); Assert.AreEqual(Game.Mode.Menu, g.Now); yield return Shot("menu"); g.Data.Unlocked = 100; g.Data.SeenIntro = true;
                 Open("Map"); yield return new WaitForSeconds(.6f); yield return Shot("map-top"); Open("Shop", 0); yield return new WaitForSeconds(1.2f); yield return Shot("shop-balls"); System.Action none = () => { }; Open("Levels", 0); yield return new WaitForSeconds(.4f); yield return Shot("levels"); Open("Settings", none); yield return new WaitForSeconds(.5f); yield return Shot("settings"); Open("Missions"); yield return new WaitForSeconds(.5f); yield return Shot("missions"); Open("AskReminder"); yield return new WaitForSeconds(.5f); yield return Shot("reminder"); Open("Intro", none); yield return new WaitForSeconds(1.6f); yield return Shot("intro"); Open("Rate", none); yield return new WaitForSeconds(.5f); yield return Shot("rate"); g.ShowMenu(); yield return new WaitForSeconds(.6f);
                 var table = new System.Text.StringBuilder("level,ms per frame at the start (this PC, no limit),triangles at the start,most triangles,most draw calls,new memory per picture (bytes)\n");
-                foreach (int n in new[] { 1, 4, 8, 9, 20, 25, 45, 47, 65, 67, 85, 87 })
+                foreach (int n in new[] { 1, 2, 4, 5, 7, 9, 10, 12, 14, 15, 16, 20, 25, 45, 47, 65, 85 })
                 {
                     g.Play(n); float t = 0; while (g.View.Sim.Level.Number != n || g.Now == Game.Mode.Menu) { yield return null; if ((t += Time.unscaledDeltaTime) > 20) Assert.Fail("Level " + n + " did not load"); } yield return null; yield return null; if (g.Now != Game.Mode.Playing) g.Begin();
                     var sim = g.View.Sim; var bot = new AutoPilot(sim, LevelBuilder.Build(n)); float start = Time.time; bool shot = false;

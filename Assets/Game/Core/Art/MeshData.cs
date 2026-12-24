@@ -208,6 +208,7 @@ namespace BallGame.Core
             int r = (int)M.Lerp((a >> 16) & 255, (b >> 16) & 255, t), g = (int)M.Lerp((a >> 8) & 255, (b >> 8) & 255, t), l = (int)M.Lerp(a & 255, b & 255, t);
             return (r << 16) | (g << 8) | l;
         }
+        public static int Times(int a, int b) => ((a >> 16 & 255) * (b >> 16 & 255) / 255 << 16) | ((a >> 8 & 255) * (b >> 8 & 255) / 255 << 8) | ((a & 255) * (b & 255) / 255);
         public static int Dark(int c, float t = 0.25f) => Mix(c, 0x2A0C14, t);
         public static int Light(int c, float t = 0.25f) => Mix(c, 0xFFFFFF, t);
     }
