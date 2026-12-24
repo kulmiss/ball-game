@@ -42,7 +42,13 @@ namespace BallGame.Core
 
     public enum PowerKind { Magnet = 0, Shield = 1, Boost = 2 }
     public enum LevelKind { Normal, Bonus, Boss }
-    public enum BossKind { None, Rhino, Harbour, Carts, Matatu, Snowball }
+    public enum BossKind { None, Rhino, Harbour, Carts, Matatu, Snowball, Boulder }
+    /// <summary>What the player has to do besides reaching the finish.</summary>
+    public enum Goal { Finish, Clock, Coins, Rival, Escape }
+    /// <summary>Time of day and weather.</summary>
+    public enum Look { Day, Morning, Sunset, Night, Mist, Storm, Cave }
+    /// <summary>What stands beside the track.</summary>
+    public enum Place { Plain, River, Village, Canyon, Forest, Cave }
 
     public struct Coin { public Vector3 P; public float S; }
     public struct PowerUp { public Vector3 P; public float S; public PowerKind Kind; }
@@ -56,7 +62,26 @@ namespace BallGame.Core
         public int IndexInWorld;        // 1..20
         public LevelKind Kind;
         public BossKind Boss;
-        public float TimeLimit;         // bonus levels only
+        public float TimeLimit;         // bonus levels, and levels against the clock
+        public Goal Goal; public Look Look; public Place Place;
+        /// <summary>The name of the level and what to do. Empty for levels that have none of their own yet.</summary>
+        public string Title = "", Say = "";
+        /// <summary>Coins needed at the finish line.</summary>
+        public int Need;
+        /// <summary>Speed of the rival ball, and strength of the wind.</summary>
+        public float RivalPace, Wind;
+        /// <summary>Stretches that run through rock.</summary>
+        public readonly List<(float A, float B)> Tunnels = new List<(float A, float B)>();
+        /// <summary>Stretches of the guide line without any track below.</summary>
+        public List<(float A, float B)> Gaps { get { if (_gaps == null) FindGaps(); return _gaps; } } List<(float A, float B)> _gaps;
+        void FindGaps()
+        {
+            _gaps = new List<(float A, float B)>(); float from = -1; for (int s = 0; s < FinishS; s++)
+            {
+                bool on = false; foreach (var b in Ribbons) if (s >= b.S0 && s + 1 <= b.S1) { on = true; break; }
+                if (!on && from < 0) from = s; if (on && from >= 0) { _gaps.Add((from, s)); from = -1; }
+            }
+        }
         /// <summary>One frame per metre along the whole level, including over gaps.</summary>
         public readonly List<Frame> Guide = new List<Frame>();
         public readonly List<Ribbon> Ribbons = new List<Ribbon>();

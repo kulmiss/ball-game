@@ -9,7 +9,8 @@ namespace BallGame.Core
         Platform, BoatBoom, Coconuts,      // world 2
         Pusher, Handcart, Drum,            // world 3
         Tiles, Matatus, Boda,              // world 4
-        Bridge, Snowball, Lobelia          // world 5
+        Bridge, Snowball, Lobelia,         // world 5
+        Spring, Dash, Geyser, Log, Gate, Pots   // first seen in world 1
     }
 
     public enum MeshId
@@ -20,7 +21,8 @@ namespace BallGame.Core
         /// <summary>A sculpted model. The variant is its number in ModelBank.</summary>
         Model,
         /// <summary>A hot-air balloon in the sky.</summary>
-        Balloon
+        Balloon,
+        Spring, Dash, Vent, Water, Log, Gate, Pot, Boulder, Rival
     }
 
     /// <summary>One visible piece of an obstacle for this frame.</summary>
@@ -48,6 +50,8 @@ namespace BallGame.Core
         public readonly float W;
         public float Phase, Period = 3f, Side = 1f;
         public Shape[] Shapes;
+        /// <summary>Stands between two posts, which are solid.</summary>
+        public virtual bool Posts => false;
         /// <summary>Memory that must be copied when the game state is copied.</summary>
         public float[] St = new float[0];
         /// <summary>How far before and after S this obstacle is simulated.</summary>
@@ -83,6 +87,7 @@ namespace BallGame.Core
         public float Swing = 62f * M.Deg;
         public Hammer(float s, in Frame f) : base(ObstacleKind.Hammer, s, f, 1)
         { Shapes[0].Kind = ShapeKind.Capsule; Shapes[0].R = 0.75f; Shapes[0].Half = new Vector3(0.65f, 0, 0); }
+        public override bool Posts => true;
         float Angle(float t) => Swing * M.Sin((t / Period + Phase) * 2 * M.PI);
         public override void Step(float t, float dt, in Ball b)
         {
@@ -120,7 +125,7 @@ namespace BallGame.Core
     public abstract class Crossing : Obstacle
     {
         protected int N; protected float Span, Spacing, Y; protected MeshId Mesh;
-        protected Crossing(ObstacleKind k, float s, in Frame f, int n) : base(k, s, f, n) { N = n; }
+        protected Crossing(ObstacleKind k, float s, in Frame f, int n) : base(k, s, f, n + 2) { N = n; for (int i = n; i < n + 2; i++) { Shapes[i].Kind = ShapeKind.Box; Shapes[i].Touch = Touch.Floor; } }
         /// <summary>Lane direction for item i: 1 goes right, -1 goes left.</summary>
         protected virtual float Dir(int i) => Side;
         protected virtual float Z(int i) => 0;
@@ -128,7 +133,11 @@ namespace BallGame.Core
         Quaternion Face(int i) => M.Then(M.AxisAngle(Vector3.UnitY, Dir(i) * M.PI * 0.5f), F.Rot);
         protected Quaternion ShapeRot(int i) => Shapes[i].Kind == ShapeKind.Capsule ? F.Rot : Face(i);
         public override void Step(float t, float dt, in Ball b)
-        { for (int i = 0; i < N; i++) Shapes[i].Set(F.At(X(t, i), Y, Z(i)), ShapeRot(i)); }
+        {
+            for (int i = 0; i < N; i++) Shapes[i].Set(F.At(X(t, i), Y, Z(i)), ShapeRot(i));
+            // The wooden floors beside the track are solid.
+            for (int k = 0; k < 2; k++) { ref var q = ref Shapes[N + k]; q.Half = new Vector3((Span - W + 1f) * .5f, .25f, DeckLen * .5f); q.Set(F.At((k * 2 - 1) * (W + Span) * 0.5f, -0.3f, DeckZ), F.Rot); }
+        }
         public override void Parts(float t, List<Part> o)
         {
             for (int k = -1; k <= 1; k += 2)
@@ -430,6 +439,7 @@ namespace BallGame.Core
         const float H = 8f, Arm = 6.6f, Rad = 1.25f;
         public WreckingSnowball(float s, in Frame f) : base(ObstacleKind.Snowball, s, f, 1)
         { Period = 4f; Shapes[0].Kind = ShapeKind.Sphere; Shapes[0].R = Rad; }
+        public override bool Posts => true;
         float Angle(float t) => 48f * M.Deg * M.Sin((t / Period + Phase) * 2 * M.PI);
         public override void Step(float t, float dt, in Ball b)
         { float a = Angle(t); Shapes[0].Set(F.At(M.Sin(a) * Arm, H - M.Cos(a) * Arm), F.Rot); }
@@ -467,6 +477,129 @@ namespace BallGame.Core
                     var q = M.Then(M.Then(M.AxisAngle(Vector3.UnitX, -lift), M.AxisAngle(Vector3.UnitY, yaw)), F.Rot);
                     o.Add(new Part(MeshId.Leaf, p + F.U * 0.35f, q, new Vector3(1, 1, len + 0.2f)));
                 }
+            }
+        }
+    }
+
+    /// <summary>A springy drum skin across the track. It throws the ball exactly as far as the gap behind it needs.</summary>
+    public sealed class Spring : Obstacle
+    {
+        /// <summary>Speed forward and up that the ball leaves with.</summary>
+        public readonly float Out, Up;
+        public Spring(float s, in Frame f, float far, float up) : base(ObstacleKind.Spring, s, f, 1)
+        { Up = up; Out = far; St = new float[1]; Shapes[0].Kind = ShapeKind.Box; Shapes[0].Touch = Touch.Launch; Shapes[0].Half = new Vector3(W - .1f, .12f, 1.1f); }
+        public override void Step(float t, float dt, in Ball b) { if (St[0] > 0) St[0] -= dt; Shapes[0].Set(F.At(0, .06f), F.Rot); }
+        public override void OnTouch(int i, in Ball b) => St[0] = .5f;
+        public override void Parts(float t, List<Part> o)
+        { float k = St[0] > 0 ? M.Sin(St[0] / .5f * M.PI * 3) * St[0] * 1.1f : .06f * M.Sin(t * 5); o.Add(new Part(MeshId.Spring, F.P, F.Rot, new Vector3(W - .15f, 1 + k, 1))); }
+    }
+
+    /// <summary>Bright arrows on the track that make the ball fast.</summary>
+    public sealed class Dash : Obstacle
+    {
+        public Dash(float s, in Frame f) : base(ObstacleKind.Dash, s, f, 1)
+        { Shapes[0].Kind = ShapeKind.Box; Shapes[0].Touch = Touch.Dash; Shapes[0].Half = new Vector3(W * .62f, .5f, 1.6f); }
+        public override void Step(float t, float dt, in Ball b) => Shapes[0].Set(F.At(0, .3f), F.Rot);
+        public override void Parts(float t, List<Part> o)
+        { for (int i = 0; i < 3; i++) { float k = M.Frac(t * 1.6f - i / 3f); o.Add(new Part(MeshId.Dash, F.At(0, .03f, i * 1.25f - 1.25f), F.Rot, new Vector3(W * .62f, 1, 1 + .16f * (1 - k)), k < .34f ? 1 : 0)); } }
+    }
+
+    /// <summary>Hot springs in the track. They bubble first, then a column of water shoots up.</summary>
+    public sealed class Geyser : Obstacle
+    {
+        readonly float[] _x, _z; const float Warn = .38f, Up = .58f, Stay = .82f;
+        public Geyser(float s, in Frame f, int n) : base(ObstacleKind.Geyser, s, f, n)
+        {
+            _x = new float[n]; _z = new float[n]; for (int i = 0; i < n; i++)
+            { _x[i] = n == 1 ? 0 : (i / (n - 1f) * 2 - 1) * W * .56f; _z[i] = (i & 1) * 1.6f; Shapes[i].Kind = ShapeKind.Capsule; Shapes[i].R = .62f; Shapes[i].Half = new Vector3(1.5f, 0, 0); }
+        }
+        static readonly Quaternion Stand = M.AxisAngle(Vector3.UnitZ, M.PI / 2);
+        float C(float t, int i) => M.Frac(t / Period + Phase + (i & 1) * .5f);
+        public override void Step(float t, float dt, in Ball b)
+        {
+            for (int i = 0; i < Shapes.Length; i++) { float c = C(t, i); bool on = c > Up - .06f && c < Stay; Shapes[i].On = on; if (!on) Shapes[i].HasPrev = false; else Shapes[i].Set(F.At(_x[i], 1.2f, _z[i]), M.Then(Stand, F.Rot)); }
+        }
+        public override void Parts(float t, List<Part> o)
+        {
+            for (int i = 0; i < Shapes.Length; i++)
+            {
+                float c = C(t, i); var p = F.At(_x[i], 0, _z[i]); o.Add(new Part(MeshId.Vent, p, F.Rot, One)); float h = c < Warn ? 0 : c < Up - .06f ? .10f + .06f * M.Sin(t * 26) : c < Up ? M.Lerp(.15f, 1, (c - Up + .06f) / .06f) : c < Stay ? 1 + .05f * M.Sin(t * 19) : 1 - M.Smooth((c - Stay) / .1f);
+                if (h > .02f) o.Add(new Part(MeshId.Water, p, M.Then(M.AxisAngle(Vector3.UnitY, t * 5 + i), F.Rot), new Vector3(M.Lerp(.75f, 1, h), h, M.Lerp(.75f, 1, h))));
+            }
+        }
+    }
+
+    /// <summary>Tree trunks that roll towards the player. Each one leaves the other side of the track free.</summary>
+    public sealed class Logs : Obstacle
+    {
+        readonly Frame[] _path; readonly int _n; const float Range = 36f, Rad = .55f;
+        public Logs(float s, LevelData lv, int n) : base(ObstacleKind.Log, s, lv.At(s), n)
+        {
+            _n = n; Reach = Range * .5f + 8; _path = new Frame[(int)Range + 2]; for (int i = 0; i < _path.Length; i++) _path[i] = lv.At(s - Range * .5f + i);
+            for (int i = 0; i < n; i++) { Shapes[i].Kind = ShapeKind.Capsule; Shapes[i].R = Rad; Shapes[i].Half = new Vector3(W * .42f, 0, 0); }
+        }
+        float Along(float t, int i) => (1 - M.Frac(t / Period + Phase + i / (float)_n)) * Range;
+        void Pose(float t, int i, out Vector3 p, out Quaternion q, out float sc)
+        {
+            float a = Along(t, i); int k = (int)M.Clamp(a, 0, _path.Length - 1.01f); var f = Frame.Lerp(_path[k], _path[k + 1], a - k); float side = (i & 1) == 0 ? Side : -Side;
+            p = f.At(side * f.W * .46f, Rad + .1f * M.Abs(M.Sin(a * 1.3f + i))); q = M.Then(M.AxisAngle(Vector3.UnitX, a / Rad), f.Rot); sc = M.Clamp01(System.Math.Min(a, Range - a) / 2);
+        }
+        public override void Step(float t, float dt, in Ball b)
+        { for (int i = 0; i < _n; i++) { Pose(t, i, out var p, out var q, out var sc); Shapes[i].On = sc > .6f; if (!Shapes[i].On) Shapes[i].HasPrev = false; else Shapes[i].Set(p, q); } }
+        public override void Parts(float t, List<Part> o)
+        { for (int i = 0; i < _n; i++) { Pose(t, i, out var p, out var q, out var sc); if (sc > .02f) o.Add(new Part(MeshId.Log, p, q, new Vector3(W * .92f, 1, 1) * sc)); } }
+    }
+
+    /// <summary>Two big shields side by side. While one is down, the other is up, so one way is always open.</summary>
+    public sealed class ShieldGate : Obstacle
+    {
+        public ShieldGate(float s, in Frame f) : base(ObstacleKind.Gate, s, f, 2)
+        { for (int i = 0; i < 2; i++) { Shapes[i].Kind = ShapeKind.Box; Shapes[i].Half = new Vector3(W * .49f, 1.1f, .22f); } }
+        public override bool Posts => true;
+        float Down(float t, int i) { float c = M.Frac(t / Period + Phase + i * .5f); return c < .42f ? 1 : c < .5f ? 1 - M.Smooth((c - .42f) / .08f) : c < .92f ? 0 : M.Smooth((c - .92f) / .08f); }
+        Vector3 Pos(float t, int i) => F.At((i * 2 - 1) * W * .5f, M.Lerp(3.9f, 1.15f, Down(t, i)));
+        public override void Step(float t, float dt, in Ball b) { for (int i = 0; i < 2; i++) Shapes[i].Set(Pos(t, i), F.Rot); }
+        public override void Parts(float t, List<Part> o) { Gantry(5.6f, o); for (int i = 0; i < 2; i++) o.Add(new Part(MeshId.Gate, Pos(t, i), F.Rot, new Vector3(W * .98f, 2.2f, 1), i)); }
+    }
+
+    /// <summary>Clay pots in a stack. They do no harm: the ball crashes through and they fly, bounce and tumble.</summary>
+    public sealed class Pots : Obstacle
+    {
+        const int K = 11; const float Rad = .42f; readonly Vector3[] _home;
+        public Pots(float s, in Frame f, int wide) : base(ObstacleKind.Pots, s, f, wide * (wide + 1) / 2)
+        {
+            _home = new Vector3[Shapes.Length]; int n = 0; for (int row = 0; row < wide; row++) for (int i = 0; i < wide - row; i++) _home[n++] = f.At((i - (wide - row - 1) * .5f) * .92f, Rad + row * .8f);
+            St = new float[Shapes.Length * K]; for (int i = 0; i < Shapes.Length; i++) { Shapes[i].Kind = ShapeKind.Sphere; Shapes[i].R = Rad; Shapes[i].Touch = Touch.Loose; } Reach = 22;
+        }
+        // For each pot: moving or not, place, speed, turn axis and angle.
+        Vector3 At(int i, int k) => new Vector3(St[i * K + k], St[i * K + k + 1], St[i * K + k + 2]);
+        void Put(int i, int k, Vector3 v) { St[i * K + k] = v.X; St[i * K + k + 1] = v.Y; St[i * K + k + 2] = v.Z; }
+        void Go(int i, Vector3 v) { if (St[i * K] > 0) return; St[i * K] = 1; Put(i, 1, _home[i]); Put(i, 4, v); }
+        public override void OnTouch(int i, in Ball b)
+        {
+            if (St[i * K] > 0) return; float v = b.V.Length(); for (int j = 0; j < Shapes.Length; j++)
+            {
+                // The whole stack gives way. The nearer a pot is, the harder it is thrown.
+                var d = _home[j] - b.P; float near = M.Clamp01(1.5f - d.Length() * .32f); Go(j, b.V * (.35f + .75f * near) + M.Norm(d + F.U * .6f) * (v * .30f * near + 1.2f));
+            }
+        }
+        public override void Step(float t, float dt, in Ball b)
+        {
+            for (int i = 0; i < Shapes.Length; i++)
+            {
+                bool loose = St[i * K] > 0; Shapes[i].On = !loose; if (!loose) { Shapes[i].Set(_home[i], F.Rot); continue; } if (St[i * K] > 4) continue; St[i * K] += dt;
+                Vector3 p = At(i, 1), v = At(i, 4); v.Y -= 24 * dt; p += v * dt; var l = p - F.P; float h = Vector3.Dot(l, F.U), x = M.Abs(Vector3.Dot(l, F.R)), z = Vector3.Dot(l, F.F), down = Vector3.Dot(v, F.U);
+                if (h < Rad && h > -.3f && x < F.W && z > -8 && z < 16 && down < 0) { p += F.U * (Rad - h); v -= F.U * (down * 1.42f); v *= .84f; }   // bounces on the track, then rolls out
+                for (int j = 0; j < i; j++) if (St[j * K] > 0) { var d = p - At(j, 1); float q = d.LengthSquared(); if (q < 4 * Rad * Rad && q > 1e-4f) { var n = d / M.Sqrt(q); float w = Vector3.Dot(v - At(j, 4), n); if (w < 0) { v -= n * (w * .8f); Put(j, 4, At(j, 4) + n * (w * .8f)); } } }
+                Put(i, 1, p); Put(i, 4, v); Put(i, 7, new Vector3(v.Z, 0, -v.X)); St[i * K + 10] += v.Length() * dt * 1.6f;
+            }
+        }
+        public override void Parts(float t, List<Part> o)
+        {
+            for (int i = 0; i < Shapes.Length; i++)
+            {
+                if (St[i * K] > 3.9f) continue; bool loose = St[i * K] > 0; var ax = At(i, 7); var q = loose && ax.LengthSquared() > .01f ? M.Then(F.Rot, M.AxisAngle(M.Norm(ax), St[i * K + 10])) : F.Rot;
+                o.Add(new Part(MeshId.Pot, loose ? At(i, 1) : _home[i], q, One * M.Clamp01((3.9f - St[i * K]) * 2), i % 3));
             }
         }
     }

@@ -5,7 +5,9 @@ using System.Numerics;
 namespace BallGame.Core
 {
     public enum SimState { Ready, Rolling, Jumping, Won, Fell, TimeUp }
-    public enum Ev { Coin, Hit, Land, Fall, Checkpoint, Power, Finish, PadLand, ShieldBreak, TileCrack, Bump, Lantern, Caught, TimeUp, Near }
+    public enum Ev { Coin, Hit, Land, Fall, Checkpoint, Power, Finish, PadLand, ShieldBreak, TileCrack, Bump, Lantern, Caught, TimeUp, Near, Spring, Dash, Smash, Splash, Beaten, Short }
+    /// <summary>Why a run ended without a win.</summary>
+    public enum Lost { No, Fell, Caught, Time, Rival, Coins }
     public struct SimEvent { public Ev Kind; public Vector3 P; public float Amount; }
 
     /// <summary>All numbers that change how the ball feels.</summary>
@@ -14,7 +16,7 @@ namespace BallGame.Core
         public float Gravity = 26f;
         /// <summary>Speed gained by a swipe as long as the screen is wide.</summary>
         public float PushForward = 13f, PushBack = 19f, PushSide = 17f;
-        public float MaxSpeed = 21f, BoostSpeed = 26f, JumpSpeed = 27f;
+        public float MaxSpeed = 21f, SideSpeed = 17f, BoostSpeed = 26f, JumpSpeed = 27f;
         /// <summary>Seconds for sideways and forward speed to fade.</summary>
         public float SideFade = 0.42f, RollFade = 7.5f;
         public float AirControl = 0.45f;
@@ -50,6 +52,14 @@ namespace BallGame.Core
         public float BossS; public bool BossOn;
         public readonly List<SimEvent> Events = new List<SimEvent>();
         public bool Quiet;              // no events, used when looking ahead
+        public Lost Why;
+        /// <summary>The rival ball: where it is along the guide line and to the side.</summary>
+        public float RivalS, RivalX; float _rivalV;
+        /// <summary>The land and the water below the track. The game sets them, so that a fallen ball lands there. Water is far below zero where there is none.</summary>
+        public Func<float, float, float> Ground, Water; bool _wet;
+        /// <summary>How far a ball of a size at a place has to move to get out of a house, a trunk or a rock.</summary>
+        public Func<Vector3, float, Vector3> PushOut;
+        Vector3 _om;                    // how the ball turns
         float _jumpTime, _hitCool, _fallTime; Vector3 _ground = Vector3.UnitY;
         Vector2 _swipe, _owed; float _acc;
         public Vector3 PrevP;
@@ -57,7 +67,12 @@ namespace BallGame.Core
         public Sim(LevelData lv)
         { Level = lv; CoinGone = new bool[lv.Coins.Count]; PowerGone = new bool[lv.Powers.Count]; _near = new float[lv.Obstacles.Count]; _nearDone = new bool[lv.Obstacles.Count]; Restart(); }
 
-        public bool Chase => Level.Boss == BossKind.Rhino || Level.Boss == BossKind.Matatu || Level.Boss == BossKind.Snowball;
+        public bool Chase => Level.Boss == BossKind.Rhino || Level.Boss == BossKind.Matatu || Level.Boss == BossKind.Snowball || Level.Boss == BossKind.Boulder;
+        public bool Racing => Level.Goal == Goal.Rival;
+        /// <summary>From minus one to one: how hard the wind blows to the right. It swells, holds and dies down, then turns.</summary>
+        public float Gust { get { if (Level.Wind <= 0) return 0; float t = Time / 5.2f, c = M.Frac(t); return M.Smooth((c - .30f) / .16f) * (1 - M.Smooth((c - .80f) / .16f)) * (((int)t & 1) == 0 ? 1 : -1); } }
+        /// <summary>A run that ended with too few coins cannot go on from the last checkpoint.</summary>
+        public bool CanContinue => !UsedContinue && Why != Lost.Coins;
         public float Progress => M.Clamp01(Ball.S / Level.FinishS);
         public float TimeLeft => Level.TimeLimit > 0 ? Math.Max(0, Level.TimeLimit - PlayTime) : 0;
         public int Stars => State != SimState.Won || Level.Kind == LevelKind.Bonus ? 0 : 1 + (CoinsTaken >= Level.Coins.Count * 0.8f ? 1 : 0) + (Falls == 0 ? 1 : 0);
@@ -68,27 +83,28 @@ namespace BallGame.Core
             foreach (var o in Level.Obstacles) o.Reset();
             Time = PlayTime = 0; CoinsTaken = 0; Falls = 0; Mult = 1; UsedContinue = false; GotLantern = false; LastCheckpoint = 0; Shield = false;
             NearMisses = PowersTaken = 0; Array.Clear(_nearDone, 0, _nearDone.Length); if (!Quiet && Level.Kind != LevelKind.Bonus) Rec = new GhostRecorder();
-            PutAt(3f); BossS = -14f; BossOn = false;
+            PutAt(3f); BossS = -14f; BossOn = false; RivalS = 3; Why = Lost.No;
         }
         /// <summary>Continue after a fall from the last checkpoint. Costs the "no falls" star.</summary>
         public void Continue()
         {
             UsedContinue = true; Falls++; Rec = null;   // only a run in one go can be raced
             foreach (var o in Level.Obstacles) o.Reset();
-            float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; BossOn = false; GhostT = 1.5f;
+            float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; RivalS = s; Why = Lost.No; BossOn = false; GhostT = 1.5f;
             if (Level.TimeLimit > 0) PlayTime = Math.Min(PlayTime, Level.TimeLimit - 8);
         }
         void PutAt(float s)
         {
             var f = Level.At(s); Ball.P = f.At(0, R); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity;
-            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = 0; Array.Clear(_near, 0, _near.Length); _swipe = _owed = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = Vector3.Zero;
+            State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = 0; Array.Clear(_near, 0, _near.Length); _swipe = _owed = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = _om = Vector3.Zero; _wet = false; RivalX = RivalLane; _rivalV = 0;
         }
+        float RivalLane => Level.At(RivalS).W * .5f;
 
         public void CopyFrom(Sim o)
         {
             Feel = o.Feel; Ball = o.Ball; State = o.State; Time = o.Time; PlayTime = o.PlayTime; CoinsTaken = o.CoinsTaken; Falls = o.Falls; Mult = o.Mult;
             MagnetT = o.MagnetT; BoostT = o.BoostT; GhostT = o.GhostT; Shield = o.Shield; BossS = o.BossS; BossOn = o.BossOn; LastCheckpoint = o.LastCheckpoint;
-            _hitCool = o._hitCool; _ground = o._ground; _groundV = o._groundV; _jumpTime = o._jumpTime; _fallTime = o._fallTime; GotLantern = o.GotLantern;
+            _hitCool = o._hitCool; RivalS = o.RivalS; RivalX = o.RivalX; _rivalV = o._rivalV; _om = o._om; _ground = o._ground; _groundV = o._groundV; _jumpTime = o._jumpTime; _fallTime = o._fallTime; GotLantern = o.GotLantern;
             Array.Copy(o.CoinGone, CoinGone, CoinGone.Length); Array.Copy(o.PowerGone, PowerGone, PowerGone.Length);
             for (int i = 0; i < Level.Obstacles.Count; i++)
             {
@@ -119,7 +135,7 @@ namespace BallGame.Core
                 State = SimState.Rolling; BossOn = Chase;
             }
             if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); return; }
-            if (State == SimState.Fell) { _fallTime += Dt; if (_fallTime < 2f) { Ball.V.Y -= Feel.Gravity * Dt; Ball.P += Ball.V * Dt; } return; }
+            if (State == SimState.Fell) { _fallTime += Dt; if (_fallTime < 4f) Tumble(); return; }
             PlayTime += Dt;
             Drive(swipe); Move(); Collect(); if (!Quiet) { NearMiss(); if (State == SimState.Rolling) Rec?.Add(PlayTime, Ball.P); } Timers(); Rules();
         }
@@ -141,12 +157,13 @@ namespace BallGame.Core
             var fwd = M.Norm(f.F - n * Vector3.Dot(f.F, n)); var side = Vector3.Cross(n, fwd);
             float air = Ball.Grounded ? 1f : Feel.AirControl;
             bool jump = State == SimState.Jumping;
-            Ball.V += side * (sw.X * Feel.PushSide * air);
+            // A wild swipe cannot fling the ball away: the push gets weaker the faster it already goes that way.
+            float vs = Vector3.Dot(Ball.V, side); Ball.V += side * (sw.X * Feel.PushSide * air * M.Clamp01((Feel.SideSpeed - vs * (sw.X < 0 ? -1f : 1f)) / 5f));
             float vf = Vector3.Dot(Ball.V, fwd);
             float max = jump ? Feel.JumpSpeed : BoostT > 0 ? Feel.BoostSpeed : Feel.MaxSpeed;
             float push = sw.Y >= 0 ? sw.Y * Feel.PushForward * (jump ? 1.6f : 1f) * M.Clamp01((max - vf) / 4f) : sw.Y * Feel.PushBack * M.Clamp01((vf + 5f) / 3f);
             Ball.V += fwd * (push * air);
-            Ball.V.Y -= Feel.Gravity * Dt;
+            Ball.V.Y -= Feel.Gravity * Dt; if (Level.Wind > 0 && !jump) Ball.V += f.R * (Gust * Level.Wind * Dt);
             if (!Ball.Grounded) return;
             if (Ball.S < 1.5f && Vector3.Dot(Ball.V, fwd) < 0) Ball.V -= fwd * Vector3.Dot(Ball.V, fwd);   // nobody rolls off the back of the start
             if (BoostT > 0) Ball.V += fwd * (30f * Dt * M.Clamp01((max - vf) / 4f));
@@ -167,8 +184,41 @@ namespace BallGame.Core
             PadContacts();
             _groundV = gv;
             Ball.S = FindS(Ball.S);
-            var om = Vector3.Cross(Ball.Grounded ? _ground : Vector3.UnitY, Ball.V - _groundV) / R;
+            Turn(Ball.Grounded, _ground, _groundV);
+        }
+
+        /// <summary>The ball has weight: on the ground it needs a moment to grip, in the air it keeps turning as it did.</summary>
+        void Turn(bool grip, Vector3 n, Vector3 under)
+        {
+            if (grip) _om += (Vector3.Cross(n, Ball.V - under) / R - _om) * (1 - M.Exp(-Dt / .07f)); else _om *= 1 - .25f * Dt; var om = _om;
             float w = om.Length(); if (w > 0.01f) Spin = Quaternion.Normalize(M.AxisAngle(om / w, w * Dt) * Spin);
+        }
+
+        /// <summary>After a fall the ball lands on the ground, bounces and rolls out there, or splashes into the water.</summary>
+        void Tumble()
+        {
+            Ball.V.Y -= Feel.Gravity * Dt; Ball.P += Ball.V * Dt; bool on = false; var n = Vector3.UnitY; if (!_wet) TrackContacts(false); if (_fallTime > .02f && Ground != null)
+            {
+                float g = Ground(Ball.P.X, Ball.P.Z), w = Water != null ? Water(Ball.P.X, Ball.P.Z) : -1e9f;
+                if (w > g && Ball.P.Y < w + R * .6f)
+                {
+                    // Water: a splash, then the ball bobs up and floats.
+                    if (!_wet) { _wet = true; Say(Ev.Splash, new Vector3(Ball.P.X, w, Ball.P.Z), Ball.V.Length()); Ball.V *= .45f; }
+                    Ball.V *= M.Exp(-Dt * 2.6f); Ball.V.Y += (Feel.Gravity + (w + .05f - Ball.P.Y) * 30f) * Dt * M.Clamp01((w + R * .6f - Ball.P.Y) / .4f);
+                }
+                if (Ball.P.Y < g + R)
+                {
+                    n = M.Norm(new Vector3(Ground(Ball.P.X - .5f, Ball.P.Z) - Ground(Ball.P.X + .5f, Ball.P.Z), 1, Ground(Ball.P.X, Ball.P.Z - .5f) - Ground(Ball.P.X, Ball.P.Z + .5f))); Ball.P.Y = g + R; on = true;
+                    float vn = Vector3.Dot(Ball.V, n); if (vn < 0) { if (vn < -2.5f) { Say(Ev.Land, Ball.P, -vn); Ball.V -= n * (vn * 1.42f); Ball.V *= .86f; } else Ball.V -= n * vn; }
+                    Ball.V *= M.Exp(-Dt * 1.5f);
+                }
+            }
+            if (PushOut != null)
+            {
+                // Houses, trunks and rocks are solid too.
+                var o = PushOut(Ball.P, R); float l = o.Length(); if (l > 1e-4f) { o /= l; Ball.P += o * Math.Min(l, .12f); float vo = Vector3.Dot(Ball.V, o); if (vo < 0) { if (vo < -3) Say(Ev.Land, Ball.P, -vo); Ball.V -= o * (vo * 1.4f); } }
+            }
+            Turn(on, n, Vector3.Zero);
         }
 
         /// <summary>Follows the guide line from the last known place.</summary>
@@ -214,7 +264,7 @@ namespace BallGame.Core
                 bool past = t < 0 || t > 1; float tc = M.Clamp01(t);
                 var f = Frame.Lerp(pts[i], pts[i + 1], tc); var rel = Ball.P - f.P;
                 float x = Vector3.Dot(rel, f.R), h = Vector3.Dot(rel, f.U), ax = M.Abs(x);
-                if (h < -0.45f || h > 1.6f || ax > f.W + 1.2f) continue;
+                if (h < -1.2f || h > 1.6f || ax > f.W + 1.2f || (h < -0.45f && !past && ax <= f.W)) continue;
                 float rail = x < 0 ? M.Lerp(b.RailL[i], b.RailL[i + 1], tc) : M.Lerp(b.RailR[i], b.RailR[i + 1], tc); float sx = x < 0 ? -1 : 1;
                 if (!past && ax <= f.W)
                 {
@@ -225,8 +275,8 @@ namespace BallGame.Core
                 }
                 else
                 {
-                    // Rolling over an edge or an end of the track.
-                    var q = f.P + f.R * M.Clamp(x, -f.W, f.W); var e = Ball.P - q; float dist = e.Length();
+                    // Rolling over an edge or an end of the track. The side of the track is solid too.
+                    var q = f.P + f.R * M.Clamp(x, -f.W, f.W) + f.U * M.Clamp(h, -.7f, 0); var e = Ball.P - q; float dist = e.Length();
                     if (dist < R && dist > 1e-4f) Resolve(e / dist, R - dist, 0, true);
                 }
                 if (!past && rail > 0.05f)
@@ -243,12 +293,12 @@ namespace BallGame.Core
             var l = Level.Obstacles;
             for (int i = 0; i < l.Count; i++)
             {
-                var o = l[i]; if (M.Abs(o.S - Ball.S) > o.Reach) continue;
+                var o = l[i]; if (M.Abs(o.S - Ball.S) > o.Reach) continue; if (o.Posts && M.Abs(o.S - Ball.S) < 1.5f) PostContacts(o);
                 for (int k = 0; k < o.Shapes.Length; k++)
                 {
                     if (!o.Shapes[k].On || !o.Shapes[k].HasPrev) continue;
                     var kind = o.Shapes[k].Touch;
-                    if (kind != Touch.Floor && GhostT > 0) continue;
+                    if (kind < Touch.Launch && kind != Touch.Floor && GhostT > 0) continue;
                     if (!o.Shapes[k].Hit(Ball.P, R, out var n, out var depth, out var at)) continue;
                     var sv = o.Shapes[k].VelocityAt(at, Dt);
                     if (kind == Touch.Floor)
@@ -256,6 +306,13 @@ namespace BallGame.Core
                         if (o is BreakingTiles bt && !bt.Cracked(k)) Say(Ev.TileCrack, at);
                         o.OnTouch(k, Ball); Ball.V -= sv; Resolve(n, depth, Feel.Bounce, true); Ball.V += sv; if (n.Y > 0.6f) gv = sv; continue;
                     }
+                    if (kind == Touch.Launch)
+                    {
+                        if (_hitCool > 0 || Vector3.Dot(Ball.V, o.F.F) < -1) continue; var sp = (Spring)o; o.OnTouch(k, Ball); var fw = M.Norm(new Vector3(o.F.F.X, 0, o.F.F.Z));
+                        Ball.V = fw * sp.Out + o.F.R * (Vector3.Dot(Ball.V, o.F.R) * .5f) + Vector3.UnitY * sp.Up; Ball.Grounded = false; BoostT = 0; _hitCool = .3f; Say(Ev.Spring, at); return;
+                    }
+                    if (kind == Touch.Dash) { if (BoostT < .5f) Say(Ev.Dash, at); BoostT = Math.Max(BoostT, 1.1f); continue; }
+                    if (kind == Touch.Loose) { o.OnTouch(k, Ball); Ball.V *= .93f; Say(Ev.Smash, at, Ball.V.Length()); break; }
                     o.OnTouch(k, Ball); _nearDone[i] = true;
                     if (Shield) { Shield = false; GhostT = 1.2f; Say(Ev.ShieldBreak, at); break; }
                     // Knock the ball mostly sideways, never straight up.
@@ -272,6 +329,13 @@ namespace BallGame.Core
             }
         }
 
+        /// <summary>The two posts that carry a hammer, a snowball or a gate are solid.</summary>
+        void PostContacts(Obstacle o)
+        {
+            var d = Ball.P - o.F.P; float x = Vector3.Dot(d, o.F.R), z = Vector3.Dot(d, o.F.F), h = Vector3.Dot(d, o.F.U); if (h < -1.5f || h > 6) return; float dx = x - (x < 0 ? -1 : 1) * (o.W + .9f), l = M.Sqrt(dx * dx + z * z);
+            const float r = R + .28f; if (l < r && l > 1e-4f) Resolve((o.F.R * dx + o.F.F * z) / l, r - l, .3f, false);
+        }
+
         /// <summary>Counts an obstacle once the ball is past it, if it came very close and never touched.</summary>
         void NearMiss()
         {
@@ -282,7 +346,7 @@ namespace BallGame.Core
                 for (int k = 0; k < o.Shapes.Length; k++) if (o.Shapes[k].On && o.Shapes[k].HasPrev && o.Shapes[k].Touch == Touch.Hazard) gap = Math.Min(gap, o.Shapes[k].Gap(Ball.P, R));
                 if (gap < 0.01f || GhostT > 0) { if (gap < NearGap) _nearDone[i] = true; continue; }
                 if (gap < NearGap && Ball.V.LengthSquared() > 25f) _near[i] = 1;
-                if (_near[i] > 0 && gap > 1f && Ball.Grounded && (Ball.S > o.S + 0.8f || o.Kind == ObstacleKind.Boda)) { _nearDone[i] = true; NearMisses++; Say(Ev.Near, Ball.P, NearMisses); }
+                if (_near[i] > 0 && gap > 1f && Ball.Grounded && (Ball.S > o.S + 0.8f || o.Kind == ObstacleKind.Boda || o.Kind == ObstacleKind.Log)) { _nearDone[i] = true; NearMisses++; Say(Ev.Near, Ball.P, NearMisses); }
             }
         }
 
@@ -323,7 +387,7 @@ namespace BallGame.Core
 
         void Timers()
         {
-            if (MagnetT > 0) MagnetT -= Dt; if (BoostT > 0) BoostT -= Dt; if (GhostT > 0) GhostT -= Dt; if (_hitCool > 0) _hitCool -= Dt;
+            if (MagnetT > 0) MagnetT -= Dt; if (BoostT > 0) BoostT -= Dt; if (GhostT > 0) GhostT -= Dt; if (_hitCool > 0) _hitCool -= Dt; if (Racing) Rival();
             if (!BossOn || State != SimState.Rolling) return;
             float gap = Ball.S - BossS;
             // The boss keeps pace: quick when far behind, a bit slower when close.
@@ -331,16 +395,34 @@ namespace BallGame.Core
             BossS += v * Dt;
         }
 
+        /// <summary>The rival keeps its own pace. It waits a little when far ahead and hurries when far behind, but not near the finish.</summary>
+        void Rival()
+        {
+            float gap = RivalS - Ball.S, v = Level.RivalPace; if (State == SimState.Rolling && RivalS < Level.FinishS - 45) v *= M.Clamp(1 - gap * .018f, .72f, 1.22f); RivalS = Math.Min(RivalS + v * M.Clamp01(PlayTime / 1.2f) * Dt, Level.FinishS + 24);
+            _rivalV += ((RivalLane - RivalX) * 7 - _rivalV * 3.2f) * Dt; RivalX += _rivalV * Dt; float w = Level.At(RivalS).W - .4f; if (M.Abs(RivalX) > w) { RivalX = RivalX < 0 ? -w : w; _rivalV *= -.4f; }
+            // The two balls bump each other to the side.
+            var p = RivalAt(); var d = Ball.P - p; float l = d.Length(); if (l < 2 * R && l > 1e-3f) { var f = Level.At(RivalS); float s = Vector3.Dot(d, f.R) < 0 ? -1 : 1; Ball.V += f.R * (s * 3.2f - Vector3.Dot(Ball.V, f.R)); Ball.P += f.R * (s * (2 * R - l) * .5f); _rivalV = -s * 3.2f; if (_hitCool <= 0) { Say(Ev.Bump, (Ball.P + p) * .5f); _hitCool = .25f; } }
+        }
+        /// <summary>The middle of the rival ball. It hops over obstacles and gaps.</summary>
+        public Vector3 RivalAt()
+        {
+            float s = RivalS, h = 0; foreach (var o in Level.Obstacles) { if (o.Kind == ObstacleKind.Dash) continue; float k = M.Clamp01(1 - M.Abs(o.S - s) / 5f); h = Math.Max(h, 2.9f * k * (2 - k)); }
+            foreach (var (a, b) in Level.Gaps) if (s > a - 1 && s < b + 1) { float k = (s - a + 1) / (b - a + 2); h = Math.Max(h, Math.Min(5, (b - a) * .22f + .6f) * 4 * k * (1 - k)); }
+            return Level.At(s).At(RivalX, R + h);
+        }
+
         void Rules()
         {
             var cps = Level.Checkpoints;
             while (LastCheckpoint + 1 < cps.Count && Ball.S > cps[LastCheckpoint + 1].S && Ball.Grounded) { LastCheckpoint++; Rec?.Pass(LastCheckpoint, PlayTime); Say(Ev.Checkpoint, Ball.P, LastCheckpoint); }
+            if (State == SimState.Rolling && Racing && RivalS >= Level.FinishS && Ball.S < Level.FinishS) { Stop(Lost.Rival, Ev.Beaten); return; }
+            if (State == SimState.Rolling && Ball.S >= Level.FinishS && CoinsTaken < Level.Need) { Stop(Lost.Coins, Ev.Short); return; }
             if (State == SimState.Rolling && Ball.S >= Level.FinishS && Ball.Grounded) { State = SimState.Jumping; BossOn = false; if (!Quiet) Rec?.Finish(Level, PlayTime); Say(Ev.Finish, Ball.P); }
-            if (State == SimState.Rolling && Level.TimeLimit > 0 && PlayTime >= Level.TimeLimit) { State = SimState.TimeUp; Say(Ev.TimeUp, Ball.P); return; }
+            if (State == SimState.Rolling && Level.TimeLimit > 0 && PlayTime >= Level.TimeLimit) { Stop(Lost.Time, Ev.TimeUp); return; }
             if (BossOn && Ball.S - BossS < 1.6f)
             {
                 var f = Level.At(Ball.S); Ball.V = f.F * 9f + f.R * (6f * (((int)(Time * 10) & 1) == 0 ? 1 : -1)) + Vector3.UnitY * 9f;
-                Say(Ev.Caught, Ball.P); Lose(); return;
+                Say(Ev.Caught, Ball.P); Lose(Lost.Caught); return;
             }
             float low = Level.At(Ball.S).P.Y; low = Math.Min(low, Level.At(Ball.S + 5).P.Y) - 5f;
             if (State == SimState.Jumping)
@@ -349,18 +431,20 @@ namespace BallGame.Core
                 _jumpTime += Dt; if (Ball.P.Y >= low && _jumpTime < 12f) return;
                 var f = Level.Pads[0].F; Ball.P = PrevP = f.At(0, R); Ball.V = Vector3.Zero; Ball.S = FindS(Level.FinishS + 34f); Mult = 1; State = SimState.Won; Say(Ev.PadLand, Ball.P, 1);
             }
-            else if (Ball.P.Y < low) Lose();
+            else if (Ball.P.Y < low || (!Ball.Grounded && Ground != null && Ball.P.Y < Ground(Ball.P.X, Ball.P.Z) + R + .1f)) Lose(Lost.Fell);
         }
-        void Lose() { State = SimState.Fell; _fallTime = 0; Say(Ev.Fall, Ball.P); }
+        void Stop(Lost why, Ev e) { State = SimState.TimeUp; Why = why; BossOn = false; Say(e, Ball.P); }
+        void Lose(Lost why) { State = SimState.Fell; Why = why; _fallTime = 0; Say(Ev.Fall, Ball.P); }
 
         public void BossParts(List<Part> o)
         {
+            if (Racing && State != SimState.Won) { float a = RivalS / R; o.Add(new Part(MeshId.Rival, RivalAt(), M.Then(M.AxisAngle(Vector3.UnitX, a), Level.At(RivalS).Rot), Vector3.One)); }
             if (!Chase) return;
             float s = Math.Max(0, BossS); var f = Level.At(s); float back = Math.Min(0, BossS), hop = M.Abs(M.Sin(Time * 9f));
             var p = f.At(0, 0, back);
             if (Level.Boss == BossKind.Rhino) o.Add(new Part(MeshId.Rhino, p + f.U * (BossOn ? hop * 0.35f : 0), M.Then(M.AxisAngle(Vector3.UnitX, BossOn ? 0.08f * M.Sin(Time * 9f) : 0), f.Rot), Vector3.One));
             else if (Level.Boss == BossKind.Matatu) o.Add(new Part(MeshId.BossMatatu, p, M.Then(M.AxisAngle(Vector3.UnitY, BossOn ? 0.09f * M.Sin(Time * 5f) : 0), f.Rot), Vector3.One));
-            else o.Add(new Part(MeshId.BossSnowball, f.At(0, 2.4f, back), M.Then(M.AxisAngle(Vector3.UnitX, BossS / 2.4f), f.Rot), Vector3.One * 2.4f));
+            else o.Add(new Part(Level.Boss == BossKind.Boulder ? MeshId.Boulder : MeshId.BossSnowball, f.At(0, 2.4f, back), M.Then(M.AxisAngle(Vector3.UnitX, BossS / 2.4f), f.Rot), Vector3.One * 2.4f));
         }
     }
 }

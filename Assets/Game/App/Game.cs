@@ -179,8 +179,8 @@ namespace BallGame
                 case Ev.Hit: Sound.Play("hit"); Buzz(35); View.Burst(p, 0xFFF6E0, 12); break;
                 case Ev.Bump: Sound.Play("bump", 0.5f); break;
                 case Ev.Land: if (e.Amount > 4) { Sound.Play("land", Mathf.Clamp01(e.Amount / 14)); View.Puff(p, 12); } break;
-                case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.1f); break;
-                case Ev.Caught: Sound.Play("caught"); Buzz(90); _ui.Toast("Caught!"); Finishing(1.2f); break;
+                case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.6f); break;
+                case Ev.Caught: Sound.Play("caught"); Buzz(90); _ui.Toast("Caught!"); Finishing(1.6f); break;
                 case Ev.Near: Sound.Play("jump", .45f, 1.7f); Buzz(12); View.Burst(p, 0xFFFFFF, 10); _ui.Toast("Close! +" + Sim.CoinsPerNear); break;
                 case Ev.Checkpoint: if (Data.Ghost && _best?.Lead((int)e.Amount, View.Sim.PlayTime) is float lead && View.Sim.Rec != null) _ui.Toast(Mathf.Abs(lead) < .05f ? "Neck and neck!" : lead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).TrimStart('-') + (lead >= 0 ? " s ahead!" : " s behind")); Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
                 case Ev.Power: Sound.Play("power"); View.Burst(p, 0x5AC0F0, 16); break;
@@ -189,7 +189,13 @@ namespace BallGame
                 case Ev.Lantern: Sound.Play("lantern"); Buzz(40); View.Burst(p, 0xFFB31A, 30); _ui.Toast("Lantern piece!"); break;
                 case Ev.Finish: Sound.Play("jump"); View.Cheer(p); _ui.Toast("Swipe!"); break;
                 case Ev.PadLand: Sound.Play("win"); Buzz(50); View.Cheer(p); _ui.Toast("x" + (int)e.Amount + "!"); Finishing(2.6f); break;
-                case Ev.TimeUp: Sound.Play("win"); _ui.Toast("Time up!"); Finishing(1.4f); break;
+                case Ev.TimeUp: Sound.Play(View.Sim.Level.Kind == LevelKind.Bonus ? "win" : "fall"); _ui.Toast("Time up!"); Finishing(1.4f); break;
+                case Ev.Spring: Sound.Play("jump", .9f, 1.15f); Buzz(25); View.Puff(p, 10); View.Burst(p, 0xFF7A2E, 14); break;
+                case Ev.Dash: Sound.Play("power", .55f, 1.5f); View.Burst(p, 0x7FE8FF, 12); break;
+                case Ev.Smash: Sound.Play("crack", .9f, .8f); Buzz(20); View.Burst(p, 0xE08A4A, 12); View.Puff(p, 8); break;
+                case Ev.Splash: Sound.Play("land", .9f, .7f); View.Splash(p); break;
+                case Ev.Beaten: Sound.Play("fall"); Buzz(50); _ui.Toast("The rival won!"); Finishing(1.2f); break;
+                case Ev.Short: Sound.Play("fall"); Buzz(50); _ui.Toast("Too few coins!"); Finishing(1.2f); break;
             }
             if (View.Sim.State == SimState.Won) Finishing(2.6f);
         }

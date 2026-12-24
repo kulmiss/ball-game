@@ -7,14 +7,14 @@ namespace BallGame.Core
     /// <summary>
     /// Builds any of the 100 levels from reusable track pieces. The same number always gives the same level.
     /// </summary>
-    public sealed class LevelBuilder
+    public sealed partial class LevelBuilder
     {
         public const int LevelCount = 100, PerWorld = 20;
         const float Flat = -2.2f * M.Deg, Curb = 0.3f;
         /// <summary>Which level of each world hides the lantern piece.</summary>
         public static readonly int[] LanternIndex = { 7, 11, 13, 15, 17 };
         /// <summary>First level in which each obstacle can appear, in ObstacleKind order.</summary>
-        public static readonly int[] FirstLevel = { 3, 5, 8, 21, 24, 27, 41, 44, 47, 61, 64, 67, 81, 84, 87 };
+        public static readonly int[] FirstLevel = { 3, 5, 8, 21, 24, 27, 41, 44, 47, 61, 64, 67, 81, 84, 87, 4, 5, 11, 13, 16, 1 };
         /// <summary>Different layouts for levels where the first layout did not work well.</summary>
         static readonly Dictionary<int, uint> Reseed = LevelTuning.Seeds;
 
@@ -47,9 +47,9 @@ namespace BallGame.Core
             lv.Guide.Add(Now());
             Go(16, 0, Flat, width, true);
             Checkpoint(5);
-            if (lv.Kind == LevelKind.Bonus) BonusBody(); else if (lv.Kind == LevelKind.Boss) BossBody(); else NormalBody();
+            if (n <= WorldOne.Length) WorldOneBody(); else if (lv.Kind == LevelKind.Bonus) BonusBody(); else if (lv.Kind == LevelKind.Boss) BossBody(); else NormalBody();
             Finish();
-            PlaceCoins();
+            PlaceCoins(); if (lv.Goal == Goal.Coins) lv.Need = (int)(lv.Coins.Count * .6f);
             return lv;
         }
 
@@ -127,7 +127,7 @@ namespace BallGame.Core
         }
         void PlaceCoins()
         {
-            int want = lv.Kind == LevelKind.Bonus ? 75 : lv.Kind == LevelKind.Boss ? 40 : 22 + (int)(3.5f * lv.World);
+            int want = lv.Goal == Goal.Coins ? 40 : lv.Kind == LevelKind.Bonus ? 75 : lv.Kind == LevelKind.Boss ? 40 : 22 + (int)(3.5f * lv.World);
             int have = 0; foreach (var g in coinGroups) have += g.Count;
             float keep = Math.Min(1f, want / (float)Math.Max(1, have)), acc = 0.5f;
             foreach (var g in coinGroups)
@@ -234,6 +234,7 @@ namespace BallGame.Core
             int s; float w = width;
             switch (k)
             {
+                case ObstacleKind.Log: s = S; Go(44, Turn(1 * M.Deg), Flat, w, true, Curb, Curb); Put(new Logs(s + 22, lv, count), 6.2f); Coins(s + 8, s + 18); Coins(s + 24, s + 36); break;
                 case ObstacleKind.Platform:
                 {
                     int gap = easy ? 9 : 9 + (int)(D * 3); Go(10, 0, 0, w, true); s = S; var a = lv.Guide[S]; Go(gap, 0, 0, w, false); var b = lv.Guide[S];
@@ -274,6 +275,8 @@ namespace BallGame.Core
                             case ObstacleKind.Handcart: o = new HandcartCrossing(at, f, easy ? 1 : 2); per = 5f; break;
                             case ObstacleKind.Drum: o = new Drum(at, f, sd * (i % 2 == 0 ? 1 : -1) * w * 0.38f); break;
                             case ObstacleKind.Matatus: o = new MatatuCrossing(at, f); per = 7.5f; break;
+                            case ObstacleKind.Geyser: o = new Geyser(at, f, easy ? 2 : 3); per = 3.4f; break;
+                            case ObstacleKind.Gate: o = new ShieldGate(at, f); per = 4.2f; break;
                             case ObstacleKind.Snowball: o = new WreckingSnowball(at, f); per = 3.8f; break;
                             default: o = new Lobelia(at, f); per = 3.6f; break;
                         }

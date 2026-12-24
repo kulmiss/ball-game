@@ -35,7 +35,7 @@ namespace BallGame.Tests
             Assert.AreEqual(lv.IndexInWorld == LevelBuilder.LanternIndex[lv.World], lv.Lantern.HasValue, "lantern");
         }
         [Test] public void EveryObstacleAppearsWhenIntroduced()
-        { for (int k = 0; k < 15; k++) Assert.IsTrue(LevelBuilder.Build(LevelBuilder.FirstLevel[k]).Obstacles.Exists(o => (int)o.Kind == k), ((ObstacleKind)k).ToString()); }
+        { for (int k = 0; k < LevelBuilder.FirstLevel.Length; k++) Assert.IsTrue(LevelBuilder.Build(LevelBuilder.FirstLevel[k]).Obstacles.Exists(o => (int)o.Kind == k), ((ObstacleKind)k).ToString()); }
 
         static void LoadModels([System.Runtime.CompilerServices.CallerFilePath] string here = "")
         { if (!ModelBank.Loaded) ModelBank.Load(System.IO.File.ReadAllBytes(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(here), "../Resources/Models/models.bytes"))); }
