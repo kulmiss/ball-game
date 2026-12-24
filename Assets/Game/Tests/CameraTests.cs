@@ -8,13 +8,6 @@ namespace BallGame.Tests
     {
         const float Frame = 1 / 60f;
 
-        /// <summary>Hits and jumps slow the game down for a moment. It must always run at normal speed again.</summary>
-        [Test] public void SlowMotionEnds([Values(Ev.Hit, Ev.ShieldBreak, Ev.Caught, Ev.Finish, Ev.PadLand)] Ev kind, [Values(2f, 14f, 60f)] float amount)
-        {
-            var rig = new CameraRig(); float low = 1, pace = 1; rig.On(new SimEvent { Kind = kind, Amount = amount });
-            for (float t = 0; t < 1.6f; t += Frame) { pace = rig.Pace(Frame); low = System.Math.Min(low, pace); }
-            Assert.Less(low, .5f, "no slow motion"); Assert.Greater(pace, .98f, "still slow after 1.6 seconds");
-        }
         /// <summary>A late picture must not make the ball jump on the screen.</summary>
         [Test] public void AHiccupDoesNotMoveTheCameraOffItsPath()
         {

@@ -57,7 +57,7 @@ namespace BallGame.Core
         // These may ask for a place on a piece of track that comes after them, so they are put down when the whole track is there.
         readonly List<Action> _later = new List<Action>();
         void DashAt(float s) => _later.Add(() => lv.Obstacles.Add(new Dash(s, lv.At(s))));
-        void PotsAt(float s, float x, int wide) => _later.Add(() => { var f = lv.At(s); f.P = f.At(x, 0); lv.Obstacles.Add(new Pots(s, f, wide)); });
+        void PotsAt(float s, float x, int wide) => _later.Add(() => { var f = lv.At(s); f.P = f.At(x, 0); lv.Obstacles.Add(new Pots(s, lv, f, wide)); });
         /// <summary>Small islands of track with water or air between them.</summary>
         void Stones(int n, int len, int gap, float half, float sway = 0)
         { float w = width; for (int i = 0; i < n; i++) { Hop(gap, .8f); width = half; int s = S; Go(len, i % 2 == 0 ? sway * M.Deg : -sway * M.Deg, Flat, half, true, 0, 0); CoinRow(s + 1, S - 1, 0, 0, 2); } Hop(gap, .8f); width = w; Road(10); }

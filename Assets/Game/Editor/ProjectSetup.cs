@@ -72,7 +72,9 @@ namespace BallGame.EditorTools
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.SetScriptingBackend(and, ScriptingImplementation.IL2CPP); PlayerSettings.SetManagedStrippingLevel(and, ManagedStrippingLevel.Low);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64; PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26; PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.Android.optimizedFramePacing = true;   // shows the pictures at even times
-            PlayerSettings.SplashScreen.backgroundColor = new Color32(10, 122, 117, 255);
+            // The phone shows our own picture from the first moment until the game runs. Unity's logo would only make the start longer.
+            PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.backgroundColor = new Color32(243, 112, 58, 255);
+            { var o = Unsupported(); if (o != null) { var s = new SerializedObject(o); var pic = s.FindProperty("androidSplashScreen"); var fit = s.FindProperty("AndroidSplashScreenScale"); if (pic == null || fit == null) Debug.LogWarning("[Setup] No splash screen setting"); else { pic.objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/splash.png"); fit.intValue = 2; s.ApplyModifiedPropertiesWithoutUndo(); } } }
             // 1 = the Input System package only. Unity has no public setting for this.
             var all = Unsupported(); if (all != null) { var s = new SerializedObject(all); var p = s.FindProperty("activeInputHandler"); if (p != null && p.intValue != 1) { p.intValue = 1; s.ApplyModifiedPropertiesWithoutUndo(); Debug.Log("[Setup] Input changed. Restart Unity once."); } }
             var fg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon_fg.png"); var bg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon_bg.png"); PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Art/icon.png") }, IconKind.Any);

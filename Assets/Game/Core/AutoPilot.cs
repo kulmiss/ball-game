@@ -18,7 +18,7 @@ namespace BallGame.Core
         static readonly float[] Speeds = { 17f, 12f, 7f, 2f, -3f };
         float _bestX, _bestV = 12f;
 
-        public AutoPilot(Sim s, LevelData copy) { _me = s; _lv = copy; _try = new Sim(copy) { Quiet = true }; }
+        public AutoPilot(Sim s, LevelData copy) { _me = s; _lv = copy; copy.Thinking = true; _try = new Sim(copy) { Quiet = true }; }
 
         /// <summary>The swipe for one step that steers towards a side position and a speed.</summary>
         public static Vector2 Steer(Sim s, float x, float v)

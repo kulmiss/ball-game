@@ -137,7 +137,31 @@ def loop_noise(sec, lo, hi):
     n = int(sec*SR); f = np.fft.rfftfreq(n, 1/SR); X = np.exp(2j*np.pi*rng.random(len(f))) / (1+(f/hi)**4) * (1-1/(1+(f/lo)**4)); x = np.fft.irfft(X, n); return x/np.abs(x).max()
 
 
+VOWEL = dict(a=(850, 1300, 2700), e=(520, 1900, 2600), i=(310, 2300, 3100), o=(480, 850, 2500), u=(330, 720, 2300), m=(260, 1000, 2100))
+def voice(sec, pitch, mouth, size=1., rough=0., wobble=0., air=.05):
+    """A cartoon animal: a buzzing throat with a mouth that changes its shape. pitch and mouth are lists of (time from 0 to 1, value). A bigger animal has a longer mouth."""
+    t = t_(sec); u = t/sec; f = np.exp(np.interp(u, [p[0] for p in pitch], [np.log(p[1]) for p in pitch])); f = f*(1 + wobble*np.sin(2*np.pi*7.5*t)); grit = np.interp(t, np.arange(0, sec+.02, .006), rng.uniform(-1, 1, len(np.arange(0, sec+.02, .006)))); f = f*(1 + .10*rough*grit)
+    ph = 2*np.pi*np.cumsum(f)/SR; forms = [np.interp(u, [m[0] for m in mouth], [VOWEL[m[1]][i]/size for m in mouth]) for i in range(3)]; x = np.zeros(len(t))
+    for k in range(1, 46):
+        fk = f*k; gain = sum(g/(1 + ((fk - F)/(w*(1 + .15*i)))**2) for i, (F, g, w) in enumerate(zip(forms, (1, .7, .35), (110, 150, 220)))); x += np.sin(ph*k + k*k*.3)*(gain + .03)*k**-.45*(fk < 14000)
+    x = x/np.abs(x).max(); x = np.tanh(x*(1.4 + 2*rough))*(1 - .55*rough*(np.sin(ph*.5) > .3)); x = band(x, 70, 14000); return release(attack(x + air*band(noise(sec), 500, 5000)[:len(x)], .012), min(.07, sec*.3))
+def say(*parts):
+    """Puts voices behind each other. A number is a pause in seconds."""
+    return np.concatenate([np.zeros(int(p*SR)) if isinstance(p, (int, float)) else p for p in parts])
+
+
 FX = {
+    # What animals say when the ball bumps into them.
+    "zebra": lambda: say(voice(.20, [(0, 420), (.5, 900), (1, 760)], [(0, "i"), (1, "a")], .8, .2), .02, *[voice(.10, [(0, 640 - 60*i), (1, 430 - 45*i)], [(0, "a"), (1, "o")], .8, .35) for i in range(4)], voice(.22, [(0, 380), (1, 240)], [(0, "a"), (1, "m")], .9, .5)),
+    "zebra2": lambda: say(voice(.16, [(0, 520), (1, 980)], [(0, "u"), (1, "i")], .8), voice(.42, [(0, 960), (.3, 1050), (1, 420)], [(0, "i"), (.5, "a"), (1, "o")], .85, .25, .06)),
+    "zebra3": lambda: say(voice(.13, [(0, 300), (1, 520)], [(0, "m"), (1, "o")], .9, .4), .05, voice(.13, [(0, 340), (1, 640)], [(0, "m"), (1, "o")], .9, .4), .05, voice(.36, [(0, 500), (.35, 880), (1, 560)], [(0, "e"), (1, "a")], .85, .3, .05)),
+    "rhino": lambda: say(voice(.16, [(0, 130), (1, 95)], [(0, "u"), (1, "o")], 1.3, .8, 0, .3), .05, voice(.55, [(0, 120), (.3, 260), (1, 85)], [(0, "o"), (.4, "a"), (1, "u")], 1.25, .7, .03, .2)),
+    "elephant": lambda: say(voice(.12, [(0, 330), (1, 560)], [(0, "u"), (1, "e")], .9, .3), voice(.62, [(0, 600), (.25, 880), (.7, 820), (1, 500)], [(0, "e"), (.4, "a"), (1, "e")], .85, .45, .035, .1)),
+    "giraffe": lambda: say(voice(.62, [(0, 210), (.35, 340), (.6, 300), (1, 390)], [(0, "m"), (.4, "e"), (1, "m")], 1.05, .15, .05)),
+    "camel": lambda: say(voice(.7, [(0, 150), (.25, 240), (.6, 180), (1, 120)], [(0, "m"), (.3, "a"), (.7, "o"), (1, "m")], 1.2, .6, .08, .1)),
+    "monkey": lambda: say(*[q for i in range(3) for q in (voice(.09, [(0, 480 + 60*i), (1, 700 + 80*i)], [(0, "u"), (1, "o")], .7), .035)], voice(.13, [(0, 900), (1, 1350)], [(0, "a"), (1, "i")], .65, .2), .03, voice(.20, [(0, 1000), (.4, 1450), (1, 800)], [(0, "a"), (1, "i")], .65, .2)),
+    "gorilla": lambda: say(*[q for i in range(3) for q in (voice(.13, [(0, 150 + 25*i), (1, 210 + 30*i)], [(0, "u"), (1, "o")], 1.15, .3, 0, .15), .04)], voice(.3, [(0, 260), (1, 150)], [(0, "a"), (1, "o")], 1.15, .5)),
+    "flamingo": lambda: say(voice(.13, [(0, 420), (1, 560)], [(0, "e"), (1, "a")], .75, .5), .05, voice(.24, [(0, 560), (.3, 640), (1, 380)], [(0, "a"), (1, "e")], .75, .6)),
     "click": lambda: marimba(79, .16),
     "coin": lambda: mix(kalimba(88, .5), np.concatenate([np.zeros(int(.05*SR)), kalimba(95, .5)])),
     "coins": lambda: seq([88, 91, 95, 93, 95, 100], kalimba, .07),

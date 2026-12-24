@@ -42,6 +42,15 @@ namespace BallGame
           e.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
 #endif
           if (tint is Color c) e.style.unityBackgroundImageTintColor = c; p?.Add(e); return e; }
+        /// <summary>Lets a picture fill all of its place, even if some of it is cut off.</summary>
+        public static void Cover(VisualElement e)
+        {
+#if UNITY_2022_2_OR_NEWER
+            e.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+#else
+            e.style.unityBackgroundScaleMode = ScaleMode.ScaleAndCrop;
+#endif
+        }
         public static VisualElement Icon(VisualElement p, string n, float s, Color c) => Pic(p, "Icons/" + n, s, s, c);
 
         /// <summary>A chunky button. Fill it through the returned element.</summary>

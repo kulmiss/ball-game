@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -90,6 +91,33 @@ namespace BallGame.Core
         public readonly List<PowerUp> Powers = new List<PowerUp>();
         public readonly List<Checkpoint> Checkpoints = new List<Checkpoint>();
         public readonly List<Pad> Pads = new List<Pad>();
+        /// <summary>The land and the water below the track, if the game has set them. Water is far below zero where there is none.</summary>
+        public Func<float, float, float> Ground, Water;
+        /// <summary>A copy that only looks ahead. It leaves out what cannot change the run, such as pots that already fly.</summary>
+        public bool Thinking;
+
+        /// <summary>Finds where a small ball touches the track: the top, an edge or a rail. s is its place along the track and follows it.</summary>
+        public bool TouchTrack(Vector3 p, float r, ref float s, out Vector3 n, out float depth)
+        {
+            n = Vector3.UnitY; depth = 0; s = M.Clamp(s, 0, Guide.Count - 1.01f);
+            for (int k = 0; k < 8; k++)
+            {
+                int g = (int)M.Clamp(s, 0, Guide.Count - 2); var d = Guide[g + 1].P - Guide[g].P; float to = M.Clamp(g + Vector3.Dot(p - Guide[g].P, d) / d.LengthSquared(), 0, Guide.Count - 1.01f);
+                if ((int)to == g) { s = to; break; } s = M.Clamp(to, s - 1.5f, s + 1.5f);
+            }
+            foreach (var b in Ribbons)
+            {
+                if (s < b.S0 - 2 || s > b.S1 + 2) continue; var pts = b.Pts; int last = pts.Count - 1, i = (int)M.Clamp(s - b.S0, 0, last - 1); float t = 0;
+                for (int k = 0; k < 4; k++) { var d = pts[i + 1].P - pts[i].P; t = Vector3.Dot(p - pts[i].P, d) / d.LengthSquared(); if (t < 0 && i > 0) i--; else if (t > 1 && i < last - 1) i++; else break; }
+                float tc = M.Clamp01(t); var f = Frame.Lerp(pts[i], pts[i + 1], tc); var rel = p - f.P; float x = Vector3.Dot(rel, f.R), h = Vector3.Dot(rel, f.U), ax = M.Abs(x), side = x < 0 ? -1 : 1;
+                if (h < -1.2f || h > r + 1.5f || ax > f.W + r + .4f) continue;
+                if (t >= 0 && t <= 1 && ax <= f.W) { if (h < -.6f) continue; if (r - h > depth) { depth = r - h; n = f.U; } }
+                else { var q = f.P + f.R * M.Clamp(x, -f.W, f.W) + f.U * M.Clamp(h, -.7f, 0); var e = p - q; float l = e.Length(); if (l > 1e-4f && r - l > depth) { depth = r - l; n = e / l; } }
+                float rail = x < 0 ? M.Lerp(b.RailL[i], b.RailL[i + 1], tc) : M.Lerp(b.RailR[i], b.RailR[i + 1], tc); if (rail <= .05f || t < 0 || t > 1) continue;
+                float dx = ax - M.Clamp(ax, f.W, f.W + .35f), dy = h - M.Clamp(h, 0, rail), dd = M.Sqrt(dx * dx + dy * dy); if (dd > 1e-4f && r - dd > depth) { depth = r - dd; n = f.R * (side * dx / dd) + f.U * (dy / dd); }
+            }
+            return depth > 0;
+        }
         public Vector3? Lantern;
         public float LanternS;
         public float FinishS;

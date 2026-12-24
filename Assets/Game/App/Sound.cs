@@ -15,7 +15,11 @@ namespace BallGame
             _music = gameObject.AddComponent<AudioSource>(); _music.loop = true; _music.volume = 0; _roll = gameObject.AddComponent<AudioSource>(); _roll.loop = true; _roll.volume = 0;
         }
         AudioClip Clip(string n) { if (!_clips.TryGetValue(n, out var c)) _clips[n] = c = Resources.Load<AudioClip>("Audio/" + n); return c; }
+        /// <summary>Loads the short sounds one by one, so that none of them stops the picture when it is first heard.</summary>
+        public System.Collections.IEnumerator Ready() { foreach (var n in new[] { "click", "coin", "hit", "bump", "land", "fall", "jump", "crack", "checkpoint", "power", "shield", "win", "lantern", "caught", "coins", "roll", "zebra", "zebra2", "zebra3", "rhino", "elephant", "giraffe", "camel", "monkey", "gorilla", "flamingo" }) { Clip(n); yield return null; } }
         public void Play(string n, float vol = 1, float pitch = 1) { if (!Data.Sound) return; var c = Clip(n); if (c == null) return; var s = _fx[_next++ % _fx.Length]; s.pitch = pitch; s.PlayOneShot(c, vol); }
+        /// <summary>An animal says what it thinks of the ball. It never sounds quite the same twice.</summary>
+        public void Cry(Beast b) { string n = b.ToString().ToLowerInvariant(); if (b == Beast.Zebra) { int k = Random.Range(1, 4); if (k > 1) n += k; } Play(n, 1, Random.Range(.92f, 1.12f)); }
         /// <summary>Coins picked up quickly climb in pitch.</summary>
         public void Coin() { _coinN = Time.time - _coinT < 0.6f ? Mathf.Min(_coinN + 1, 12) : 0; _coinT = Time.time; Play("coin", 0.55f, Mathf.Pow(2, _coinN / 12f)); }
         public void Tune(string n) { if (_tune == n) return; _tune = n; var c = Clip(n); _music.clip = c; _musicVol = 0; if (c != null) _music.Play(); }

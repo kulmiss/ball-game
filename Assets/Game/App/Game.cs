@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using BallGame.Core;
 using UnityEngine;
@@ -34,19 +35,27 @@ namespace BallGame
         {
             Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null); Remind(false);
-            // In the editor ads are only pretended, so that the play test never waits for one.
-            var ads = Application.isEditor ? null : Services.MakeAds?.Invoke(); Ads = ads ?? (Debug.isDebugBuild ? new PretendAds() : (IAds)new NoAds()); if (!Application.isEditor) Store = Services.MakeStore?.Invoke(GiveOrder) ?? Store; Services.Counts = (Application.isEditor ? null : Services.MakeCounts?.Invoke()) ?? new NoCounts();
-            var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane = 0.2f;
+            Now = Mode.Over; Ads = new NoAds();
+            var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane = 0.2f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color32(243, 112, 58, 255);
             var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional;
             RenderSettings.sun = sun;
+            _ui = new GameObject("Screens").AddComponent<Screens>(); _ui.Setup(this); _ui.Splash();
             Sound = new GameObject("Sound").AddComponent<Sound>(); Sound.Data = Data;
-            View = new GameObject("View").AddComponent<GameView>(); View.Cam = cam; View.Sun = sun; View.Setup();
+            View = new GameObject("View").AddComponent<GameView>(); View.Cam = cam; View.Sun = sun;
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { _pipe = Instantiate(a); QualitySettings.renderPipeline = _pipe; }
-            NewGuard(); UiKit.Click = () => Sound.Play("click", 0.7f);
-            _ui = new GameObject("Screens").AddComponent<Screens>(); _ui.Setup(this); _ui.Loading();
+            UiKit.Click = () => Sound.Play("click", 0.7f);
         }
         void Start() => StartCoroutine(FirstScreen());
-        System.Collections.IEnumerator FirstScreen() { yield return null; yield return null; Shader.WarmupAllShaders(); yield return null; ShowMenu(); }   // shaders are made ready behind the loading screen, not during play
+        /// <summary>The splash screen shows at once. Everything else loads behind it, in small steps.</summary>
+        IEnumerator FirstScreen()
+        {
+            yield return null; yield return null; float first = Time.realtimeSinceStartup; yield return View.Setup(); NewGuard(); float set = Time.realtimeSinceStartup; _ui.Loaded(.2f);
+            yield return Prepare(Data.Unlocked, k => _ui.Loaded(.2f + .7f * k)); float level = Time.realtimeSinceStartup; View.SetBall(Balls.IndexOf(Data.Ball)); yield return View.Warm(); _ui.Loaded(1); yield return null; ShowMenu();
+            Debug.Log($"[Start] first picture {first:0.00} s, shared parts {set:0.00}, first level {level:0.00}, menu {Time.realtimeSinceStartup:0.00}"); yield return null; yield return null;
+            // Ads, shop and counting wait until the menu is there. In the editor ads are only pretended, so that the play test never waits for one.
+            var ads = Application.isEditor ? null : Services.MakeAds?.Invoke(); Ads = ads ?? (Debug.isDebugBuild ? new PretendAds() : (IAds)new NoAds()); yield return null; if (!Application.isEditor) Store = Services.MakeStore?.Invoke(GiveOrder) ?? Store; yield return null; Services.Counts = (Application.isEditor ? null : Services.MakeCounts?.Invoke()) ?? new NoCounts();
+            yield return Sound.Ready();
+        }
 
         /// <summary>Hands out a purchase once and saves. True also if this order was handled before, so that the store can close it.</summary>
         bool GiveOrder(string product, string order) => ((order != null && Data.Orders.Contains(order)) || Rules.Deliver(product, order)) && Save();   // not stored on the phone: the store keeps it open and tries again
@@ -99,19 +108,28 @@ namespace BallGame
         }
 
         // ---------- moving between screens ----------
+        bool _loading;
+        /// <summary>True while a level loads.</summary>
+        public bool Busy => _loading;
         public void ShowMenu()
         {
-            Now = Mode.Menu; Rules.Missions.Refresh(Today); View.Race(null); Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+            if (_loading) return; if (_loadedFor != Data.Unlocked) { _ui.Loading(); StartCoroutine(LoadThenMenu()); return; }
+            Now = Mode.Menu; Rules.Missions.Refresh(Today); View.Race(null); View.Sim.Restart(); View.Rig.Snap(true); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
-        void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(true); return; } View.Load(level); _loadedFor = level; }
+        IEnumerator LoadThenMenu() { yield return Prepare(Data.Unlocked, _ui.Loaded); ShowMenu(); }
+        /// <summary>Gets a level ready. Nothing is drawn or steered meanwhile.</summary>
+        IEnumerator Prepare(int level, Action<float> done)
+        {
+            Now = Mode.Over; _ending = false; if (_loadedFor == level) { View.Sim.Restart(); View.Rig.Snap(true); yield break; }
+            _loading = true; _loadedFor = -1; yield return null; yield return View.Load(level, done); _loadedFor = level; _loading = false;
+        }
         public void Play(int level)
         {
-            if (!Rules.CanPlay(level)) return; Level = level; _ui.Loading(); StartCoroutine(LoadThenPlay());
+            if (_loading || !Rules.CanPlay(level)) return; Level = level; if (_loadedFor != level) _ui.Loading(); StartCoroutine(LoadThenPlay());
         }
-        System.Collections.IEnumerator LoadThenPlay()
+        IEnumerator LoadThenPlay()
         {
-            Now = Mode.Over; yield return null; yield return null;     // lets the loading screen appear first
-            Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
+            yield return Prepare(Level, _ui.Loaded); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
             if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else if (Level == 1 && !Data.SeenIntro) { Data.SeenIntro = true; Save(); _ui.Intro(Begin); } else Begin();
         }
         public void Begin() { if (Robot == null && !Application.isEditor) { if (_guard.Target > 60 && ++_fastLevels >= 5) Data.SlowStarts = 0; if (_guard.NextLevel()) SpeedChanged(); } ReadyToRace(); Services.Counts.LevelStart(Level); Roll(); if (Rules.NeedsShield(Level)) { View.Sim.Shield = true; _ui.Toast("Free shield!"); } }
@@ -156,11 +174,11 @@ namespace BallGame
         void Update()
         {
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_adOpen) _ui.Back(); WatchAd();
-            var sim = View.Sim; if (sim == null) return; float dt = Application.isEditor ? Time.deltaTime : _clock.Next(Time.deltaTime, _guard.Target);
+            var sim = View.Sim; if (_loading || sim == null) return; float dt = Application.isEditor ? Time.deltaTime : _clock.Next(Time.deltaTime, _guard.Target);
             if (Now == Mode.Menu) { View.Draw(1, dt, false); _menuT += dt; View.MenuCamera(_menuT); Sound.Roll(0, false); return; }
             if (Now == Mode.Paused || (Now == Mode.Over && !_ending)) { Sound.Roll(0, false); return; }
             var s = _swipe * Data.Swipe; _swipe = Vector2.zero; float k = 1;
-            if (Robot == null) k = sim.Advance(dt * View.Rig.Pace(dt), new System.Numerics.Vector2(s.x, s.y)); else for (int i = 0; i < 3; i++) sim.Step(Robot());
+            if (Robot == null) k = sim.Advance(dt, new System.Numerics.Vector2(s.x, s.y)); else for (int i = 0; i < 3; i++) sim.Step(Robot());
             foreach (var e in sim.Events) { View.Rig.On(e); On(e); } sim.Events.Clear();
             View.Draw(k, dt, true); if (Now == Mode.Playing) _ui.TickHud(sim); WatchSpeed(); Sound.Roll(sim.Ball.V.Length(), sim.Ball.Grounded && sim.State == SimState.Rolling);
             if (_ending && (_endT -= dt) <= 0) { _ending = false; End(); }
@@ -188,11 +206,12 @@ namespace BallGame
                 case Ev.TileCrack: Sound.Play("crack", 0.7f); break;
                 case Ev.Lantern: Sound.Play("lantern"); Buzz(40); View.Burst(p, 0xFFB31A, 30); _ui.Toast("Lantern piece!"); break;
                 case Ev.Finish: Sound.Play("jump"); View.Cheer(p); _ui.Toast("Swipe!"); break;
-                case Ev.PadLand: Sound.Play("win"); Buzz(50); View.Cheer(p); _ui.Toast("x" + (int)e.Amount + "!"); Finishing(2.6f); break;
+                case Ev.PadLand: Sound.Play("win"); Buzz(50); View.Cheer(p); _ui.Toast("x" + (int)e.Amount + "!"); Finishing(2f); break;
                 case Ev.TimeUp: Sound.Play(View.Sim.Level.Kind == LevelKind.Bonus ? "win" : "fall"); _ui.Toast("Time up!"); Finishing(1.4f); break;
                 case Ev.Spring: Sound.Play("jump", .9f, 1.15f); Buzz(25); View.Puff(p, 10); View.Burst(p, 0xFF7A2E, 14); break;
                 case Ev.Dash: Sound.Play("power", .55f, 1.5f); View.Burst(p, 0x7FE8FF, 12); break;
                 case Ev.Smash: Sound.Play("crack", .9f, .8f); Buzz(20); View.Burst(p, 0xE08A4A, 12); View.Puff(p, 8); break;
+                case Ev.Animal: Sound.Cry((Beast)(int)e.Amount); View.Puff(p, 6); break;
                 case Ev.Splash: Sound.Play("land", .9f, .7f); View.Splash(p); break;
                 case Ev.Beaten: Sound.Play("fall"); Buzz(50); _ui.Toast("The rival won!"); Finishing(1.2f); break;
                 case Ev.Short: Sound.Play("fall"); Buzz(50); _ui.Toast("Too few coins!"); Finishing(1.2f); break;

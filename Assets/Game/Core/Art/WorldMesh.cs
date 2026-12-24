@@ -202,6 +202,12 @@ namespace BallGame.Core
         /// <summary>The ground that stops a fallen ball, and the water that catches it.</summary>
         public float LandAt(float x, float z) => lv.World == 1 ? GroundAt(x, z) - 5 : GroundAt(x, z);
         public float WaterAt(float x, float z) { if (lv.World == 1) return GroundAt(x, z); if (!Rich || !HasRiver) return -1e9f; Along(z, out var y, out var cx); return M.Abs(x - cx - River(z)) < Wide + 3 ? y + Water : -1e9f; }
+        /// <summary>The number of the animal that stands where the ball is, or minus one. Animals that walk or fly are left out.</summary>
+        public int AnimalAt(Vector3 p)
+        {
+            foreach (var c in Animals) { if (c.Habit != Habit.Graze && c.Habit != Habit.Cheer) continue; float dx = p.X - c.Home.X, dz = p.Z - c.Home.Z, r = .75f * c.Scale + .5f, h = p.Y - c.Home.Y; if (h > -1 && h < 2.6f * c.Scale && dx * dx + dz * dz < r * r) return (int)c.Kind; }
+            return -1;
+        }
         struct Solid { public Vector3 P; public float R, H; }
         readonly List<Solid> _solids = new List<Solid>();
         /// <summary>How wide a model is down where a ball can touch it, and how high it is.</summary>
@@ -678,7 +684,7 @@ namespace BallGame.Core
             var q = new Rng(4); for (int i = 0; i < 260; i++)
             {
                 float az = q.Range(0f, 6.28f), el = q.Range(.12f, 1.4f), s = q.Range(.45f, 1.35f) * (i % 9 == 0 ? 1.7f : 1); var d = new Vector3(M.Cos(el) * M.Sin(az), M.Sin(el), M.Cos(el) * M.Cos(az)); var r = M.Norm(Vector3.Cross(Vector3.UnitY, d)); var u = Vector3.Cross(d, r); var c = d * 405; int k = i % 4 == 0 ? 0xFFE9B0 : i % 4 == 1 ? 0xCFE8FF : 0xFFFFFF;
-                int v = m.Raw(c - r * s, -d, k, Vector2.Zero); m.Raw(c + u * s, -d, k, Vector2.Zero); m.Raw(c + r * s, -d, k, Vector2.Zero); m.Raw(c - u * s, -d, k, Vector2.Zero); m.T.AddRange(new[] { v, v + 1, v + 2, v, v + 2, v + 3 });
+                int v = m.V.Count; for (int j = 0; j < 8; j++) { float a = -j * M.PI / 4; m.Raw(c + (r * M.Cos(a) + u * M.Sin(a)) * (s * .8f), -d, k, Vector2.Zero); if (j > 1) m.T.AddRange(new[] { v, v + j - 1, v + j }); }
             }
         }
         /// <summary>The snowy summit where the journey ends.</summary>

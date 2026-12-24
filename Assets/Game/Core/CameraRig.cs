@@ -7,21 +7,14 @@ namespace BallGame.Core
     public sealed class CameraRig
     {
         public Vector3 Pos, Look, UpDir = Vector3.UnitY; public float Fov = 58f, Shake;
-        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _hold, _slow, _far, _pace = 1, _over; bool _set;
+        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _far, _over; bool _set;
         public float Back = 6.1f, Up = 3.7f, Ahead = 6.2f;
 
         /// <summary>Starts again right behind the ball. With intro the camera first flies in from the front.</summary>
         /// <summary>True while the camera still flies in at the start.</summary>
         public bool Arriving => _intro < .93f;
-        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = _hold = _slow = Shake = 0; _pace = 1; }
+        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = Shake = 0; }
 
-        /// <summary>How fast the game should run right now, from real time. Hits freeze it for a moment, big jumps slow it down.</summary>
-        public float Pace(float dt)
-        {
-            if (_hold > 0) { _hold -= dt; _pace = .06f; return _pace; }
-            float want = 1; if (_slow > 0) { _slow -= dt; want = .38f; }
-            return _pace = want < _pace ? want : _pace + (want - _pace) * (1 - M.Exp(-dt * 7f));
-        }
         /// <summary>How far to move towards something that itself went from a to b during this picture. Uneven pictures give the same path as even ones.</summary>
         static float Follow(float a, float b, float rate, float dt)
         { if (dt < 1e-5f) return 0; float lag = (b - a) / (rate * dt); return b - lag + (lag - a) * M.Exp(-rate * dt); }
@@ -30,13 +23,12 @@ namespace BallGame.Core
         {
             switch (e.Kind)
             {
-                case Ev.Hit: Shake = M.Clamp(.5f + e.Amount * .06f, .6f, 1.5f); _hold = M.Clamp(e.Amount * .006f, .03f, .085f); break;
+                case Ev.Hit: Shake = M.Clamp(.5f + e.Amount * .06f, .6f, 1.5f); break;
                 case Ev.Bump: Shake = Math.Max(Shake, .4f); break;
                 case Ev.Land: if (e.Amount > 4) { _dip = Math.Min(1, e.Amount / 14); Shake = Math.Max(Shake, _dip * .5f); } break;
-                case Ev.ShieldBreak: Shake = .8f; _hold = .05f; break;
-                case Ev.Caught: Shake = 1.7f; _hold = .1f; break;
-                case Ev.Finish: _slow = .55f; break;
-                case Ev.PadLand: Shake = 1.1f; _dip = 1; _hold = .06f; _slow = .5f; break;
+                case Ev.ShieldBreak: Shake = .8f; break;
+                case Ev.Caught: Shake = 1.7f; break;
+                case Ev.PadLand: Shake = Math.Max(Shake, .3f); break;
             }
         }
 
