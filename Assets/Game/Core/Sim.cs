@@ -167,6 +167,11 @@ namespace BallGame.Core
             // A slow ball still rolls down the ramp and makes the jump. Once it has landed it rolls out by itself.
             if (jump && _landed > 0) push = 0; else if (jump && Ball.Grounded && vf < 7) Ball.V += fwd * (14 * Dt);
             Ball.V += fwd * (push * air);
+            if (jump)
+            {   // The last jump always comes down on the steps: near the side the outward speed fades out softly.
+                var p = Level.Pads[0].F; float x = Vector3.Dot(Ball.P - p.P, p.R), to = x < 0 ? -1f : 1f, most = Math.Max(-3f, (3.4f - M.Abs(x)) * 5f), v = Vector3.Dot(Ball.V, p.R) * to;
+                if (v > most) Ball.V -= p.R * (to * (v - most));
+            }
             Ball.V.Y -= Feel.Gravity * Dt; if (Level.Wind > 0 && !jump) Ball.V += f.R * (Gust * Level.Wind * Dt);
             if (!Ball.Grounded) return;
             if (Ball.S < 1.5f && Vector3.Dot(Ball.V, fwd) < 0) Ball.V -= fwd * Vector3.Dot(Ball.V, fwd);   // nobody rolls off the back of the start

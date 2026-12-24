@@ -109,6 +109,16 @@ namespace BallGame.Tests
             Assert.AreEqual(SimState.Won, s.State); Assert.Less(dip, .35f, "slows down at the finish"); Assert.GreaterOrEqual(lands, 2, "no bounce"); Assert.Less(s.Ball.V.Length(), 1f); Assert.Less(time, 8);
             var pad = s.Level.Pads[s.Mult - 1]; Assert.LessOrEqual(System.Math.Abs(Vector3.Dot(s.Ball.P - pad.F.P, pad.F.F)), pad.HalfLen + .01f); TestContext.WriteLine($"start {speed}: x{s.Mult} after {time:0.0} s, {lands} bounces");
         }
+        [Test] public void AWildSwipeAtTheFinishStillLandsOnTheSteps()
+        {
+            for (int n = 1; n <= 100; n += 3) foreach (float way in new[] { -4f, -1.5f, 1.5f, 4f })
+            {
+                var s = new Sim(LevelBuilder.Build(n)); var bot = new AutoPilot(s, LevelBuilder.Build(n)); float jump = 0;
+                while (s.Time < 140 && (s.State == SimState.Ready || s.State == SimState.Rolling || s.State == SimState.Jumping))
+                { var u = bot.Next(); if (s.State == SimState.Jumping) u = new Vector2(way * Sim.Dt, 0); var p = s.Ball.P; s.Step(u); s.Events.Clear(); jump = System.Math.Max(jump, (s.Ball.P - p).Length()); }
+                Assert.AreEqual(SimState.Won, s.State, "level " + n); Assert.Less(jump, 1f, "ball was moved by hand, level " + n + " way " + way);
+            }
+        }
         [Test] public void EverySpringLandsOnTheTrack()
         {
             int seen = 0; for (int n = 1; n <= 20; n++)
