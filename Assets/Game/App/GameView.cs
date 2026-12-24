@@ -23,7 +23,7 @@ namespace BallGame
             _world = Mat("World"); _worldNear = Mat("World"); _worldNear.EnableKeyword("NEAR_FADE"); _glow = Mat("World"); _glow.SetFloat("_Glow", 0.35f); _sky = Mat("Sky"); _ball = Mat("Ball"); _fx = Mat("Fx"); _fx.mainTexture = UnityBridge.Dot; _shield = Mat("Fx"); _shield.color = new Color(0.45f, 0.75f, 1f, 0.3f);
             _coin = UnityBridge.ToMesh(Props.CoinMesh(), "Coin"); for (int i = 0; i < 3; i++) _power[i] = UnityBridge.ToMesh(Props.PowerMesh((PowerKind)i), "Power"); _lanternM = UnityBridge.ToMesh(Props.LanternPiece(), "Lantern");
             _pool = New("Obstacles", transform); _skyT = Make("Sky", null, _sky, transform, false).transform;
-            Ball = Make("Ball", UnityBridge.BallMesh(36, 20, 0.5f), _ball, transform, true).transform; _ballR = Ball.GetComponent<MeshRenderer>(); _extra = Make("Extra", null, _world, Ball, true).GetComponent<MeshFilter>(); _extra.transform.localScale = Vector3.one * 0.5f;
+            Ball = Make("Ball", UnityBridge.BallMesh(64, 40, 0.5f), _ball, transform, true).transform; _ballR = Ball.GetComponent<MeshRenderer>(); _extra = Make("Extra", null, _world, Ball, true).GetComponent<MeshFilter>(); _extra.transform.localScale = Vector3.one * 0.5f;
             var q = new Mesh(); q.SetVertices(new List<Vector3> { new Vector3(-.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f), new Vector3(.5f, 0, -.5f) }); q.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }); q.SetColors(new List<Color32> { new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90) }); q.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); q.RecalculateBounds();
             _blob = Make("Shadow", q, _fx, transform, false).transform; _blob.localScale = Vector3.one * 1.35f; var bm = UnityBridge.BallMesh(20, 12, 0.72f); var cs = new Color32[bm.vertexCount]; for (int i = 0; i < cs.Length; i++) cs[i] = Color.white; bm.colors32 = cs; _bubble = Make("Shield", bm, _shield, transform, false).transform;
             _spark = Particles("Sparks", 0.45f, 0.6f, 5f, 0.6f); _dust = Particles("Dust", 0.5f, 0.8f, 0.9f, -0.05f); _air = Particles("Air", 0.16f, 3.2f, 0.35f, -0.01f); var star = new Material(_fx) { mainTexture = UnityBridge.Star }; _spark.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; _air.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; { var z = _dust.sizeOverLifetime; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .6f, 1, 1.6f)); var c = _dust.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); c.color = g; } _confetti = Particles("Confetti", 0.22f, 2.2f, 9f, 0.9f); { var m = _confetti.main; m.maxParticles = 300; m.gravityModifier = .8f; m.startRotation3D = true; var l = _confetti.limitVelocityOverLifetime; l.enabled = true; l.dampen = .06f; l.limit = 3.2f; var rt = _confetti.rotationOverLifetime; rt.enabled = true; rt.separateAxes = true; var z = _confetti.sizeOverLifetime; z.enabled = false; _confetti.GetComponent<ParticleSystemRenderer>().sharedMaterial = new Material(_fx) { mainTexture = Texture2D.whiteTexture }; } _trail = Particles("Trail", 0.35f, 0.7f, 0.4f, -0.05f);
@@ -68,7 +68,7 @@ namespace BallGame
             if (_backs[lv.World] == null) _backs[lv.World] = UnityBridge.ToMesh(WorldMesh.Backdrop(lv.World), "Backdrop"); _skyT.GetComponent<MeshFilter>().sharedMesh = _backs[lv.World];
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = UnityBridge.Rgb(th.Fog); RenderSettings.fogStartDistance = th.FogStart; RenderSettings.fogEndDistance = th.FogEnd; RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight; Color amb = UnityBridge.Rgb(th.Ambient); RenderSettings.ambientSkyColor = Color.Lerp(Color.white, amb, .45f) * .62f; RenderSettings.ambientEquatorColor = Color.Lerp(Color.white, amb, .75f) * .52f; RenderSettings.ambientGroundColor = amb * .42f;
-            Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.64f; Look(th); _haze = th.FogEnd + 5; _dustC = UnityBridge.Rgb(new[] { 0xE8C48A, 0xF4E3BE, 0xD9C2A8, 0xC9B8E0, 0xFFFFFF }[lv.World], 110); Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.SkyLow); Cam.farClipPlane = 520; Rig.Snap(true);
+            Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.64f; Look(th); _haze = th.FogEnd + 5; _dustC = UnityBridge.Rgb(new[] { 0xE8C48A, 0xF4E3BE, 0xD9C2A8, 0xC9B8E0, 0xFFFFFF }[lv.World], 110); Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.SkyLow); Cam.farClipPlane = 520; Rig.Snap(true); Prepare();
         }
 
         /// <summary>Hands the light of a world to the shaders.</summary>
@@ -95,6 +95,7 @@ namespace BallGame
             _ghostM.color = new Color(1.5f, 1.8f, 2.1f, .62f * Mathf.Clamp01((Vector3.Distance(p, ball) - .5f) / 1.6f));   // fades away where it would cover the player's ball
         }
 
+        float _now;
         /// <summary>Shows the current state. k is how far we are between two physics steps.</summary>
         public void Draw(float k, float dt, bool followCamera)
         {
@@ -104,7 +105,7 @@ namespace BallGame
             _blob.gameObject.SetActive(Sim.Ball.Grounded); _blob.SetPositionAndRotation(p.U() - f.U.U() * 0.475f, f.Rot.U()); _bubble.gameObject.SetActive(Sim.Shield || Sim.GhostT > 0.4f); _bubble.position = p.U();
             for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.Time * 170 + i * 17); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.Time * 110);
             if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.Time * 85);
-            foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, Time.time, _parts); float far = Cam.transform.position.z + _haze * Far; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
+            foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, _now += dt, _parts); float far = Cam.transform.position.z + _haze * Far; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
             // Obstacles behind the ball dissolve in front of the camera. The chasing boss stays solid.
             { var eye = Cam.transform; _eye = eye.position; _eyeDir = eye.forward; float deep = Vector3.Dot(p.U() - _eye, _eyeDir); _fadeTo = Sim.State == SimState.Rolling ? deep + 1 : -1e9f; Shader.SetGlobalFloat(NearBall, deep); }
             foreach (var q in _parts) Place(q); foreach (var g in _groups.Values) for (int i = g.Used; i < g.Items.Count; i++) if (g.Items[i].gameObject.activeSelf) g.Items[i].gameObject.SetActive(false);
@@ -122,11 +123,34 @@ namespace BallGame
         }
         void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
         static readonly int NearBall = Shader.PropertyToID("_NearBall"); Vector3 _eye, _eyeDir; float _fadeTo;
+        void Grow(Group g, string name) { var made = Make(name, g.Mesh, _world, _pool, true); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
+        /// <summary>Makes every obstacle and animal of the level before it starts. Making them when they first appear stops the picture for a moment.</summary>
+        void Prepare()
+        {
+            var s = new Sim(Sim.Level); var need = new Dictionary<int, int>(); float end = Sim.Level.FinishS;
+            for (float at = 0; at < end + 30; at += 20)
+            {
+                s.Ball.S = Mathf.Min(at, end); s.Ball.P = s.Level.At(s.Ball.S).P; _parts.Clear(); Critters.Scene(s, _scene, at * .1f, _parts); need.Clear();
+                foreach (var q in _parts)
+                {
+                    if (q.Scale.X == 0) continue; int key = (int)q.Mesh * 4096 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
+                    need.TryGetValue(key, out int n); need[key] = ++n; if (g.Items.Count < n) { Grow(g, q.Mesh.ToString()); g.Items[g.Items.Count - 1].gameObject.SetActive(false); }
+                }
+            }
+            _parts.Clear();
+        }
+        /// <summary>Turns the looks for strong phones on or off: glow, deeper surfaces, brighter lamps.</summary>
+        public void Fine(bool on)
+        {
+            if (on) Shader.EnableKeyword("LOOK_FINE"); else Shader.DisableKeyword("LOOK_FINE"); Shader.SetGlobalFloat("_LookGlow", on ? 2.1f : 1.12f); (_shine ??= new Glow(Cam, transform)).On(on);
+            var c = on ? new Color(1.7f, 1.7f, 1.7f, 1) : Color.white; _spark.GetComponent<ParticleSystemRenderer>().sharedMaterial.color = c;
+        }
+        Glow _shine;
         void Place(in Part q)
         {
             if (q.Scale.X == 0) return;
             int key = (int)q.Mesh * 4096 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
-            if (g.Used == g.Items.Count) { var made = Make(q.Mesh.ToString(), g.Mesh, _world, _pool, true); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
+            if (g.Used == g.Items.Count) Grow(g, q.Mesh.ToString());
             var look = !q.Solid && Vector3.Dot(q.P.U() - _eye, _eyeDir) < _fadeTo ? _worldNear : _world; var r = g.Looks[g.Used]; if (r.sharedMaterial != look) r.sharedMaterial = look; var t = g.Items[g.Used++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); t.SetPositionAndRotation(q.P.U(), q.Q.U()); t.localScale = q.Scale.U();
         }
         /// <summary>The slow camera behind the main menu.</summary>

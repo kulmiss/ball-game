@@ -1,12 +1,13 @@
 """Paints the surface patterns (planks, grass, leaves, rock, thatch, cloth) that every model shares.
-Each picture is 512 x 512, repeats without a seam, and is stacked below the one before.
+Each picture is 1024 x 1024, repeats without a seam, and is stacked below the one before.
 Red, green and blue multiply the model's own colour (128 = no change). Alpha says how shiny the spot is.
 Needs numpy and Pillow. Run: python3 tools/art/make_surfaces.py"""
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-N, BIG = 512, 1024
+N, BIG = 1024, 2048
+K = N // 512   # sizes below were first drawn for 512
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Assets/Game/Resources/Art/surfaces.png")
 rng = np.random.default_rng(11)
 
@@ -32,8 +33,8 @@ def stamps(count, draw, base=128, blur=.6):
         x, y = rng.random(2) * BIG; shapes = draw(i / count)
         for ox in (-BIG, 0, BIG):
             for oy in (-BIG, 0, BIG):
-                if -140 < x + ox < BIG + 140 and -140 < y + oy < BIG + 140:
-                    for pts, c in shapes: d.polygon([(x + ox + px, y + oy + py) for px, py in pts], fill=int(c))
+                if -280 < x + ox < BIG + 280 and -280 < y + oy < BIG + 280:
+                    for pts, c in shapes: d.polygon([(x + ox + px * K, y + oy + py * K) for px, py in pts], fill=int(c))
     im = Image.fromarray(np.tile(np.asarray(im.resize((N, N), Image.LANCZOS)), (3, 3))).filter(ImageFilter.GaussianBlur(blur)); return np.asarray(im).astype(float)[N:2*N, N:2*N] / 128
 
 
@@ -46,7 +47,8 @@ def planks():
     for k in range(4):
         grain = fbm(3, 5, 48)[:h]; wave = np.sin((y / h * 7 + fbm(2, 3, 4)[:h] * 9) * 2 * np.pi) * .5 + .5
         b = 1 + (rng.random() - .5) * .16 + (grain - .5) * .34 - wave ** 6 * .10
-        edge = np.minimum(y, h - 1 - y); b = b * np.where(edge < 3, .42, np.where(edge < 6, .74, 1)); b = np.where((y >= 6) & (y < 10), b * 1.18, b); b = np.where((y > h - 14) & (y < h - 6), b * .9, b)
+        edge = np.minimum(y, h - 1 - y) / K; Y = y / K; H = h / K; b = b * np.where(edge < 3, .42, np.where(edge < 6, .74, 1)); b = np.where((Y >= 6) & (Y < 10), b * 1.18, b); b = np.where((Y > H - 14) & (Y < H - 6), b * .9, b)
+        b = b + (fbm(6, 3, 300)[:h] - .5) * .16 - (noise(5, cells_y=170)[:h] > .93) * .10   # fine fibres and a few dark pores
         light[k*h:(k+1)*h] = b; gloss[k*h:(k+1)*h] = np.where(edge < 6, .05, .30 + (grain - .5) * .5)
     return pack(light, np.clip(gloss, 0, 1), (.0, .12, .25))
 
@@ -65,14 +67,15 @@ def leaves():
 
 
 def rock():
-    f = fbm(4, 6); cr = np.abs(fbm(3, 4) - .5); return pack(1 + (f - .5) * .55 - np.exp(-cr * 70) * .28, .06, (0, .05, .1))
+    f = fbm(4, 6); cr = np.abs(fbm(3, 4) - .5); small = fbm(24, 5); return pack(1 + (f - .5) * .55 + (small - .5) * .42 - np.exp(-cr * 70) * .28, .06, (0, .05, .1))
 def thatch():
     def straw(t): L = rng.uniform(90, 135); a = rng.normal(0, .09); w = rng.uniform(3, 6); c = 78 + 75 * t + rng.normal(0, 12); return [([(-w, 0), (np.sin(a)*L - w, -L), (np.sin(a)*L + w, -L), (w, 0)], c)]
     return pack(stamps(3600, straw, 90), .05, (0, .05, .2))
 def cloth():
     """A woven pattern of diamonds and steps."""
-    y, x = np.mgrid[0:N, 0:N] / (N / 4); d = np.abs(x % 1 - .5) + np.abs(y % 1 - .5); ring = np.floor(d * 8) % 2; weave = (np.sin(x * 2*np.pi*32) * np.sin(y * 2*np.pi*32)) * .04
-    return pack(np.where(ring > 0, 1.12, .8) + weave + (fbm(4) - .5) * .08, .05)
+    y, x = np.mgrid[0:N, 0:N] / (N / 4); d = np.abs(x % 1 - .5) + np.abs(y % 1 - .5); s = 1 / (1 + np.exp(-np.sin(d * 8 * np.pi) * 9)); ring = 1 - s   # soft steps between the bands
+    u, v = x * 48, y * 48; over = (np.floor(u) + np.floor(v)) % 2; weave = np.where(over > 0, np.sin(u % 1 * np.pi), np.sin(v % 1 * np.pi)) * .20 - .13   # threads that go over and under
+    return pack(.84 + .28 * ring + weave + (fbm(4) - .5) * .08, .05)
 def metal(): return pack(1 + (fbm(2, 5, 64) - .5) * .10, .95)
 
 

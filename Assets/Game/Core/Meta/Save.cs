@@ -26,8 +26,8 @@ namespace BallGame.Core
         public int MissionDay; public int[] MissionKind = new int[3], MissionNeed = new int[3], MissionHave = new int[3]; public bool[] MissionPaid = new bool[3]; public bool MissionBonus;
         public bool Ghost = true;
         public bool NoAds, Sound = true, Music = true, Vibration = true, Reminder, AskedReminder, SeenIntro, AskedReview;
-        public bool FastScreen = true;                      // false once the phone could not keep up with a 90 or 120 screen
-        public bool AutoQuality = true; public int Detail = SpeedGuard.Start; // the game picks the detail by itself
+        public int SlowStarts;                              // how often the phone could not keep up with a 90 or 120 screen
+        public bool AutoQuality = true; public int Detail = -1; public string DetailFor = ""; // the game picks the detail by itself, for this phone
         public int Quality = 1;                             // 0 low, 1 medium, 2 high
         public float Swipe = 1f;
         /// <summary>Purchases already handed out, so that none is paid twice.</summary>
@@ -44,7 +44,7 @@ namespace BallGame.Core
             Balls ??= new List<string>(); Trails ??= new List<string>(); Orders ??= new List<string>();
             if (!Balls.Contains("classic")) Balls.Insert(0, "classic"); if (!Trails.Contains("none")) Trails.Insert(0, "none");
             if (Ball == null || !Balls.Contains(Ball)) Ball = "classic"; if (Trail == null || !Trails.Contains(Trail)) Trail = "none";
-            Coins = Math.Max(0, Coins); Unlocked = Math.Min(LevelBuilder.LevelCount, Math.Max(1, Unlocked)); Quality = Math.Min(2, Math.Max(0, Quality)); Detail = Math.Min(SpeedGuard.Most, Math.Max(0, Detail)); Swipe = M.Clamp(Swipe <= 0 ? 1 : Swipe, 0.5f, 1.6f);
+            Coins = Math.Max(0, Coins); Unlocked = Math.Min(LevelBuilder.LevelCount, Math.Max(1, Unlocked)); Quality = Math.Min(2, Math.Max(0, Quality)); Detail = Math.Min(SpeedGuard.Most, Math.Max(-1, Detail)); DetailFor ??= ""; SlowStarts = Math.Max(0, SlowStarts); Swipe = M.Clamp(Swipe <= 0 ? 1 : Swipe, 0.5f, 1.6f);
             for (int i = 0; i < n; i++) Stars[i] = Math.Min(3, Math.Max(0, Stars[i])); DailyIndex = ((DailyIndex % 7) + 7) % 7; return this;
         }
     }
