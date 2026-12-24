@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using BallGame.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -15,18 +17,21 @@ namespace BallGame
         sealed class Group { public Mesh Mesh; public readonly List<Transform> Items = new List<Transform>(); public readonly List<MeshRenderer> Looks = new List<MeshRenderer>(); public int Used; }
         readonly Dictionary<int, Group> _groups = new Dictionary<int, Group>(); readonly Dictionary<string, Mesh> _backs = new Dictionary<string, Mesh>(); Theme _theme; ParticleSystem _rain; Texture2D _paint; int _ballId = -1; ParticleSystem _spark, _trail, _confetti, _dust, _air; WorldMesh _scene; TrailRenderer _streak; readonly List<Renderer> _chunks = new List<Renderer>(); float _haze, _dustT, _airT, _partyT, _rainT, _flyT; Color32 _dustC; TrailDef _trailDef;
 
-        public void Setup()
+        /// <summary>Loads everything that all levels share. It works in small steps, so that the splash screen keeps moving.</summary>
+        public IEnumerator Setup()
         {
-            if (!ModelBank.Loaded) { var file = Resources.Load<TextAsset>("Models/models"); if (file != null) ModelBank.Load(file.bytes); else Debug.LogError("The models are missing"); }
-            var surfaces = Resources.Load<Texture2DArray>("Art/surfaces"); if (surfaces != null) Shader.SetGlobalTexture("_LookSurfaces", surfaces); else Debug.LogError("Run Ball Game > Set up project: the surface patterns are not imported");
+            var models = Resources.LoadAsync<TextAsset>("Models/models"); var pattern = Resources.LoadAsync<Texture2DArray>("Art/surfaces"); yield return models;
+            if (!ModelBank.Loaded) { var file = models.asset as TextAsset; if (file == null) Debug.LogError("The models are missing"); else { var bytes = file.bytes; var job = Task.Run(() => ModelBank.Load(bytes)); while (!job.IsCompleted) yield return null; if (job.IsFaulted) throw job.Exception; } }
+            yield return pattern; var surfaces = pattern.asset as Texture2DArray; if (surfaces != null) Shader.SetGlobalTexture("_LookSurfaces", surfaces); else Debug.LogError("Run Ball Game > Set up project: the surface patterns are not imported");
             Material Mat(string n) => new Material(Resources.Load<Shader>("Shaders/" + n)) { enableInstancing = n == "World" };
             _world = Mat("World"); _worldNear = Mat("World"); _worldNear.EnableKeyword("NEAR_FADE"); _glow = Mat("World"); _glow.SetFloat("_Glow", 0.35f); _sky = Mat("Sky"); _ball = Mat("Ball"); _fx = Mat("Fx"); _fx.mainTexture = UnityBridge.Dot; _shield = Mat("Fx"); _shield.color = new Color(0.45f, 0.75f, 1f, 0.3f);
             _coin = UnityBridge.ToMesh(Props.CoinMesh(), "Coin"); for (int i = 0; i < 3; i++) _power[i] = UnityBridge.ToMesh(Props.PowerMesh((PowerKind)i), "Power"); _lanternM = UnityBridge.ToMesh(Props.LanternPiece(), "Lantern");
+            yield return null;
             _pool = New("Obstacles", transform); _skyT = Make("Sky", null, _sky, transform, false).transform;
             Ball = Make("Ball", UnityBridge.BallMesh(64, 40, 0.5f), _ball, transform, true).transform; _ballR = Ball.GetComponent<MeshRenderer>(); _extra = Make("Extra", null, _world, Ball, true).GetComponent<MeshFilter>(); _extra.transform.localScale = Vector3.one * 0.5f;
             var q = new Mesh(); q.SetVertices(new List<Vector3> { new Vector3(-.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f), new Vector3(.5f, 0, -.5f) }); q.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }); q.SetColors(new List<Color32> { new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90) }); q.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); q.RecalculateBounds();
             _blob = Make("Shadow", q, _fx, transform, false).transform; _blob.localScale = Vector3.one * 1.35f; var bm = UnityBridge.BallMesh(20, 12, 0.72f); var cs = new Color32[bm.vertexCount]; for (int i = 0; i < cs.Length; i++) cs[i] = Color.white; bm.colors32 = cs; _bubble = Make("Shield", bm, _shield, transform, false).transform;
-            _spark = Particles("Sparks", 0.45f, 0.6f, 5f, 0.6f); _dust = Particles("Dust", 0.5f, 0.8f, 0.9f, -0.05f); _air = Particles("Air", 0.16f, 3.2f, 0.35f, -0.01f); var star = new Material(_fx) { mainTexture = UnityBridge.Star }; _spark.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; _air.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; { var z = _dust.sizeOverLifetime; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .6f, 1, 1.6f)); var c = _dust.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); c.color = g; } _confetti = Particles("Confetti", 0.22f, 2.2f, 9f, 0.9f); { var m = _confetti.main; m.maxParticles = 300; m.gravityModifier = .8f; m.startRotation3D = true; var l = _confetti.limitVelocityOverLifetime; l.enabled = true; l.dampen = .06f; l.limit = 3.2f; var rt = _confetti.rotationOverLifetime; rt.enabled = true; rt.separateAxes = true; var z = _confetti.sizeOverLifetime; z.enabled = false; _confetti.GetComponent<ParticleSystemRenderer>().sharedMaterial = new Material(_fx) { mainTexture = Texture2D.whiteTexture }; } _trail = Particles("Trail", 0.35f, 0.7f, 0.4f, -0.05f);
+            _spark = Particles("Sparks", 0.45f, 0.6f, 5f, 0.6f); _dust = Particles("Dust", 0.5f, 0.8f, 0.9f, -0.05f); _air = Particles("Air", 0.16f, 3.2f, 0.35f, -0.01f); var star = new Material(_fx) { mainTexture = UnityBridge.Star }; _spark.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; { var z = _dust.sizeOverLifetime; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .6f, 1, 1.6f)); var c = _dust.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); c.color = g; } _confetti = Particles("Confetti", 0.22f, 2.2f, 9f, 0.9f); { var m = _confetti.main; m.maxParticles = 300; m.gravityModifier = .8f; m.startRotation3D = true; var l = _confetti.limitVelocityOverLifetime; l.enabled = true; l.dampen = .06f; l.limit = 3.2f; var rt = _confetti.rotationOverLifetime; rt.enabled = true; rt.separateAxes = true; var z = _confetti.sizeOverLifetime; z.enabled = false; _confetti.GetComponent<ParticleSystemRenderer>().sharedMaterial = new Material(_fx) { mainTexture = Texture2D.whiteTexture }; } _trail = Particles("Trail", 0.35f, 0.7f, 0.4f, -0.05f);
             _rain = Particles("Rain", .05f, .75f, 0, 0); { var m = _rain.main; m.maxParticles = 260; var z = _rain.sizeOverLifetime; z.enabled = false; var r = _rain.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = .045f; r.lengthScale = 1; }
             _streak = New("Streak", transform).gameObject.AddComponent<TrailRenderer>(); _streak.sharedMaterial = new Material(_fx) { mainTexture = UnityBridge.Band }; _streak.alignment = LineAlignment.TransformZ; _streak.time = .34f; _streak.widthCurve = new AnimationCurve(new Keyframe(0, .8f), new Keyframe(1, .15f)); _streak.minVertexDistance = .15f; _streak.numCapVertices = 0; _streak.shadowCastingMode = ShadowCastingMode.Off; _streak.receiveShadows = false; _streak.emitting = false;
         }
@@ -57,19 +62,42 @@ namespace BallGame
         }
         public void SetTrail(string id) { _trailDef = null; foreach (var t in Progress.Trails) if (t.Id == id && t.Price > 0) _trailDef = t; }
 
-        public void Load(int number)
+        /// <summary>A level as numbers. This is the slow part of loading, and it needs nothing from Unity.</summary>
+        sealed class Made
+        {
+            public readonly LevelData Level; public readonly WorldMesh World; public readonly Theme Theme; public readonly UnityBridge.Raw Back; public readonly List<UnityBridge.Raw> Track = new List<UnityBridge.Raw>(), Scenery = new List<UnityBridge.Raw>();
+            public Made(int number, HashSet<string> backs)
+            {
+                Level = LevelBuilder.Build(number); World = new WorldMesh(Level); Theme = Theme.For(Level); foreach (var d in World.Track) Track.Add(new UnityBridge.Raw(d)); foreach (var d in World.Scenery) Scenery.Add(new UnityBridge.Raw(d));
+                if (!backs.Contains(Theme.Key)) Back = new UnityBridge.Raw(WorldMesh.Backdrop(Theme, Level.World));
+            }
+        }
+        /// <summary>Loads a level while the picture keeps moving. done goes from 0 to 1.</summary>
+        public IEnumerator Load(int number, System.Action<float> done)
+        {
+            var backs = new HashSet<string>(_backs.Keys); var job = Task.Run(() => new Made(number, backs)); float k = 0; while (!job.IsCompleted) { done(k += (.5f - k) * .06f); yield return null; } if (job.IsFaulted) throw job.Exception;
+            var steps = Show(job.Result, number); int n = 0; float from = Time.realtimeSinceStartup; while (steps.MoveNext()) { n++; if (Time.realtimeSinceStartup - from < .009f) continue; done(Mathf.Min(1, .5f + n * .012f)); yield return null; from = Time.realtimeSinceStartup; } done(1);
+        }
+        IEnumerator Show(Made made, int number)
         {
             if (_level != null) Destroy(_level.gameObject); foreach (var m in _levelMeshes) Destroy(m); _levelMeshes.Clear(); _coins.Clear(); _powers.Clear(); _chunks.Clear(); _lantern = null;
-            var lv = LevelBuilder.Build(number); Sim = new Sim(lv); var w = _scene = new WorldMesh(lv); _level = New("Level " + number, transform); var th = _theme = Theme.For(lv); Sim.Ground = w.LandAt; Sim.Water = w.WaterAt; Sim.PushOut = w.PushOut;
-            void Add(string n, MeshData d, bool shadow) { if (d.V.Count == 0) return; var m = UnityBridge.ToMesh(d, n); _levelMeshes.Add(m); _chunks.Add(Make(n, m, _world, _level, shadow).GetComponent<Renderer>()); }
-            foreach (var d in w.Track) Add("Track", d, true); foreach (var d in w.Scenery) Add("Scenery", d, true);
+            var lv = made.Level; Sim = new Sim(lv); var w = _scene = made.World; _level = New("Level " + number, transform); var th = _theme = made.Theme; Sim.Ground = w.LandAt; Sim.Water = w.WaterAt; Sim.PushOut = w.PushOut; Sim.Animal = w.AnimalAt;
+            void Add(string n, UnityBridge.Raw d) { if (d.Empty) return; var m = d.Make(n); _levelMeshes.Add(m); _chunks.Add(Make(n, m, _world, _level, true).GetComponent<Renderer>()); }
+            foreach (var d in made.Track) { Add("Track", d); yield return null; } foreach (var d in made.Scenery) { Add("Scenery", d); yield return null; }
             foreach (var c in lv.Coins) { var t = Make("Coin", _coin, _glow, _level, false).transform; t.position = c.P.U(); _coins.Add(t); }
             foreach (var c in lv.Powers) { var t = Make("Power", _power[(int)c.Kind], _glow, _level, false).transform; t.position = c.P.U(); t.localScale = Vector3.one * 1.25f; _powers.Add(t); }
             if (lv.Lantern is System.Numerics.Vector3 l) { _lantern = Make("Lantern", _lanternM, _glow, _level, false).transform; _lantern.position = l.U(); }
-            if (!_backs.TryGetValue(th.Key, out var back)) _backs[th.Key] = back = UnityBridge.ToMesh(WorldMesh.Backdrop(th, lv.World), "Backdrop"); _skyT.GetComponent<MeshFilter>().sharedMesh = back; _rain.Clear();
+            yield return null; if (!_backs.TryGetValue(th.Key, out var back)) _backs[th.Key] = back = made.Back.Make("Backdrop"); _skyT.GetComponent<MeshFilter>().sharedMesh = back; _rain.Clear(); yield return null;
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = UnityBridge.Rgb(th.Fog); RenderSettings.fogStartDistance = th.FogStart; RenderSettings.fogEndDistance = th.FogEnd; RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight; Color amb = UnityBridge.Rgb(th.Ambient); RenderSettings.ambientSkyColor = Color.Lerp(Color.white, amb, .45f) * .62f; RenderSettings.ambientEquatorColor = Color.Lerp(Color.white, amb, .75f) * .52f; RenderSettings.ambientGroundColor = amb * .42f;
-            Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.64f; Look(th); _haze = th.FogEnd + 5; _dustC = UnityBridge.Rgb(new[] { 0xE8C48A, 0xF4E3BE, 0xD9C2A8, 0xC9B8E0, 0xFFFFFF }[lv.World], 110); Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.SkyLow); Cam.farClipPlane = 520; Rig.Snap(true); Prepare();
+            Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.64f; Look(th); _haze = th.FogEnd + 5; _dustC = UnityBridge.Rgb(new[] { 0xE8C48A, 0xF4E3BE, 0xD9C2A8, 0xC9B8E0, 0xFFFFFF }[lv.World], 110); Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.SkyLow); Cam.farClipPlane = 520; Rig.Snap(true); var all = Prepare(); while (all.MoveNext()) yield return null;
+        }
+        /// <summary>Draws each look once behind the splash screen. The phone gets its shaders ready there and not in the middle of a level.</summary>
+        public IEnumerator Warm()
+        {
+            var box = New("Warm", transform); MenuCamera(0); Draw(1, 0, false); int n = 0; foreach (var m in new[] { _worldNear, _worldNear, _glow, _fx, _shield, _ball }) { var t = Make("Look", _coin, m, box, true).transform; t.localScale = Vector3.one * .02f; t.position = Cam.transform.position + Cam.transform.forward * 2 + Cam.transform.right * (.03f * n++); }
+            var at = new ParticleSystem.EmitParams { position = Cam.transform.position + Cam.transform.forward * 2, velocity = Vector3.zero, startSize = .01f, startLifetime = .1f }; foreach (var p in new[] { _spark, _dust, _air, _rain, _confetti, _trail }) p.Emit(at, 1);
+            yield return null; yield return null; Destroy(box.gameObject);
         }
 
         /// <summary>Hands the light of a world to the shaders.</summary>
@@ -134,7 +162,7 @@ namespace BallGame
         static readonly int NearBall = Shader.PropertyToID("_NearBall"); Vector3 _eye, _eyeDir; float _fadeTo;
         void Grow(Group g, string name) { var made = Make(name, g.Mesh, _world, _pool, true); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
         /// <summary>Makes every obstacle and animal of the level before it starts. Making them when they first appear stops the picture for a moment.</summary>
-        void Prepare()
+        IEnumerator Prepare()
         {
             var s = new Sim(Sim.Level); var need = new Dictionary<int, int>(); float end = Sim.Level.FinishS;
             for (float at = 0; at < end + 30; at += 20)
@@ -142,9 +170,10 @@ namespace BallGame
                 s.Ball.S = Mathf.Min(at, end); s.Ball.P = s.Level.At(s.Ball.S).P; _parts.Clear(); Critters.Scene(s, _scene, at * .1f, _parts); need.Clear();
                 foreach (var q in _parts)
                 {
-                    if (q.Scale.X == 0) continue; int key = (int)q.Mesh * 4096 + q.Variant; if (!_groups.TryGetValue(key, out var g)) _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) };
+                    if (q.Scale.X == 0) continue; int key = (int)q.Mesh * 4096 + q.Variant; if (!_groups.TryGetValue(key, out var g)) { _groups[key] = g = new Group { Mesh = UnityBridge.ToMesh(Props.For(q.Mesh, q.Variant), q.Mesh.ToString()) }; yield return null; }
                     need.TryGetValue(key, out int n); need[key] = ++n; if (g.Items.Count < n) { Grow(g, q.Mesh.ToString()); g.Items[g.Items.Count - 1].gameObject.SetActive(false); }
                 }
+                yield return null;
             }
             _parts.Clear();
         }

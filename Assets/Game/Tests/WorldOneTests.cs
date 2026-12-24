@@ -57,6 +57,58 @@ namespace BallGame.Tests
             var lv = First(ObstacleKind.Pots, out var o); var s = new Sim(lv); s.Step(new Vector2(0, .01f)); var f = o.F; s.Ball.S = o.S - 4; s.Ball.P = lv.At(o.S - 4).At(0, Sim.R); s.Ball.V = f.F * 11;
             for (int i = 0; i < 120 && s.Ball.S < o.S + 2; i++) s.Step(AutoPilot.Steer(s, 0, 11)); Assert.IsTrue(Had(s, Ev.Smash), "no pot touched " + s.Ball.S + " of " + o.S + " " + s.State); Assert.IsFalse(Had(s, Ev.Hit)); Assert.Greater(s.Ball.S, o.S + 1.5f); Assert.AreEqual(SimState.Rolling, s.State);
         }
+        [Test] public void PotsStayOnTheTrackOrLieOnTheLand()
+        {
+            int seen = 0, onTrack = 0; for (int n = 1; n <= 20; n++)
+            {
+                var lv = LevelBuilder.Build(n); var w = new WorldMesh(lv); foreach (var o in lv.Obstacles)
+                {
+                    if (o.Kind != ObstacleKind.Pots) continue; var s = new Sim(lv); s.Ground = w.LandAt; s.Water = w.WaterAt; s.Step(new Vector2(0, .01f)); s.Ball.S = o.S - 5; s.Ball.P = lv.At(o.S - 5).At(0, Sim.R); s.Ball.V = lv.At(o.S - 5).F * 14; float x = Vector3.Dot(o.F.P - lv.At(o.S).P, o.F.R);
+                    for (int i = 0; i < 100; i++) s.Step(AutoPilot.Steer(s, x, 14)); if (!Had(s, Ev.Smash)) continue; for (int i = 0; i < 120 * 6; i++) o.Step(0, Sim.Dt, s.Ball);
+                    var parts = new List<Part>(); o.Parts(0, parts); foreach (var p in parts)
+                    {
+                        seen++; float place = o.S, land = w.LandAt(p.P.X, p.P.Z); if (lv.TouchTrack(p.P, .46f, ref place, out _, out float deep)) { onTrack++; Assert.Less(deep, .12f, "a pot is inside the track, level " + n); }
+                        else Assert.Greater(p.P.Y, System.Math.Min(land, w.WaterAt(p.P.X, p.P.Z) > land ? land : 1e9f) - .1f, "a pot is under the land, level " + n);
+                    }
+                }
+            }
+            Assert.Greater(seen, 60); Assert.Greater(onTrack, 10);
+        }
+        [Test] public void AnimalsComplainWhenTheBallHitsThem()
+        {
+            var lv = First(ObstacleKind.Zebra, out var o); int cries = 0; for (int go = 0; go < 12; go++)
+            {
+                var s = new Sim(LevelBuilder.Build(lv.Number)); s.Step(new Vector2(0, .01f)); for (int i = 0; i < go * 60; i++) { s.Step(Vector2.Zero); s.Ball.V *= .5f; } s.Ball.S = o.S - 6; s.Ball.P = lv.At(o.S - 6).At(0, Sim.R); s.Events.Clear();
+                for (int i = 0; i < 240 && s.State == SimState.Rolling; i++) { s.Step(AutoPilot.Steer(s, 0, 9)); foreach (var e in s.Events) if (e.Kind == Ev.Animal) { cries++; Assert.AreEqual((int)Beast.Zebra, (int)e.Amount); } s.Events.Clear(); }
+            }
+            Assert.Greater(cries, 0);
+        }
+        [Test] public void PowersAreOnlyWhereTheyHelp()
+        {
+            int magnets = 0, all = 0; for (int n = 1; n <= 100; n++)
+            {
+                var lv = LevelBuilder.Build(n); all += lv.Powers.Count; foreach (var p in lv.Powers)
+                { if (p.Kind == PowerKind.Magnet) { magnets++; Assert.GreaterOrEqual(LevelBuilder.CoinsAfter(lv, p.S), 6, "magnet without coins, level " + n); } if (p.Kind == PowerKind.Shield) Assert.IsTrue(LevelBuilder.DangerAfter(lv, p.S), "shield without danger, level " + n); }
+            }
+            TestContext.WriteLine($"start of all levels: x{magnets} magnets of {all}"); Assert.Greater(magnets, 25); Assert.Greater(all, 120);
+        }
+        [Test] public void TheClockStopsAtTheFinishLine()
+        {
+            var s = New(5); var f = s.Level.At(s.Level.FinishS - 1); s.Step(new Vector2(0, .01f)); s.Ball.S = s.Level.FinishS - 1; s.Ball.P = f.At(0, Sim.R); s.Ball.V = f.F * 12; while (s.State == SimState.Rolling) s.Step(Vector2.Zero);
+            float left = s.TimeLeft; Assert.AreEqual(SimState.Jumping, s.State); Assert.Greater(left, 1); for (int i = 0; i < 1200 && s.State != SimState.Won; i++) { s.Step(Vector2.Zero); Assert.AreEqual(left, s.TimeLeft); } Assert.AreEqual(SimState.Won, s.State);
+        }
+        /// <summary>Rolling through the finish must never feel like braking, and the landing ends on a step.</summary>
+        [Test] public void TheFinishKeepsTheSpeedAndTheLandingRollsOut([Values(4f, 9f, 14f, 19f)] float speed)
+        {
+            var s = New(1); var f = s.Level.At(s.Level.FinishS - 1); s.Step(new Vector2(0, .01f)); s.Ball.S = s.Level.FinishS - 1; s.Ball.P = f.At(0, Sim.R); s.Ball.V = f.F * speed; float was = speed, dip = 0; int lands = 0; float time = 0;
+            for (int i = 0; i < 1200 && s.State != SimState.Won; i++)
+            {
+                s.Step(Vector2.Zero); time += Sim.Dt; float v = s.Ball.V.Length(); if (s.Ball.S < s.Level.FinishS + 18) { dip = System.Math.Max(dip, was - v); was = System.Math.Max(was, v); }
+                foreach (var e in s.Events) if (e.Kind == Ev.Land && s.Ball.S > s.Level.FinishS + 28) lands++; s.Events.Clear();
+            }
+            Assert.AreEqual(SimState.Won, s.State); Assert.Less(dip, .35f, "slows down at the finish"); Assert.GreaterOrEqual(lands, 2, "no bounce"); Assert.Less(s.Ball.V.Length(), 1f); Assert.Less(time, 8);
+            var pad = s.Level.Pads[s.Mult - 1]; Assert.LessOrEqual(System.Math.Abs(Vector3.Dot(s.Ball.P - pad.F.P, pad.F.F)), pad.HalfLen + .01f); TestContext.WriteLine($"start {speed}: x{s.Mult} after {time:0.0} s, {lands} bounces");
+        }
         [Test] public void EverySpringLandsOnTheTrack()
         {
             int seen = 0; for (int n = 1; n <= 20; n++)

@@ -565,42 +565,54 @@ namespace BallGame.Core
     /// <summary>Clay pots in a stack. They do no harm: the ball crashes through and they fly, bounce and tumble.</summary>
     public sealed class Pots : Obstacle
     {
-        const int K = 11; const float Rad = .42f; readonly Vector3[] _home;
-        public Pots(float s, in Frame f, int wide) : base(ObstacleKind.Pots, s, f, wide * (wide + 1) / 2)
+        // What St holds for each pot: 0 loose or not, 1 place, 4 speed, 7 turn, 11 place along the track, 12 how long it lies still.
+        const int K = 13; const float Rad = .42f, Still = .4f; readonly Vector3[] _home; readonly LevelData _lv;
+        /// <summary>How heavy a pot is next to the ball.</summary>
+        const float Weight = .05f;
+        public Pots(float s, LevelData lv, in Frame f, int wide) : base(ObstacleKind.Pots, s, f, wide * (wide + 1) / 2)
         {
-            _home = new Vector3[Shapes.Length]; int n = 0; for (int row = 0; row < wide; row++) for (int i = 0; i < wide - row; i++) _home[n++] = f.At((i - (wide - row - 1) * .5f) * .92f, Rad + row * .8f);
-            St = new float[Shapes.Length * K]; for (int i = 0; i < Shapes.Length; i++) { Shapes[i].Kind = ShapeKind.Sphere; Shapes[i].R = Rad; Shapes[i].Touch = Touch.Loose; } Reach = 22;
+            _lv = lv; _home = new Vector3[Shapes.Length]; int n = 0; for (int row = 0; row < wide; row++) for (int i = 0; i < wide - row; i++) _home[n++] = f.At((i - (wide - row - 1) * .5f) * .92f, Rad + row * .8f);
+            St = new float[Shapes.Length * K]; for (int i = 0; i < Shapes.Length; i++) { Shapes[i].Kind = ShapeKind.Sphere; Shapes[i].R = Rad; Shapes[i].Touch = Touch.Loose; } Reach = 26;
         }
-        // For each pot: moving or not, place, speed, turn axis and angle.
-        Vector3 At(int i, int k) => new Vector3(St[i * K + k], St[i * K + k + 1], St[i * K + k + 2]);
+        Vector3 Get(int i, int k) => new Vector3(St[i * K + k], St[i * K + k + 1], St[i * K + k + 2]);
         void Put(int i, int k, Vector3 v) { St[i * K + k] = v.X; St[i * K + k + 1] = v.Y; St[i * K + k + 2] = v.Z; }
-        void Go(int i, Vector3 v) { if (St[i * K] > 0) return; St[i * K] = 1; Put(i, 1, _home[i]); Put(i, 4, v); }
-        public override void OnTouch(int i, in Ball b)
+        Quaternion Turned(int i) => new Quaternion(St[i * K + 7], St[i * K + 8], St[i * K + 9], St[i * K + 10]);
+        void Turned(int i, Quaternion q) { St[i * K + 7] = q.X; St[i * K + 8] = q.Y; St[i * K + 9] = q.Z; St[i * K + 10] = q.W; }
+
+        /// <summary>The ball runs into a pot. n points from the pot to the ball. The stack comes loose, the pot is thrown, and the ball hardly feels it. Returns how hard the hit was.</summary>
+        public float Knock(int i, ref Ball b, Vector3 n, float depth)
         {
-            if (St[i * K] > 0) return; float v = b.V.Length(); for (int j = 0; j < Shapes.Length; j++)
-            {
-                // The whole stack gives way. The nearer a pot is, the harder it is thrown.
-                var d = _home[j] - b.P; float near = M.Clamp01(1.5f - d.Length() * .32f); Go(j, b.V * (.35f + .75f * near) + M.Norm(d + F.U * .6f) * (v * .30f * near + 1.2f));
-            }
+            if (St[i * K] == 0) for (int j = 0; j < Shapes.Length; j++) { St[j * K] = 1; Put(j, 1, _home[j]); Turned(j, F.Rot); St[j * K + 11] = S; }
+            Put(i, 1, Get(i, 1) - n * depth); var v = Get(i, 4); float hit = -Vector3.Dot(b.V - v, n); if (hit <= 0) return 0;
+            float push = hit * 1.35f / (1 + Weight); Put(i, 4, v - n * push + Vector3.UnitY * System.Math.Min(3.5f, hit * .24f)); St[i * K + 12] = 0; b.V += new Vector3(n.X, 0, n.Z) * (push * Weight); return hit;
         }
         public override void Step(float t, float dt, in Ball b)
         {
             for (int i = 0; i < Shapes.Length; i++)
             {
-                bool loose = St[i * K] > 0; Shapes[i].On = !loose; if (!loose) { Shapes[i].Set(_home[i], F.Rot); continue; } if (St[i * K] > 4) continue; St[i * K] += dt;
-                Vector3 p = At(i, 1), v = At(i, 4); v.Y -= 24 * dt; p += v * dt; var l = p - F.P; float h = Vector3.Dot(l, F.U), x = M.Abs(Vector3.Dot(l, F.R)), z = Vector3.Dot(l, F.F), down = Vector3.Dot(v, F.U);
-                if (h < Rad && h > -.3f && x < F.W && z > -8 && z < 16 && down < 0) { p += F.U * (Rad - h); v -= F.U * (down * 1.42f); v *= .84f; }   // bounces on the track, then rolls out
-                for (int j = 0; j < i; j++) if (St[j * K] > 0) { var d = p - At(j, 1); float q = d.LengthSquared(); if (q < 4 * Rad * Rad && q > 1e-4f) { var n = d / M.Sqrt(q); float w = Vector3.Dot(v - At(j, 4), n); if (w < 0) { v -= n * (w * .8f); Put(j, 4, At(j, 4) + n * (w * .8f)); } } }
-                Put(i, 1, p); Put(i, 4, v); Put(i, 7, new Vector3(v.Z, 0, -v.X)); St[i * K + 10] += v.Length() * dt * 1.6f;
+                if (St[i * K] == 0) { Shapes[i].On = true; Shapes[i].Set(_home[i], F.Rot); continue; }
+                if (_lv.Thinking) { Shapes[i].On = false; continue; }
+                Shapes[i].On = true; if (St[i * K + 12] < Still) Fly(i, dt); Shapes[i].Set(Get(i, 1), Turned(i));
             }
         }
-        public override void Parts(float t, List<Part> o)
+        /// <summary>A loose pot falls, bounces and rolls on the track, over its edge, on the land below and into the other pots.</summary>
+        void Fly(int i, float dt)
         {
-            for (int i = 0; i < Shapes.Length; i++)
+            Vector3 p = Get(i, 1), v = Get(i, 4); v.Y -= 26 * dt; p += v * dt; bool on = _lv.TouchTrack(p, Rad, ref St[i * K + 11], out var n, out float depth); float grip = .9f;
+            if (!on && _lv.Ground != null)
             {
-                if (St[i * K] > 3.9f) continue; bool loose = St[i * K] > 0; var ax = At(i, 7); var q = loose && ax.LengthSquared() > .01f ? M.Then(F.Rot, M.AxisAngle(M.Norm(ax), St[i * K + 10])) : F.Rot;
-                o.Add(new Part(MeshId.Pot, loose ? At(i, 1) : _home[i], q, One * M.Clamp01((3.9f - St[i * K]) * 2), i % 3));
+                float g = _lv.Ground(p.X, p.Z), w = _lv.Water != null ? _lv.Water(p.X, p.Z) : -1e9f;
+                if (w > g && p.Y < w) { v *= M.Exp(-dt * 3); v.Y += (26 + (w - .1f - p.Y) * 30) * dt; } else if (p.Y < g + Rad) { on = true; n = Vector3.UnitY; depth = g + Rad - p.Y; grip = 2.2f; }
             }
+            if (on) { p += n * depth; float vn = Vector3.Dot(v, n); if (vn < 0) v -= n * (vn * (vn < -1.5f ? 1.38f : 1)); v *= M.Exp(-dt * grip); }
+            for (int j = 0; j < Shapes.Length; j++)
+            {
+                if (j == i) continue; var o = Get(j, 1); var d = p - o; float l = d.LengthSquared(); if (l > 4 * Rad * Rad || l < 1e-6f) continue; l = M.Sqrt(l); d /= l; float over = (2 * Rad - l) * .5f; p += d * over; Put(j, 1, o - d * over);
+                var u = Get(j, 4); float w = Vector3.Dot(v - u, d); if (w < 0) { v -= d * (w * .65f); Put(j, 4, u + d * (w * .65f)); if (w < -.5f) St[j * K + 12] = 0; } if (over > .01f) St[j * K + 12] = System.Math.Min(St[j * K + 12], Still * .5f);
+            }
+            var om = Vector3.Cross(on ? n : Vector3.UnitY, v) / Rad; float turn = om.Length(); if (turn > .01f) Turned(i, Quaternion.Normalize(M.AxisAngle(om / turn, turn * dt) * Turned(i)));
+            St[i * K + 12] = (on && v.LengthSquared() < .12f) || p.Y < F.P.Y - 60 ? St[i * K + 12] + dt : 0; Put(i, 1, p); Put(i, 4, v);
         }
+        public override void Parts(float t, List<Part> o) { for (int i = 0; i < Shapes.Length; i++) { bool loose = St[i * K] > 0; o.Add(new Part(MeshId.Pot, loose ? Get(i, 1) : _home[i], loose ? Turned(i) : F.Rot, One, i % 3)); } }
     }
 }

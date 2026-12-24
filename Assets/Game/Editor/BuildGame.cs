@@ -61,9 +61,21 @@ namespace BallGame.EditorTools
             Add(d, app, "receiver", "com.kulmis.safariroll.DailyReminder")?.SetAttribute("exported", Ns, "false");
             // Counting levels stays off until the privacy question is settled, never uses the advertising ID and never serves ads.
             foreach (var k in new[] { "firebase_analytics_collection_enabled", "google_analytics_adid_collection_enabled", "google_analytics_default_allow_analytics_storage", "google_analytics_default_allow_ad_storage", "google_analytics_default_allow_ad_user_data", "google_analytics_default_allow_ad_personalization_signals" }) Add(d, app, "meta-data", k)?.SetAttribute("value", Ns, "false");
-            d.Save(f);
+            Theme(app, path); d.Save(f);
             string icons = Path.Combine(path, "src/main/res/drawable"); Directory.CreateDirectory(icons);
-            File.WriteAllText(Path.Combine(icons, "ic_reminder.xml"), "<vector xmlns:android=\"" + Ns + "\" android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\"><path android:fillColor=\"#FFFFFFFF\" android:pathData=\"M12,2 L15,8.6 L22,9.3 L16.8,14 L18.2,21 L12,17.4 L5.8,21 L7.2,14 L2,9.3 L9,8.6 Z\"/></vector>\n");
+            File.WriteAllText(Path.Combine(icons, "ic_reminder.xml"), "<vector xmlns:android=\"" + Ns + "\" android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\"><path android:fillColor=\"#FFFFFFFF\" android:strokeColor=\"#FFFFFFFF\" android:strokeWidth=\"3\" android:strokeLineJoin=\"round\" android:pathData=\"M12,4 L14.2,9.2 L20,9.8 L15.7,13.6 L17,19.2 L12,16.3 L7,19.2 L8.3,13.6 L4,9.8 L9.8,9.2 Z\"/></vector>\n");
+        }
+        /// <summary>The very first picture has the colour of our splash screen instead of black. Phones from Android 12 on put the app's icon on it.</summary>
+        static void Theme(XmlElement app, string path)
+        {
+            const string head = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n"; int n = 0; string res = Path.Combine(path, "src/main/res"); Directory.CreateDirectory(res + "/values"); Directory.CreateDirectory(res + "/values-v31"); string now = head, late = head;
+            foreach (XmlNode a in app.ChildNodes)
+            {
+                if (!(a is XmlElement e) || e.Name != "activity" || !e.GetAttribute("theme", Ns).StartsWith("@style/")) continue; string from = e.GetAttribute("theme", Ns), name = "SafariStart" + n++; e.SetAttribute("theme", Ns, "@style/" + name);
+                string body = "  <style name=\"" + name + "\" parent=\"" + from + "\">\n    <item name=\"android:windowBackground\">@color/safari_start</item>\n"; now += body + "  </style>\n"; late += body + "    <item name=\"android:windowSplashScreenBackground\">@color/safari_start</item>\n  </style>\n";
+            }
+            if (n == 0) { UnityEngine.Debug.LogWarning("[Build] No activity theme found: the first picture stays as Unity makes it"); return; }
+            File.WriteAllText(res + "/values/safari_start.xml", now + "  <color name=\"safari_start\">#F3703A</color>\n</resources>\n"); File.WriteAllText(res + "/values-v31/safari_start.xml", late + "</resources>\n");
         }
         /// <summary>Adds an entry with this name, or returns null if it is already there.</summary>
         static XmlElement Add(XmlDocument d, XmlElement parent, string tag, string name)

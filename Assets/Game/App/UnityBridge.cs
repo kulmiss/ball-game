@@ -13,13 +13,23 @@ namespace BallGame
         public static Quaternion U(this N.Quaternion q) => new Quaternion(q.X, q.Y, q.Z, q.W);
         public static Color32 Rgb(int c, byte a = 255) => new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, a);
 
-        public static Mesh ToMesh(MeshData d, string name)
+        /// <summary>A mesh as plain numbers. It can be made on any thread, and Unity takes it over quickly.</summary>
+        public sealed class Raw
         {
-            var v = new List<Vector3>(d.V.Count); var n = new List<Vector3>(d.V.Count); var c = new List<Color32>(d.V.Count); var u = new List<Vector2>(d.V.Count);
-            for (int i = 0; i < d.V.Count; i++) { v.Add(d.V[i].U()); n.Add(d.N[i].U()); c.Add(Rgb(d.C[i], d.A[i])); u.Add(new Vector2(d.U[i].X, d.U[i].Y)); }
-            var m = new Mesh { name = name, indexFormat = d.V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetUVs(0, u); m.SetTriangles(d.T, 0); m.RecalculateBounds(); m.UploadMeshData(true); return m;
+            readonly Vector3[] _v, _n; readonly Color32[] _c; readonly Vector2[] _u; readonly int[] _t;
+            public bool Empty => _v.Length == 0;
+            public Raw(MeshData d)
+            {
+                int k = d.V.Count; _v = new Vector3[k]; _n = new Vector3[k]; _c = new Color32[k]; _u = new Vector2[k]; _t = d.T.ToArray();
+                for (int i = 0; i < k; i++) { _v[i] = d.V[i].U(); _n[i] = d.N[i].U(); _c[i] = Rgb(d.C[i], d.A[i]); _u[i] = new Vector2(d.U[i].X, d.U[i].Y); }
+            }
+            public Mesh Make(string name)
+            {
+                var m = new Mesh { name = name, indexFormat = _v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                m.SetVertices(_v); m.SetNormals(_n); m.SetColors(_c); m.SetUVs(0, _u); m.SetTriangles(_t, 0); m.RecalculateBounds(); m.UploadMeshData(true); return m;
+            }
         }
+        public static Mesh ToMesh(MeshData d, string name) => new Raw(d).Make(name);
 
         /// <summary>A sphere whose texture has its middle on +Z, matching Balls.Texture.</summary>
         public static Mesh BallMesh(int seg, int rings, float r)
@@ -39,8 +49,22 @@ namespace BallGame
         { var c = new Color32[rgb.Length / 3]; for (int i = 0; i < c.Length; i++) c[i] = new Color32(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255); t.SetPixels32(c); t.Apply(true, true); }
 
         static Texture2D _star;
-        /// <summary>A small four-pointed sparkle.</summary>
-        public static Texture2D Star { get { if (_star != null) return _star; const int s = 64; _star = new Texture2D(s, s, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp }; var c = new Color32[s * s]; for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) { float a = (x + .5f) / s * 2 - 1, b = (y + .5f) / s * 2 - 1; c[y * s + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(1.2f - (Mathf.Abs(a * b) * 14 + a * a + b * b) * 1.2f))); } _star.SetPixels32(c); _star.Apply(); return _star; } }
+        /// <summary>A small star with five round points.</summary>
+        public static Texture2D Star
+        {
+            get
+            {
+                if (_star != null) return _star; const int s = 64; _star = new Texture2D(s, s, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp }; var c = new Color32[s * s]; var line = Props.StarLine(1.06f, .56f, 4);
+                for (int y = 0; y < s; y++) for (int x = 0; x < s; x++)
+                {
+                    // Inside or outside, and how far from the line.
+                    var p = new N.Vector2((x + .5f) / s * 2 - 1, (y + .5f) / s * 2 - 1); float near = 9; bool inside = false;
+                    for (int i = 0; i < line.Length; i++) { var a = line[i]; var b = line[(i + 1) % line.Length]; if (a.Y > p.Y != b.Y > p.Y && p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X) inside = !inside; var d = b - a; float t = Mathf.Clamp01(N.Vector2.Dot(p - a, d) / d.LengthSquared()); near = Mathf.Min(near, (p - a - d * t).Length()); }
+                    c[y * s + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(.5f + (inside ? near : -near) * 16)));
+                }
+                _star.SetPixels32(c); _star.Apply(); return _star;
+            }
+        }
         static Texture2D _dot;
         /// <summary>A soft round dot for particles and shadows.</summary>
         static Texture2D _band;

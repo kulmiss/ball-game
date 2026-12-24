@@ -49,7 +49,7 @@ namespace BallGame.Core
             Checkpoint(5);
             if (n <= WorldOne.Length) WorldOneBody(); else if (lv.Kind == LevelKind.Bonus) BonusBody(); else if (lv.Kind == LevelKind.Boss) BossBody(); else NormalBody();
             Finish();
-            PlaceCoins(); if (lv.Goal == Goal.Coins) lv.Need = (int)(lv.Coins.Count * .6f);
+            PlaceCoins(); UsefulPowers(); if (lv.Goal == Goal.Coins) lv.Need = (int)(lv.Coins.Count * .6f);
             return lv;
         }
 
@@ -134,6 +134,19 @@ namespace BallGame.Core
             {
                 acc += keep;
                 if (acc >= 1f) { acc -= 1f; lv.Coins.AddRange(g); }
+            }
+        }
+        /// <summary>Coins that a magnet can still reach before it runs out.</summary>
+        public static int CoinsAfter(LevelData lv, float s) { int n = 0; foreach (var c in lv.Coins) if (c.S > s + 2 && c.S < s + 95) n++; return n; }
+        /// <summary>True if something dangerous still comes after this place.</summary>
+        public static bool DangerAfter(LevelData lv, float s) { foreach (var o in lv.Obstacles) if (o.S > s + 4 && o.Kind != ObstacleKind.Pots && o.Kind != ObstacleKind.Dash && o.Kind != ObstacleKind.Spring) return true; return false; }
+        /// <summary>A magnet needs coins ahead and a shield needs danger ahead. A magnet without coins becomes a shield, and what helps nobody goes away.</summary>
+        void UsefulPowers()
+        {
+            for (int i = lv.Powers.Count - 1; i >= 0; i--)
+            {
+                var p = lv.Powers[i]; if (p.Kind == PowerKind.Boost || (p.Kind == PowerKind.Magnet && CoinsAfter(lv, p.S) >= 6)) continue;
+                if (DangerAfter(lv, p.S)) { p.Kind = PowerKind.Shield; lv.Powers[i] = p; } else lv.Powers.RemoveAt(i);
             }
         }
         void Power(float s, float x)
@@ -397,10 +410,10 @@ namespace BallGame.Core
             Go(8, 0, -14 * M.Deg, 3.2f, true, Curb, Curb, 2); Go(12, 0, -14 * M.Deg, 3.2f, true, Curb, Curb, 2);
             Go(10, 0, 18 * M.Deg, 3.2f, true, Curb, Curb, 2);
             Cut(); pitch = 0; var f = Now(); f.F.Y = 0; f.F = M.Norm(f.F); f.U = Vector3.UnitY; f.W = 5f; var lip = pos;
-            for (int i = 1; i <= 60; i++) { pos = lip + f.F * i - Vector3.UnitY * Math.Min(6f, i * 0.9f); lv.Guide.Add(Now()); }
+            for (int i = 1; i <= 72; i++) { pos = lip + f.F * i - Vector3.UnitY * Math.Min(6f, i * 0.9f); lv.Guide.Add(Now()); }
             for (int i = 0; i < 5; i++)
             {
-                float a = i == 0 ? 1 : 3 + i * 5, b = i == 4 ? 44 : 3 + (i + 1) * 5; var g = f; g.P = lip + f.F * ((a + b) * 0.5f) - Vector3.UnitY * 6f;
+                float a = i == 0 ? 1 : 5.5f + i * 7.75f, b = i == 4 ? 56 : 5.5f + (i + 1) * 7.75f; var g = f; g.P = lip + f.F * ((a + b) * 0.5f) - Vector3.UnitY * 6f;
                 lv.Pads.Add(new Pad { F = g, HalfLen = (b - a) * 0.5f, Mult = i + 1 });
             }
         }

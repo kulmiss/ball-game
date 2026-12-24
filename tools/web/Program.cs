@@ -22,7 +22,7 @@ public static partial class Api
     [JSExport] public static int ModelIndex(string name) => ModelBank.Index(name);
     [JSExport] public static string Load(int n)
     {
-        lv = LevelBuilder.Build(n); race = null; sim = new Sim(lv); wm = new WorldMesh(lv); cam.Snap(true); bot = null; var t = Theme.For(lv); sim.Ground = wm.LandAt; sim.Water = wm.WaterAt; sim.PushOut = wm.PushOut; var sb = new StringBuilder();
+        lv = LevelBuilder.Build(n); race = null; sim = new Sim(lv); wm = new WorldMesh(lv); cam.Snap(true); bot = null; var t = Theme.For(lv); sim.Ground = wm.LandAt; sim.Water = wm.WaterAt; sim.PushOut = wm.PushOut; sim.Animal = wm.AnimalAt; var sb = new StringBuilder();
         sb.Append($"{{\"n\":{n},\"world\":{lv.World},\"name\":\"{t.Name}\",\"kind\":{(int)lv.Kind},\"boss\":\"{t.BossName}\",\"track\":{wm.Track.Count},\"scenery\":{wm.Scenery.Count},\"fog\":{t.Fog},\"fs\":{t.FogStart},\"fe\":{t.FogEnd},\"sun\":{t.SunLight},\"amb\":{t.Ambient},\"top\":{t.SkyTop},\"low\":{t.SkyLow},\"sy\":{t.SunYaw},\"sp\":{t.SunPitch},\"limit\":{lv.TimeLimit},\"title\":\"{lv.Title}\",\"say\":\"{lv.Say}\",\"goal\":{(int)lv.Goal},\"need\":{lv.Need},\"finish\":{lv.FinishS:0},\"key\":\"{t.Key}\",\"rain\":{(t.Rain ? 1 : 0)},\"flies\":{(t.Flies ? 1 : 0)},\"coins\":[");
         sb.Append(string.Join(",", lv.Coins.Select(c => FormattableString.Invariant($"{c.P.X:0.##},{c.P.Y:0.##},{c.P.Z:0.##}")))); sb.Append("],\"powers\":[");
         sb.Append(string.Join(",", lv.Powers.Select(c => FormattableString.Invariant($"{c.P.X:0.##},{c.P.Y:0.##},{c.P.Z:0.##},{(int)c.Kind}")))); sb.Append("],\"lantern\":[");
@@ -52,7 +52,7 @@ public static partial class Api
     [JSExport] public static string Obstacles() => string.Join(";", lv.Obstacles.Select(o => o.Kind + ":" + (int)o.S));
     [JSExport] public static byte[] Frame(double dt, double sx, double sy)
     {
-        float k = sim.Advance((float)dt * cam.Pace((float)dt), new Vector2((float)sx, (float)sy)); part = k; var p = Vector3.Lerp(sim.PrevP, sim.Ball.P, k); cam.Update(sim, p, (float)dt);
+        float k = sim.Advance((float)dt, new Vector2((float)sx, (float)sy)); part = k; var p = Vector3.Lerp(sim.PrevP, sim.Ball.P, k); cam.Update(sim, p, (float)dt);
         parts.Clear(); clock += (float)dt; Critters.Scene(sim, wm, clock, parts);
         var ms = new MemoryStream(); var w = new BinaryWriter(ms); void V(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
         V(p); w.Write(sim.Spin.X); w.Write(sim.Spin.Y); w.Write(sim.Spin.Z); w.Write(sim.Spin.W); V(cam.Pos); V(cam.Look); w.Write(cam.Fov);

@@ -52,8 +52,17 @@ namespace BallGame
         // ---------- menu ----------
         public void Loading()
         {
-            var c = Column(Page(Loading, null, Teal)); Title(c, GameInfo.Title, 48); Text(c, "Rolling in...", 20, Cream).Gap(24);
+            var c = Column(Page(Loading, null, Teal)); c.style.alignItems = Align.Center; Title(c, GameInfo.Title, 48); Text(c, "Rolling in...", 20, Cream).Gap(24); Bar(c, 220, out _load).Gap(12); _loadW = 214;
         }
+        VisualElement _load; float _loadW;
+        /// <summary>The first screen. It looks the same as the picture that the phone shows before the game runs.</summary>
+        public void Splash()
+        {
+            var p = Page(Splash, null, Hex(0xF3703A)); var pic = Pic(null, "Art/splash", 1); pic.Fill(); pic.style.width = pic.style.height = StyleKeyword.Auto; Cover(pic); _root.Insert(1, pic);
+            var b = Box(p).At(0, NA, 0, 90); b.pickingMode = PickingMode.Ignore; b.style.alignItems = Align.Center; Bar(b, 220, out _load); _loadW = 214;
+        }
+        /// <summary>Moves the bar of the loading screen, from 0 to 1.</summary>
+        public void Loaded(float k) { if (_load != null) _load.style.width = _loadW * Mathf.Clamp01(k); }
         public void Menu()
         {
             var p = Page(Menu, () => Application.Quit(), Clear); var top = Box(p, true).Pad(20, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; Square(top, "gear", () => Settings(Menu)); var pill = CoinPill(top, D.Coins).parent; pill.RegisterCallback<ClickEvent>(_ => Shop(2));

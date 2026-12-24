@@ -386,7 +386,7 @@ namespace BallGame.Core
                 case 0: m.Skin(Surf.Metal).Push().Cyl(.12f, .04f, 3.2f, Cream, 6).Pop(); m.Skin(Surf.Paint, MeshData.Glow); for (int k = 0; k < 3; k++) m.Push().Move(0, .8f + k * .8f, 0).Ring(.42f - k * .1f, .05f, neon2, 12, 5).Pop(); m.Push().Move(0, 3.2f, 0).Ball(.17f, Red, 7).Pop(); break;
                 case 1: m.Skin(Surf.Leaf); for (int k = 0; k < 5; k++) m.Push().Move(M.Cos(k * 1.26f) * t * .28f, .35f, M.Sin(k * 1.26f) * t * .28f).Size(1, .8f, 1).Ball(.55f + k % 2 * .18f, k % 2 == 0 ? 0x2E9A6A : 0x3FB87A, 7).Pop(); m.Skin(Surf.Paint, MeshData.Glow); for (int k = 0; k < 4; k++) m.Push().Move((k & 1) * t * .7f - t * .35f, .9f, (k >> 1) * t * .7f - t * .35f).Ball(.13f, 0xFFE48A, 6).Pop(); break;
                 case 2: // A big star sign on two posts.
-                    m.Skin(Surf.Metal); for (int s = -1; s <= 1; s += 2) m.Push().Move(s * .6f, 0, 0).Cyl(.07f, .07f, 1.3f, 0x8A7AD8, 5).Pop(); m.Skin(Surf.Paint, MeshData.Glow); for (int side = -1; side <= 1; side += 2) { m.Push().Move(0, 2.1f, 0).Turn(0, side > 0 ? 0 : 180, 0); for (int k = 0; k < 10; k++) { float a0 = k * M.PI / 5 + M.PI / 2, a1 = a0 + M.PI / 5, r0 = k % 2 == 0 ? 1.25f : .55f, r1 = k % 2 == 0 ? .55f : 1.25f; m.Face(new Vector3(0, 0, .1f), new Vector3(M.Cos(a0) * r0, M.Sin(a0) * r0, .02f), new Vector3(M.Cos(a1) * r1, M.Sin(a1) * r1, .02f), k % 2 == 0 ? 0xFFD766 : 0xFFB53A); } m.Pop(); } break;
+                    m.Skin(Surf.Metal); for (int s = -1; s <= 1; s += 2) m.Push().Move(s * .6f, 0, 0).Cyl(.07f, .07f, 1.3f, 0x8A7AD8, 5).Pop(); m.Skin(Surf.Paint, MeshData.Glow); for (int side = -1; side <= 1; side += 2) { m.Push().Move(0, 2.1f, 0).Turn(0, side > 0 ? 0 : 180, 0); var star = StarLine(1.4f, .78f, 4); for (int k = 0; k < star.Length; k++) { var u = star[(k + 1) % star.Length]; var q = star[k]; m.Face(new Vector3(0, 0, .1f), new Vector3(u.X, u.Y, .02f), new Vector3(q.X, q.Y, .02f), Col.Mix(0xFFB53A, 0xFFE07A, M.Clamp01(.5f + q.Y * .4f))); } m.Pop(); } break;
                 default: m.Skin(Surf.Metal).Push().Size(1, .55f, 1).Ball(t * .5f, Col.Light(a, .3f), 12).Pop(); m.Skin(Surf.Paint, MeshData.Glow).Push().Move(0, t * .27f, 0).Cyl(.09f, .03f, 1.6f, neon2, 6).Pop(); break;
             }
             m.Pop(); m.Skin(Surf.Paint); return m;
@@ -402,14 +402,25 @@ namespace BallGame.Core
         public static MeshData Mountain(int body, int cap) { var m = New(); m.Lathe(new[] { new Vector2(34, 0), new Vector2(23, 9), new Vector2(13, 19), new Vector2(7, 25), new Vector2(4.5f, 27), new Vector2(0, 26.4f) }, 13, (i, s) => i >= 3 || i == 2 && s % 3 != 0 ? cap : (s & 1) == 0 ? body : Col.Dark(body, .08f), false); return m; }
 
         // ---------- pick-ups and extras ----------
+        /// <summary>The outline of a star with five round points, clockwise from the top.</summary>
+        public static Vector2[] StarLine(float outer, float inner, int round)
+        {
+            var l = new System.Collections.Generic.List<Vector2>(); Vector2 P(int k) { float a = k * M.PI / 5, r = (k & 1) == 0 ? outer : inner; return new Vector2(M.Sin(a) * r, M.Cos(a) * r); }
+            for (int k = 0; k < 10; k++)
+            {
+                Vector2 b = P(k), a = P(k + 9), c = P(k + 1); if ((k & 1) == 1) { l.Add(b); continue; }
+                a = Vector2.Lerp(b, a, .42f); c = Vector2.Lerp(b, c, .42f); for (int i = 0; i <= round; i++) { float u = i / (float)round; l.Add(Vector2.Lerp(Vector2.Lerp(a, b, u), Vector2.Lerp(b, c, u), u)); }
+            }
+            return l.ToArray();
+        }
         /// <summary>A thick gold coin with a round edge and a raised star on both sides.</summary>
         public static MeshData CoinMesh()
         {
             var m = New().Skin(Surf.Metal); m.Push().Turn(90, 0, 0).Move(0, -.08f, 0).Lathe(new[] { new Vector2(0, .035f), new Vector2(.32f, .035f), new Vector2(.35f, .0f), new Vector2(.43f, 0), new Vector2(.47f, .04f), new Vector2(.47f, .12f), new Vector2(.43f, .16f), new Vector2(.35f, .16f), new Vector2(.32f, .125f), new Vector2(0, .125f) }, 22, (i, s) => i == 0 || i == 8 ? 0xFFBE1E : i == 1 || i == 7 ? 0xF29A12 : i == 4 ? 0xFFC93A : 0xFFDC5A).Pop();
-            for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 10; i++)
+            var star = StarLine(.27f, .150f, 3); for (int s = -1; s <= 1; s += 2) for (int i = 0; i < star.Length; i++)
             {
-                Vector3 P(int k, float z) { float a = k * M.PI / 5, r = (k & 1) == 0 ? .245f : .115f; return new Vector3(M.Sin(a) * r, M.Cos(a) * r, z * s); } Vector3 o = new Vector3(0, 0, .10f * s), a0 = P(i, .062f), a1 = P(i + 1, .062f), b0 = P(i, .04f), b1 = P(i + 1, .04f); int c = (i & 1) == 0 ? 0xFFF0A0 : 0xFFD850;
-                if (s < 0) { m.Quad(o, a0, a1, o, c, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero); m.Quad(a0, b0, b1, a1, 0xD9840E, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero); } else { m.Quad(o, a1, a0, o, c, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero); m.Quad(a1, b1, b0, a0, 0xD9840E, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero); }
+                Vector3 P(int k, float z) { var v = star[k % star.Length]; return new Vector3(v.X, v.Y, z * s); } Vector3 o = new Vector3(0, 0, .10f * s), a0 = P(i, .062f), a1 = P(i + 1, .062f), b0 = P(i, .04f), b1 = P(i + 1, .04f); int c = Col.Mix(0xFFD850, 0xFFF4B0, M.Clamp01(.5f + a0.Y * 2.4f - a0.X * s * 1.2f)); var z = Vector2.Zero;
+                if (s < 0) { m.Quad(o, a0, a1, o, c, z, z, z, z); m.Quad(a0, b0, b1, a1, 0xD9840E, z, z, z, z); } else { m.Quad(o, a1, a0, o, c, z, z, z, z); m.Quad(a1, b1, b0, a0, 0xD9840E, z, z, z, z); }
             }
             return m;
         }
