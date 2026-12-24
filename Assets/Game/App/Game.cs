@@ -169,7 +169,7 @@ namespace BallGame
                 case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.1f); break;
                 case Ev.Caught: Sound.Play("caught"); Buzz(90); _ui.Toast("Caught!"); Finishing(1.2f); break;
                 case Ev.Near: Sound.Play("jump", .45f, 1.7f); Buzz(12); View.Burst(p, 0xFFFFFF, 10); _ui.Toast("Close! +" + Sim.CoinsPerNear); break;
-                case Ev.Checkpoint: if (Data.Ghost && _best?.Lead((int)e.Amount, View.Sim.PlayTime) is float lead && View.Sim.Rec != null) _ui.Toast(Mathf.Abs(lead) < .05f ? "Level with your best!" : lead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).TrimStart('-') + (lead >= 0 ? " s ahead!" : " s behind")); Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
+                case Ev.Checkpoint: if (Data.Ghost && _best?.Lead((int)e.Amount, View.Sim.PlayTime) is float lead && View.Sim.Rec != null) _ui.Toast(Mathf.Abs(lead) < .05f ? "Neck and neck!" : lead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).TrimStart('-') + (lead >= 0 ? " s ahead!" : " s behind")); Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
                 case Ev.Power: Sound.Play("power"); View.Burst(p, 0x5AC0F0, 16); break;
                 case Ev.ShieldBreak: Sound.Play("shield"); Buzz(30); View.Burst(p, 0x7AC8FF, 20); break;
                 case Ev.TileCrack: Sound.Play("crack", 0.7f); break;
