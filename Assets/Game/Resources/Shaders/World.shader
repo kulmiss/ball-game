@@ -30,6 +30,7 @@ Shader "BallGame/World"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_instancing
             #pragma multi_compile_local_fragment _ NEAR_FADE
+            #pragma multi_compile_fragment _ LOOK_FINE
             #include "Look.hlsl"
             TEXTURE2D_ARRAY(_LookSurfaces); SAMPLER(sampler_LookSurfaces);
             struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -46,11 +47,20 @@ Shader "BallGame/World"
                 // Things the ball has passed dissolve before they cover the view.
                 float2 d = floor(i.p.xy); clip(saturate((-TransformWorldToView(i.w).z - _NearBall + 3.4) / 2.2) - (frac(52.9829189 * frac(dot(d, float2(0.06711056, 0.00583715)))) * 0.98 + 0.01));
                 #endif
-                float3 n = normalize(i.n.xyz); Light l = GetMainLight(TransformWorldToShadowCoord(i.w)); half lit = saturate(dot(n, l.direction)) * l.shadowAttenuation;
+                float3 n = normalize(i.n.xyz);
                 half4 s = SAMPLE_TEXTURE2D_ARRAY(_LookSurfaces, sampler_LookSurfaces, i.uv.xy, round(i.uv.z));
+                #if defined(LOOK_FINE)
+                // Strong phones only: the light and dark spots of the pattern tilt the surface, so that it gets real depth.
+                {
+                    const float e = 1.25 / 1024; float2 u = i.uv.xy; half hx = SAMPLE_TEXTURE2D_ARRAY(_LookSurfaces, sampler_LookSurfaces, u + float2(e, 0), round(i.uv.z)).g - s.g, hy = SAMPLE_TEXTURE2D_ARRAY(_LookSurfaces, sampler_LookSurfaces, u + float2(0, e), round(i.uv.z)).g - s.g;
+                    float3 a = cross(ddy(i.w), n), b = cross(n, ddx(i.w)); float2 u1 = ddx(u), u2 = ddy(u); float3 t = a * u1.x + b * u2.x, v = a * u1.y + b * u2.y;
+                    float k = rsqrt(max(max(dot(t, t), dot(v, v)), 1e-12)) * 1.5 * saturate(1.4 - distance(i.w, _WorldSpaceCameraPos) * 0.04); n = normalize(n + (t * hx + v * hy) * k);
+                }
+                #endif
+                Light l = GetMainLight(TransformWorldToShadowCoord(i.w)); half lit = saturate(dot(n, l.direction)) * l.shadowAttenuation;
                 half3 c = i.c * s.rgb * 2 * (LookAmbient(n) + l.color * lit + _Glow);
-                if (i.n.w > 0.5) return half4(MixFog(i.c * s.rgb * 2 * 1.12, i.fog), 1);
-                return half4(MixFog(LookShine(c, n, i.w, s.a, lit, l), i.fog), 1);
+                if (i.n.w > 0.5) return half4(LookFog(LookGrade(i.c * s.rgb * 2 * _LookGlow), i.w, i.fog, l), 1);
+                return half4(LookFog(LookShine(c, n, i.w, s.a, lit, l), i.w, i.fog, l), 1);
             }
             ENDHLSL
         }

@@ -42,11 +42,11 @@ namespace BallGame
             Sound = new GameObject("Sound").AddComponent<Sound>(); Sound.Data = Data;
             View = new GameObject("View").AddComponent<GameView>(); View.Cam = cam; View.Sun = sun; View.Setup();
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { _pipe = Instantiate(a); QualitySettings.renderPipeline = _pipe; }
-            _rate = new RateGuard(Device.ScreenRate, Data.FastScreen && !Application.isEditor); ApplyQuality(); UiKit.Click = () => Sound.Play("click", 0.7f);
+            NewGuard(); UiKit.Click = () => Sound.Play("click", 0.7f);
             _ui = new GameObject("Screens").AddComponent<Screens>(); _ui.Setup(this); _ui.Loading();
         }
         void Start() => StartCoroutine(FirstScreen());
-        System.Collections.IEnumerator FirstScreen() { yield return null; yield return null; ShowMenu(); }
+        System.Collections.IEnumerator FirstScreen() { yield return null; yield return null; Shader.WarmupAllShaders(); yield return null; ShowMenu(); }   // shaders are made ready behind the loading screen, not during play
 
         /// <summary>Hands out a purchase once and saves. True also if this order was handled before, so that the store can close it.</summary>
         bool GiveOrder(string product, string order) => ((order != null && Data.Orders.Contains(order)) || Rules.Deliver(product, order)) && Save();   // not stored on the phone: the store keeps it open and tries again
@@ -58,19 +58,32 @@ namespace BallGame
 
         /// <summary>Plans the message for tomorrow when the player leaves, and takes it back when they return.</summary>
         void Remind(bool leaving) { if (leaving && Data.Reminder) Reminder.Plan(Progress.ReminderAt(DateTime.Now), GameInfo.Title, "Your daily reward is ready. Come and collect it!"); else Reminder.Cancel(); }
-        RateGuard _rate = new RateGuard(60, false); SpeedGuard _guard; public void NewGuard() => _guard = null;
-        /// <summary>Lowers the detail during play when the phone is too slow for it.</summary>
-        void WatchSpeed()
+        // ---------- smoothness and detail ----------
+        SpeedGuard _guard; bool _slowNoted; int _fastLevels; readonly EvenClock _clock = new EvenClock();
+        /// <summary>Starts watching the speed again, with the detail this phone had last time. A new phone starts with what its chips can show.</summary>
+        void NewGuard()
         {
-            if (Robot != null) return; if (_rate.Frame(Time.unscaledDeltaTime)) { Data.FastScreen = false; Application.targetFrameRate = 60; _guard?.Rest(); } if (_rate.Target > 60 || !Data.AutoQuality) return;
-            _guard ??= new SpeedGuard(Data.Detail); if (_guard.Frame(Time.unscaledDeltaTime)) { Data.Detail = _guard.Detail; ApplyQuality(); Debug.Log("[Speed] detail " + Data.Detail); }
+            string phone = "2 " + SystemInfo.deviceModel; if (Data.DetailFor != phone || Data.Detail < 0) { Data.DetailFor = phone; Data.SlowStarts = 0; Data.Detail = PhoneClass.Detail(SystemInfo.graphicsDeviceName, SystemInfo.systemMemorySize); }
+            // Low, medium and high are steps 1, 3 and 5 of the automatic detail. A phone that was too slow three times is not asked for more than 60 again.
+            int d = Application.isEditor ? SpeedGuard.Most : Data.AutoQuality ? Data.Detail : 1 + Data.Quality * 2; _guard = new SpeedGuard(d, Application.isEditor || Data.SlowStarts >= 3 ? 60 : Device.BestRate, !Data.AutoQuality || Application.isEditor); _slowNoted = false; _fastLevels = 0; ApplyQuality();
+            Debug.Log($"[Speed] {SystemInfo.graphicsDeviceName}, {SystemInfo.systemMemorySize} MB, screen {Device.BestRate:0}: detail {_guard.Detail}, {_guard.Target} pictures a second");
         }
-        public void ApplyQuality()
+        /// <summary>0 lets the game choose, 1 to 3 are low, medium and high.</summary>
+        public void SetQuality(int k) { Data.AutoQuality = k == 0; if (k == 0) Data.Detail = -1; else Data.Quality = k - 1; Data.SlowStarts = 0; NewGuard(); Save(); }
+        /// <summary>Shows one of the six details at once, for the pictures of the play test.</summary>
+        public void ShowDetail(int d) { _guard = new SpeedGuard(d); ApplyQuality(); }
+        void WatchSpeed() { if (Robot == null && Now == Mode.Playing && !Application.isEditor && _guard.Frame(Time.unscaledDeltaTime)) SpeedChanged(); }
+        void SpeedChanged()
         {
-            // Low, medium and high are steps 1, 3 and 4 of the automatic detail.
-            int d = Data.AutoQuality ? Data.Detail : Data.Quality == 0 ? 1 : Data.Quality == 1 ? 3 : 4; Critters.Reach = d == 0 ? .6f : d == 1 ? .75f : 1; View.Far = d == 0 ? .75f : 1;
-            View.Sun.shadows = d <= 1 ? LightShadows.None : LightShadows.Soft; if (_pipe == null) return;
-            _pipe.renderScale = new[] { .65f, .75f, .85f, .9f, 1f }[d]; _pipe.msaaSampleCount = d == 0 ? 1 : d <= 2 ? 2 : 4; _pipe.shadowDistance = d == 4 ? 55 : d == 3 ? 38 : 28;
+            if (Data.AutoQuality) Data.Detail = _guard.Detail; if (_guard.GaveUpSpeed && !_slowNoted) { _slowNoted = true; Data.SlowStarts++; } ApplyQuality(); Debug.Log($"[Speed] detail {_guard.Detail}, {_guard.Target} pictures a second");
+        }
+        void ApplyQuality()
+        {
+            int d = _guard.Detail; Critters.Reach = d == 0 ? .6f : d == 1 ? .75f : 1; View.Far = d == 0 ? .75f : 1; View.Sun.shadows = d <= 1 ? LightShadows.None : LightShadows.Soft; View.Fine(d >= 4);
+            QualitySettings.anisotropicFiltering = d >= 4 ? AnisotropicFiltering.ForceEnable : d >= 2 ? AnisotropicFiltering.Enable : AnisotropicFiltering.Disable;
+            Application.targetFrameRate = _guard.Target; Device.WantRate(_guard.Target); if (_pipe == null) return;
+            // Weaker phones draw fewer points than their screen has. A phone with a small screen keeps all of them.
+            _pipe.renderScale = Mathf.Clamp(new[] { 620f, 740, 860, 1000, 1200, 1440 }[d] / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height)), .5f, 1); _pipe.supportsHDR = d >= 4; _pipe.msaaSampleCount = d == 0 ? 1 : d <= 2 ? 2 : 4; _pipe.shadowDistance = d == 5 ? 60 : d == 4 ? 50 : d == 3 ? 38 : 28;
         }
         public int Today => Progress.DayOf(DateTime.Now);
         public bool DailyReady => Rules.DailyReady(Today);
@@ -88,7 +101,7 @@ namespace BallGame
         // ---------- moving between screens ----------
         public void ShowMenu()
         {
-            Now = Mode.Menu; Rules.Missions.Refresh(Today); View.Race(null); Application.targetFrameRate = 60; Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+            Now = Mode.Menu; Rules.Missions.Refresh(Today); View.Race(null); Prepare(Data.Unlocked); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
         void Prepare(int level) { if (_loadedFor == level && View.Sim != null) { View.Sim.Restart(); View.Rig.Snap(true); return; } View.Load(level); _loadedFor = level; }
         public void Play(int level)
@@ -98,11 +111,11 @@ namespace BallGame
         System.Collections.IEnumerator LoadThenPlay()
         {
             Now = Mode.Over; yield return null; yield return null;     // lets the loading screen appear first
-            _guard?.Rest(); _rate.Rest(); Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
+            Prepare(Level); View.SetBall(Balls.IndexOf(Data.Ball)); View.SetTrail(Data.Trail); Sound.Tune("world" + View.Sim.Level.World);
             if (View.Sim.Level.Kind == LevelKind.Boss) { View.Draw(0, 0, true); _ui.BossIntro(); } else if (Level == 1 && !Data.SeenIntro) { Data.SeenIntro = true; Save(); _ui.Intro(Begin); } else Begin();
         }
-        public void Begin() { ReadyToRace(); Services.Counts.LevelStart(Level); Roll(); if (Rules.NeedsShield(Level)) { View.Sim.Shield = true; _ui.Toast("Free shield!"); } }
-        void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; Application.targetFrameRate = _rate.Target; _ui.Hud(); }
+        public void Begin() { if (Robot == null && !Application.isEditor) { if (_guard.Target > 60 && ++_fastLevels >= 5) Data.SlowStarts = 0; if (_guard.NextLevel()) SpeedChanged(); } ReadyToRace(); Services.Counts.LevelStart(Level); Roll(); if (Rules.NeedsShield(Level)) { View.Sim.Shield = true; _ui.Toast("Free shield!"); } }
+        void Roll() { _swipe = Vector2.zero; _ending = false; Now = Mode.Playing; _guard.Rest(); _ui.Hud(); }
         public void Restart() { View.Sim.Restart(); View.Rig.Snap(); Begin(); }
         public void Pause() { if (Now != Mode.Playing || _ending) return; Now = Mode.Paused; _ui.Pause(); }
         public void Resume() { _swipe = Vector2.zero; Now = Mode.Playing; _ui.Hud(); }
@@ -143,7 +156,7 @@ namespace BallGame
         void Update()
         {
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_adOpen) _ui.Back(); WatchAd();
-            var sim = View.Sim; if (sim == null) return; float dt = Time.deltaTime;
+            var sim = View.Sim; if (sim == null) return; float dt = Application.isEditor ? Time.deltaTime : _clock.Next(Time.deltaTime, _guard.Target);
             if (Now == Mode.Menu) { View.Draw(1, dt, false); _menuT += dt; View.MenuCamera(_menuT); Sound.Roll(0, false); return; }
             if (Now == Mode.Paused || (Now == Mode.Over && !_ending)) { Sound.Roll(0, false); return; }
             var s = _swipe * Data.Swipe; _swipe = Vector2.zero; float k = 1;
@@ -169,7 +182,7 @@ namespace BallGame
                 case Ev.Fall: Sound.Play("fall"); Buzz(60); Finishing(1.1f); break;
                 case Ev.Caught: Sound.Play("caught"); Buzz(90); _ui.Toast("Caught!"); Finishing(1.2f); break;
                 case Ev.Near: Sound.Play("jump", .45f, 1.7f); Buzz(12); View.Burst(p, 0xFFFFFF, 10); _ui.Toast("Close! +" + Sim.CoinsPerNear); break;
-                case Ev.Checkpoint: if (Data.Ghost && _best?.Lead((int)e.Amount, View.Sim.PlayTime) is float lead && View.Sim.Rec != null) _ui.Toast(Mathf.Abs(lead) < .05f ? "Level with your best!" : lead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).TrimStart('-') + (lead >= 0 ? " s ahead!" : " s behind")); Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
+                case Ev.Checkpoint: if (Data.Ghost && _best?.Lead((int)e.Amount, View.Sim.PlayTime) is float lead && View.Sim.Rec != null) _ui.Toast(Mathf.Abs(lead) < .05f ? "Neck and neck!" : lead.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).TrimStart('-') + (lead >= 0 ? " s ahead!" : " s behind")); Sound.Play("checkpoint", 0.8f); View.Burst(p, 0x5BE07A, 16); break;
                 case Ev.Power: Sound.Play("power"); View.Burst(p, 0x5AC0F0, 16); break;
                 case Ev.ShieldBreak: Sound.Play("shield"); Buzz(30); View.Burst(p, 0x7AC8FF, 20); break;
                 case Ev.TileCrack: Sound.Play("crack", 0.7f); break;

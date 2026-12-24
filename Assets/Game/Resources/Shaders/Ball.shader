@@ -26,7 +26,7 @@ Shader "BallGame/Ball"
                 half3 a = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb; float3 n = normalize(i.n), v = normalize(GetWorldSpaceViewDir(i.w)); Light l = GetMainLight();
                 half d = saturate(dot(n, l.direction));
                 half3 c = a * (LookAmbient(n) + l.color * d + _Glow + 0.08);
-                return half4(MixFog(LookShine(c, n, i.w, 0.45 + 0.3 * _Shine, d, l), i.fog), 1);
+                return half4(LookFog(LookShine(c, n, i.w, 0.45 + 0.3 * _Shine, d, l), i.w, i.fog, l), 1);
             }
             ENDHLSL
         }

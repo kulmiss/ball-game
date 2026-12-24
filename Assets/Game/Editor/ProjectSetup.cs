@@ -25,7 +25,9 @@ namespace BallGame.EditorTools
             string rp = Cfg + "/Renderer.asset", pp = Cfg + "/Pipeline.asset"; var r = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rp);
             if (r == null) { r = ScriptableObject.CreateInstance<UniversalRendererData>(); AssetDatabase.CreateAsset(r, rp); }
             var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(pp); if (a == null) { a = UniversalRenderPipelineAsset.Create(r); AssetDatabase.CreateAsset(a, pp); }
-            a.supportsHDR = false; a.shadowDistance = 45; a.shadowCascadeCount = 1; a.msaaSampleCount = 2; a.supportsCameraDepthTexture = false; a.supportsCameraOpaqueTexture = false; Set(a, "m_SoftShadowsSupported", true); Set(a, "m_AdditionalLightsRenderingMode", 0); EditorUtility.SetDirty(a);
+            a.supportsHDR = true; a.shadowDistance = 45; a.shadowCascadeCount = 1; a.msaaSampleCount = 2; a.supportsCameraDepthTexture = false; a.supportsCameraOpaqueTexture = false; Set(a, "m_SoftShadowsSupported", true); Set(a, "m_AdditionalLightsRenderingMode", 0); EditorUtility.SetDirty(a);
+            // The glow needs Unity's own effect shaders. Weaker phones never use them.
+            if (r.postProcessData == null) { r.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset"); if (r.postProcessData == null) throw new System.Exception("Unity's effect shaders were not found"); EditorUtility.SetDirty(r); }
             GraphicsSettings.defaultRenderPipeline = a; int now = QualitySettings.GetQualityLevel(); for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = a; } QualitySettings.SetQualityLevel(now, false);
         }
         static void Set(Object o, string field, object v)
@@ -50,9 +52,9 @@ namespace BallGame.EditorTools
         /// <summary>One tall picture with eight patterns becomes a texture with eight layers.</summary>
         static void Surfaces(TextureImporter t)
         {
-            var s = new TextureImporterSettings(); t.ReadTextureSettings(s); if (s.textureShape == TextureImporterShape.Texture2DArray && s.flipbookRows == 8 && !s.sRGBTexture) return;
+            var s = new TextureImporterSettings(); t.ReadTextureSettings(s); if (s.textureShape == TextureImporterShape.Texture2DArray && s.flipbookRows == 8 && !s.sRGBTexture && t.maxTextureSize == 8192) return;
             s.textureType = TextureImporterType.Default; s.textureShape = TextureImporterShape.Texture2DArray; s.flipbookColumns = 1; s.flipbookRows = 8; s.sRGBTexture = false; s.alphaSource = TextureImporterAlphaSource.FromInput; s.alphaIsTransparency = false; s.npotScale = TextureImporterNPOTScale.None; s.mipmapEnabled = true; s.wrapMode = TextureWrapMode.Repeat; s.filterMode = FilterMode.Bilinear; s.aniso = 4; t.SetTextureSettings(s);
-            t.maxTextureSize = 4096; t.textureCompression = TextureImporterCompression.CompressedHQ; t.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 4096, format = TextureImporterFormat.ASTC_6x6 }); t.SaveAndReimport();
+            t.maxTextureSize = 8192; t.textureCompression = TextureImporterCompression.CompressedHQ; t.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 8192, format = TextureImporterFormat.ASTC_6x6 }); t.SaveAndReimport();
         }
         static void Sounds()
         {
