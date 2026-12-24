@@ -58,7 +58,7 @@ namespace BallGame
         /// <summary>The first screen. It looks the same as the picture that the phone shows before the game runs.</summary>
         public void Splash()
         {
-            var p = Page(Splash, null, Hex(0xF3703A)); var pic = Pic(null, "Art/splash", 1); pic.Fill(); pic.style.width = pic.style.height = StyleKeyword.Auto; Cover(pic); _root.Insert(1, pic);
+            var p = Page(Splash, null, Hex(0xF3703A)); var pic = Pic(null, "splash", 1); pic.Fill(); pic.style.width = pic.style.height = StyleKeyword.Auto; Cover(pic); _root.Insert(1, pic);
             var b = Box(p).At(0, NA, 0, 90); b.pickingMode = PickingMode.Ignore; b.style.alignItems = Align.Center; Bar(b, 220, out _load); _loadW = 214;
         }
         /// <summary>Moves the bar of the loading screen, from 0 to 1.</summary>
