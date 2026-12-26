@@ -161,7 +161,7 @@ namespace BallGame
         }
         void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
         static readonly int NearBall = Shader.PropertyToID("_NearBall"); Vector3 _eye, _eyeDir; float _fadeTo;
-        void Grow(Group g, string name) { var made = Make(name, g.Mesh, _world, _pool, true); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
+        void Grow(Group g, string name) { var made = Make(name, g.Mesh, _world, _pool, name != "Flame"); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
         /// <summary>Makes every obstacle and animal of the level before it starts. Making them when they first appear stops the picture for a moment.</summary>
         IEnumerator Prepare()
         {
