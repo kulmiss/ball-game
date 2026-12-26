@@ -108,12 +108,13 @@ namespace BallGame
             var lv = _g.View.Sim.Level; var top = Box(p, true).Pad(16, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.FlexStart; Square(top, "pause", _g.Pause);
             var mid = Box(top); mid.pickingMode = PickingMode.Ignore; mid.style.alignItems = Align.Center; Title(mid, lv.Kind == LevelKind.Boss ? Theme.All[lv.World].BossName : lv.Kind == LevelKind.Bonus ? "Bonus level" : "Level " + _g.Level, 22); if (lv.Title != "" && lv.Kind != LevelKind.Boss) Title(mid, lv.Title, 15); _barW = 150; var bar = Bar(mid, _barW, out _bar).Gap(5); _rival = null; if (lv.Goal == Goal.Rival) { _rival = Box(bar).Size(10, 10).Round(5).Bg(Purple); _rival.style.position = Position.Absolute; _rival.style.top = 0; } _time = lv.TimeLimit > 0 ? Title(mid, "", 34) : null; _hudCoins = CoinPill(top, 0);
             _powers = Box(p, true); _powers.pickingMode = PickingMode.Ignore; _powers.style.justifyContent = Justify.Center;
+            _heat = Box(p).Gap(4); _heat.pickingMode = PickingMode.Ignore; _heat.style.alignItems = Align.Center; Bar(_heat, 120, out _heatBar); _comboT = Title(_heat, "", 20); _heat.style.opacity = 0; _shownCombo = -1;
             if (_g.View.Sim.State == SimState.Ready && lv.Title != "") { _goal = Box(p).At(20, 150, 20, NA); _goal.pickingMode = PickingMode.Ignore; _goal.style.alignItems = Align.Center; Title(_goal, lv.Title, 40).Arrive(0, -40); Title(_goal, GoalText(lv), 21).Gap(6); }
             if (_g.View.Sim.State == SimState.Ready) { _hint = Box(p).At(0, NA, 0, 8); _hint.pickingMode = PickingMode.Ignore; _hint.style.alignItems = Align.Center; Icon(_hint, "hand", 42, Cream); Title(_hint, lv.Kind == LevelKind.Bonus ? "Grab all you can" : _g.Level <= 2 ? "Swipe up to roll" : "Swipe to start", 28); float t = 0; var h = _hint[0]; h.schedule.Execute(x => { t += x.deltaTime / 1000f; h.style.translate = new Translate(0, -10 * Mathf.Repeat(t, 1.2f), 0); }).Every(16); }
         }
         /// <summary>What to do in this level, in one line.</summary>
         static string GoalText(LevelData lv) => lv.Goal == Goal.Coins ? "Collect " + lv.Need + " coins before the finish" : lv.Goal == Goal.Clock ? "Finish in " + Mathf.RoundToInt(lv.TimeLimit) + " seconds" : lv.Say;
-        VisualElement _goal, _rival;
+        VisualElement _goal, _rival, _heat, _heatBar; Label _comboT; int _shownCombo;
         void Lift(int id) { if (id != _finger) return; if (_drag.HasPointerCapture(id)) _drag.ReleasePointer(id); _finger = -1; }
         public void TickHud(Sim s)
         {
@@ -122,6 +123,9 @@ namespace BallGame
             if (_rival != null) _rival.style.left = (_barW - 16) * Mathf.Clamp01(s.RivalS / s.Level.FinishS);
             _bar.style.width = (_barW - 6) * s.Progress; if (s.CoinsTaken != _shownCoins) { _shownCoins = s.CoinsTaken; _hudCoins.text = s.Level.Need > 0 ? _shownCoins + "/" + s.Level.Need : _shownCoins.ToString(); }
             if (_time != null) { int t = Mathf.CeilToInt(s.TimeLeft); if (t != _shownTime) { _shownTime = t; _time.text = "0:" + t.ToString("00"); } }
+            // The fire meter. It hides while it is empty.
+            bool fire = s.FireT > 0; _heat.style.opacity = Mathf.Clamp01(s.Heat * 12); _heatBar.style.width = 114 * Mathf.Clamp01(s.Heat); int combo = fire ? 1000 : s.Combo > 1 ? s.Combo : 0;
+            if (combo != _shownCombo) { _shownCombo = combo; _comboT.text = fire ? "Coins x2" : combo > 0 ? "Combo x" + combo : ""; _heatBar.Bg(fire ? Hex(0xFF4A1E) : Hex(0xFF9A2E)); }
             int m = (s.MagnetT > 0 ? 1 : 0) | (s.Shield ? 2 : 0) | (s.BoostT > 0 ? 4 : 0); if (m == _shownPower) return; _shownPower = m; _powers.Clear(); string[] n = { "magnet", "shield", "boost" }; Color[] c = { Red, Blue, Gold };
             for (int i = 0; i < 3; i++) if ((m >> i & 1) == 1) { var b = Box(_powers).Size(44, 44).Round(22).Bg(c[i]).Border(3, Ink).Center(); b.style.marginLeft = b.style.marginRight = 4; Icon(b, n[i], 24, i == 2 ? Ink : Color.white); }
         }
@@ -149,7 +153,7 @@ namespace BallGame
             var r = _g.Reward; var lv = s.Level; bool bonus = lv.Kind == LevelKind.Bonus; var p = Page(() => Win(s, doubled), _g.LeaveWin, Clear, false); Title(p, bonus ? "Bonus done!" : lv.Kind == LevelKind.Boss ? "Boss beaten!" : "Level " + lv.Number + " done!", 42).Arrive(0, -80).Pad(24, 10); if (!bonus) { if (doubled) Stars(p, r.Stars, 66); else BigStars(p, r.Stars, 74, i => { _g.Sound.Play("power", .5f, 1 + i * .19f); if (D.Vibration) Device.Buzz(18); }); }
             var card = Card(p, out var b).At(24, NA, 24, 26); PopIn(card);
             if (!bonus) { var f = Box(b, true); Fact(f, "Finished", "Yes", true); Fact(f, "Coins", s.CoinsTaken + " / " + lv.Coins.Count, s.CoinsTaken >= lv.Coins.Count * .8f); Fact(f, "Falls", s.Falls.ToString(), s.Falls == 0); }
-            int total = r.Coins * (doubled ? 2 : 1) + r.WorldBonus + r.NearCoins; var c = Box(b, true).Center(); c.Gap(12); Pic(c, "coin", 40).style.marginRight = 8; CountUp(Text(c, "", 32, Ink, true), total); string how = bonus ? "2 for every coin" : s.CoinsTaken + " coins" + (s.Mult > 1 ? ", jump x" + s.Mult : "") + (lv.Kind == LevelKind.Boss ? ", boss " + Progress.BossBonus : ""); if (r.WorldBonus > 0) how += ", world " + r.WorldBonus; if (r.NearCoins > 0) how += ", near misses +" + r.NearCoins; Text(b, how, 15, Ink);
+            int total = r.Coins * (doubled ? 2 : 1) + r.WorldBonus + r.NearCoins; var c = Box(b, true).Center(); c.Gap(12); Pic(c, "coin", 40).style.marginRight = 8; CountUp(Text(c, "", 32, Ink, true), total); string how = bonus ? "2 for every coin" : s.CoinsTaken + " coins" + (s.Mult > 1 ? ", jump x" + s.Mult : "") + (s.FireCoins > 0 ? ", fire +" + s.FireCoins : "") + (lv.Kind == LevelKind.Boss ? ", boss " + Progress.BossBonus : ""); if (r.WorldBonus > 0) how += ", world " + r.WorldBonus; if (r.NearCoins > 0) how += ", near misses +" + r.NearCoins; Text(b, how, 15, Ink);
             if (_g.RunTime > 0) { string S1(float t) => t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"; bool best = _g.BestBefore > 0 && _g.RunTime < _g.BestBefore; Text(b, best ? "New best time: " + S1(_g.RunTime) + "!" : "Time " + S1(_g.RunTime) + (_g.BestBefore > 0 ? ", best " + S1(_g.BestBefore) : ""), 16, best ? Green : Ink, best).Gap(4); }
             if (_g.MissionsDone > 0) Text(b, _g.MissionsDone == 1 ? "Mission done! Collect it in the menu." : _g.MissionsDone + " missions done! Collect them in the menu.", 16, Purple, true).Gap(4);
             if (!doubled && r.Coins > 0 && _g.Ads.RewardReady) Btn(b, Green, 58, "Watch for +" + r.Coins, 22, () => _g.DoubleCoins(ok => { if (ok) Win(s, true); else Toast("No reward this time"); }), "video").Gap(12);

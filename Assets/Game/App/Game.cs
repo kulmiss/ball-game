@@ -197,7 +197,7 @@ namespace BallGame
             var p = e.P.U();
             switch (e.Kind)
             {
-                case Ev.Coin: Sound.Coin(); View.Burst(p, 0xFFD23A, 5); break;
+                case Ev.Coin: Sound.Coin(); View.Burst(p, View.Sim.FireT > 0 ? 0xFF7A2E : 0xFFD23A, View.Sim.FireT > 0 ? 9 : 5); break;
                 case Ev.Hit: Sound.Play("hit"); Buzz(35); View.Burst(p, 0xFFF6E0, 12); break;
                 case Ev.Bump: Sound.Play("bump", 0.5f); break;
                 case Ev.Land: if (e.Amount > 4) { Sound.Play("land", Mathf.Clamp01(e.Amount / 14)); View.Puff(p, 12); } break;
@@ -212,6 +212,10 @@ namespace BallGame
                 case Ev.Finish: Sound.Play("jump"); View.Cheer(p); _ui.Toast("Swipe!"); break;
                 case Ev.PadLand: Sound.Play("win"); Buzz(50); View.Cheer(p); _ui.Toast("x" + (int)e.Amount + "!"); Finishing(2f); break;
                 case Ev.TimeUp: Sound.Play(View.Sim.Level.Kind == LevelKind.Bonus ? "win" : "fall"); _ui.Toast("Time up!"); Finishing(1.4f); break;
+                case Ev.Form: { var f = (Form)(int)e.Amount; Sound.Play(f == Form.Normal || f == Form.Tiny ? "shrink" : "grow", .8f, f == Form.Balloon ? 1.25f : 1); Buzz(25); View.Burst(p, Props.FormColor(f), 26); if (f != Form.Normal) _ui.Toast(f == Form.Giant ? "Giant!" : f == Form.Tiny ? "Tiny!" : "Balloon!"); break; }
+                case Ev.Crush: Sound.Play("smash"); Buzz(45); View.Burst(p, 0xFFC93A, 22); View.Puff(p, 18); break;
+                case Ev.Combo: Sound.Play("click", .35f, Mathf.Pow(2, Mathf.Min(e.Amount, 12) / 12f)); break;
+                case Ev.Fire: Sound.Play("fire"); Buzz(60); View.Burst(p, 0xFF7A2E, 34); _ui.Toast("On fire! Coins x2"); break;
                 case Ev.Spring: Sound.Play("jump", .9f, 1.15f); Buzz(25); View.Puff(p, 10); View.Burst(p, 0xFF7A2E, 14); break;
                 case Ev.Dash: Sound.Play("power", .55f, 1.5f); View.Burst(p, 0x7FE8FF, 12); break;
                 case Ev.Smash: Sound.Play("crack", .9f, .8f); Buzz(20); View.Burst(p, 0xE08A4A, 12); View.Puff(p, 8); break;
@@ -228,7 +232,7 @@ namespace BallGame
             var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus; MissionsDone = Rules.Missions.Add(Today, _count.Take(sim, sim.State == SimState.Won || bonus)).Count; { bool won = sim.State == SimState.Won || bonus; Services.Counts.LevelEnd(Level, won, won ? sim.Stars : 0, Mathf.RoundToInt(sim.Progress * 100)); }
             if (sim.State == SimState.Won || bonus)
             {
-                KeepBest(sim); Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern, sim.NearMisses); Save();
+                KeepBest(sim); Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern, sim.NearMisses, sim.FireCoins); Save();
             }
             else { Rules.Fell(Level); Save(); }
         }

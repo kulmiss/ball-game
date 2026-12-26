@@ -1,0 +1,29 @@
+# Runs on every change: the rule tests, and a check of the Unity scripts for mistakes. The Unity play test and the app are made on the PC.
+name: Tests
+on:
+  push:
+    branches: [main, services]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rules:
+    name: Rule tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Check the Unity scripts, editor
+        run: dotnet build tools/unitycheck -v q -p:Phone=0 -o "$RUNNER_TEMP/check0"
+      - name: Check the Unity scripts, phone
+        run: dotnet build tools/unitycheck -v q -p:Phone=1 -o "$RUNNER_TEMP/check1"
+      - name: Rule tests
+        if: always()
+        run: dotnet test tools/tests -c Release --logger "console;verbosity=normal"

@@ -14,7 +14,7 @@ namespace BallGame.Core
         /// <summary>Which level of each world hides the lantern piece.</summary>
         public static readonly int[] LanternIndex = { 7, 11, 13, 15, 17 };
         /// <summary>First level in which each obstacle can appear, in ObstacleKind order.</summary>
-        public static readonly int[] FirstLevel = { 3, 5, 8, 21, 24, 27, 41, 44, 47, 61, 64, 67, 81, 84, 87, 4, 5, 11, 13, 16, 1 };
+        public static readonly int[] FirstLevel = { 3, 5, 8, 21, 24, 27, 41, 44, 47, 61, 64, 67, 81, 84, 87, 4, 5, 11, 13, 16, 1, 7, 6 };
         /// <summary>Different layouts for levels where the first layout did not work well.</summary>
         static readonly Dictionary<int, uint> Reseed = LevelTuning.Seeds;
 

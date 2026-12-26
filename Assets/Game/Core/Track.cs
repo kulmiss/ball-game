@@ -51,6 +51,11 @@ namespace BallGame.Core
     /// <summary>What stands beside the track.</summary>
     public enum Place { Plain, River, Village, Canyon, Forest, Cave }
 
+    /// <summary>What the magic gates turn the ball into.</summary>
+    public enum Form { Normal, Giant, Tiny, Balloon }
+    /// <summary>A stretch between two magic gates. The ball has the form as long as it is there.</summary>
+    public struct Zone { public float A, B; public Form Form; }
+
     public struct Coin { public Vector3 P; public float S; }
     public struct PowerUp { public Vector3 P; public float S; public PowerKind Kind; }
     public struct Checkpoint { public float S; }
@@ -74,6 +79,9 @@ namespace BallGame.Core
         public int Need;
         /// <summary>Speed of the rival ball, and strength of the wind.</summary>
         public float RivalPace, Wind;
+        /// <summary>Where the ball is a giant, tiny or a balloon.</summary>
+        public readonly List<Zone> Zones = new List<Zone>();
+        public Form FormAt(float s) { foreach (var z in Zones) if (s >= z.A && s < z.B) return z.Form; return Form.Normal; }
         /// <summary>Stretches that run through rock.</summary>
         public readonly List<(float A, float B)> Tunnels = new List<(float A, float B)>();
         /// <summary>Places where the track splits in two: the two ways, and how far their inner edges are from the guide line. L is the left one.</summary>

@@ -176,6 +176,10 @@ FX = {
     "crack": lambda: mix(band(noise(.2), 500, 5000)*np.exp(-t_(.2)*45)*1.4, slap()*.6),
     "lantern": lambda: mix(seq([74, 78, 81, 86, 90], harp, .09, 1.4), seq([86, 90, 93], kalimba, .15)*.4),
     "jump": lambda: mix(whoosh(.7, 400, 5000), seq([67, 71, 74, 79], marimba, .06)*.6),
+    "grow": lambda: mix(attack(release(np.sin(2*np.pi*np.cumsum(np.linspace(130, 520, int(.55*SR)))/SR), .15), .03)*.7, whoosh(.55, 200, 2500)*.5, seq([60, 67, 72, 76], marimba, .08)*.7),
+    "shrink": lambda: mix(attack(release(np.sin(2*np.pi*np.cumsum(np.linspace(900, 330, int(.32*SR)))/SR), .12), .02)*.5, seq([88, 84, 79, 76], kalimba, .05, .5)*.7),
+    "smash": lambda: mix(low()*1.4, band(noise(.55), 300, 4500)*np.exp(-t_(.55)*9)*1.1, np.concatenate([np.zeros(int(.06*SR)), slap(), slap()*.7, tone(150)*.5])),
+    "fire": lambda: mix(whoosh(.9, 250, 5000), band(noise(.9), 150, 900)*np.exp(-t_(.9)*3)*.9, seq([67, 71, 74, 79, 83], marimba, .06)*.7),
     "win": lambda: mix(seq([67, 71, 74, 79, 74, 79, 83], marimba, .1, 1.2), np.concatenate([low(), np.zeros(int(.1*SR)), low(), tone(), low()])*.6, seq([79, 83, 86], kalimba, .2, 1.2)*.4),
     "roll": lambda: loop_noise(2, 60, 420),
 }

@@ -10,7 +10,8 @@ namespace BallGame.Core
         Pusher, Handcart, Drum,            // world 3
         Tiles, Matatus, Boda,              // world 4
         Bridge, Snowball, Lobelia,         // world 5
-        Spring, Dash, Geyser, Log, Gate, Pots   // first seen in world 1
+        Spring, Dash, Geyser, Log, Gate, Pots,   // first seen in world 1
+        Holes, Thorn                            // for the tiny ball and the balloon
     }
 
     public enum MeshId
@@ -22,7 +23,8 @@ namespace BallGame.Core
         Model,
         /// <summary>A hot-air balloon in the sky.</summary>
         Balloon,
-        Spring, Dash, Vent, Water, Log, Gate, Pot, Boulder, Rival
+        Spring, Dash, Vent, Water, Log, Gate, Pot, Boulder, Rival,
+        MagicGate, Flame, Basket, HoleWall, Thorn
     }
 
     /// <summary>One visible piece of an obstacle for this frame.</summary>
@@ -66,7 +68,35 @@ namespace BallGame.Core
         public abstract void Step(float t, float dt, in Ball b);
         public virtual void OnTouch(int shape, in Ball b) { }
         public abstract void Parts(float t, List<Part> o);
-        public virtual void Reset() { for (int i = 0; i < St.Length; i++) St[i] = 0; ClearMotion(); }
+        public virtual void Reset() { for (int i = 0; i < St.Length; i++) St[i] = 0; Broke = 0; ClearMotion(); }
+        /// <summary>When a giant ball smashed it, or 0, and how fast that ball was.</summary>
+        public float Broke; public Vector3 Push;
+        public void Break(float t, Vector3 v) { Broke = t; Push = v; }
+        /// <summary>How high a thrown piece is after a time. It bounces once and then lies still.</summary>
+        static float Height(float h, float up, float k)
+        {
+            const float g = 24; h = System.Math.Max(0, h); float t = (up + M.Sqrt(up * up + 2 * g * h)) / g; if (k < t) return h + up * k - g * .5f * k * k;
+            k -= t; float v = .38f * (g * t - up); return k < 2 * v / g ? v * k - g * .5f * k * k : 0;
+        }
+        /// <summary>The visible pieces. A smashed obstacle flies apart and its pieces shrink away.</summary>
+        public void Draw(float t, List<Part> o)
+        {
+            int n = o.Count; if (Broke <= 0) { Parts(t, o); return; }
+            Parts(Broke, o); int end = o.Count; float k = t - Broke, size = 1 - M.Smooth((k - .8f) / .7f);
+            for (int i = n; i < end; i++)
+            {
+                var q = o[i]; if (q.Mesh == MeshId.Deck) { o.Add(q); continue; } if (size <= .01f) continue;
+                // Long posts and beams break into three.
+                bool post = q.Mesh == MeshId.Post, beam = q.Mesh == MeshId.Beam || q.Mesh == MeshId.HoleWall; int cuts = post || beam ? 3 : 1; var axis = M.Rot(q.Q, post ? Vector3.UnitY : Vector3.UnitX) * ((post ? q.Scale.Y : q.Scale.X) / 3);
+                for (int c = 0; c < cuts; c++)
+                {
+                    int id = i * 3 + c; var p = q; if (cuts == 3) { p.P += axis * (c - 1); if (post) p.Scale.Y /= 3; else p.Scale.X /= 3; }
+                    float a = id * 2.4f, h = Vector3.Dot(p.P - F.P, F.U); var way = Push * (.55f + .13f * (id % 4)) + F.R * ((M.Cos(a) < 0 ? -1 : 1) * (4 + id % 3 * 1.5f)) + F.F * (M.Sin(a) * 2.5f); way.Y = 0;
+                    p.P += way * (k < 1 ? k : 1 + (k - 1) * .4f) + F.U * (Height(h - .4f, 3 + id % 3 * 2, k) - (h - .4f)); p.Q = Quaternion.Normalize(M.AxisAngle(M.Norm(new Vector3(M.Cos(a), .4f, M.Sin(a))), System.Math.Min(k, 1.2f) * (5 + id % 3 * 2)) * p.Q); p.Scale *= size; o.Add(p);
+                }
+            }
+            o.RemoveRange(n, end - n);
+        }
         public void ClearMotion() { for (int i = 0; i < Shapes.Length; i++) Shapes[i].HasPrev = false; }
         protected static readonly Vector3 One = Vector3.One;
 
@@ -614,5 +644,35 @@ namespace BallGame.Core
             St[i * K + 12] = (on && v.LengthSquared() < .12f) || p.Y < F.P.Y - 60 ? St[i * K + 12] + dt : 0; Put(i, 1, p); Put(i, 4, v);
         }
         public override void Parts(float t, List<Part> o) { for (int i = 0; i < Shapes.Length; i++) { bool loose = St[i * K] > 0; o.Add(new Part(MeshId.Pot, loose ? Get(i, 1) : _home[i], loose ? Turned(i) : F.Rot, One, i % 3)); } }
+    }
+
+    /// <summary>A wall with small holes in it. Only the tiny ball fits through.</summary>
+    public sealed class HoleWall : Obstacle
+    {
+        public const float Half = .62f, High = .95f, Top = 1.9f, Thick = .3f; public readonly float[] X;
+        public HoleWall(float s, in Frame f, float[] x) : base(ObstacleKind.Holes, s, f, x.Length + 2)
+        {
+            X = x; for (int i = 0; i < Shapes.Length; i++) { Shapes[i].Kind = ShapeKind.Box; Span(i, out float a, out float b); Shapes[i].Half = i > X.Length ? new Vector3(W + .35f, (Top - High) * .5f, Thick) : new Vector3((b - a) * .5f, High * .5f, Thick); }
+        }
+        /// <summary>From where to where one piece of the wall goes. The last one lies on top of the others.</summary>
+        void Span(int i, out float a, out float b) { a = i == 0 || i > X.Length ? -W - .35f : X[i - 1] + Half; b = i >= X.Length ? W + .35f : X[i] - Half; }
+        public override void Step(float t, float dt, in Ball ball) { for (int i = 0; i < Shapes.Length; i++) { Span(i, out float a, out float b); Shapes[i].Set(F.At((a + b) * .5f, i > X.Length ? (High + Top) * .5f : High * .5f), F.Rot); } }
+        public override void Parts(float t, List<Part> o)
+        {
+            for (int i = 0; i < Shapes.Length; i++) { Span(i, out float a, out float b); bool top = i > X.Length; o.Add(new Part(MeshId.HoleWall, F.At((a + b) * .5f, top ? (High + Top) * .5f : High * .5f), F.Rot, new Vector3(b - a, top ? Top - High : High, Thick * 2), top ? 1 : 0)); }
+            foreach (float x in X) o.Add(new Part(MeshId.HoleWall, F.At(x, 0), F.Rot, One, 2));
+        }
+    }
+
+    /// <summary>A pole with thorns that stands in the way of the balloon.</summary>
+    public sealed class Thorn : Obstacle
+    {
+        readonly float _x;
+        /// <summary>The side with more room: 1 is right, -1 is left.</summary>
+        public float Free => _x > 0 ? -1 : 1;
+        public Thorn(float s, in Frame f, float x) : base(ObstacleKind.Thorn, s, f, 1) { _x = x; Shapes[0].Kind = ShapeKind.Capsule; Shapes[0].R = .4f; Shapes[0].Half = new Vector3(5, 0, 0); }
+        static readonly Quaternion Stand = M.AxisAngle(Vector3.UnitZ, M.PI / 2);
+        public override void Step(float t, float dt, in Ball b) => Shapes[0].Set(F.At(_x, -.4f), M.Then(Stand, F.Rot));
+        public override void Parts(float t, List<Part> o) => o.Add(new Part(MeshId.Thorn, F.At(_x, -.4f), M.Then(M.AxisAngle(Vector3.UnitZ, .03f * M.Sin(t * 1.3f + S)), F.Rot), One));
     }
 }
