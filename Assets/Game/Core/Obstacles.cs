@@ -24,7 +24,7 @@ namespace BallGame.Core
         /// <summary>A hot-air balloon in the sky.</summary>
         Balloon,
         Spring, Dash, Vent, Water, Log, Gate, Pot, Boulder, Rival,
-        MagicGate, Flame, Basket, HoleWall, Thorn
+        MagicGate, Basket, HoleWall, Thorn
     }
 
     /// <summary>One visible piece of an obstacle for this frame.</summary>

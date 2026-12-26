@@ -113,14 +113,6 @@ namespace BallGame.Core
                 case MeshId.Rival: m.Skin(Surf.Paint).Ball(.5f, 26, (i, s) => (s / 3 & 1) == 0 ? 0x8A3CE0 : 0xC79AFF); m.Push().Move(0, -.06f, 0).Turn(0, 0, 0).Lathe(new[] { new Vector2(.497f, 0), new Vector2(.515f, .06f), new Vector2(.497f, .12f) }, 28, (i, s) => Gold).Pop(); break;
                 case MeshId.Model: m.Add(ModelBank.Get(v)); break;
                 case MeshId.MagicGate: MagicGate(m, v); break;
-                case MeshId.Flame:
-                    // Tongues of fire around the back of a burning ball, which is one unit big. The ball itself stays free.
-                    m.Skin(Surf.Paint, MeshData.Glow); for (int i = 0; i < 9; i++)
-                    {
-                        float big = 1 + .28f * ((i * 5 + v * 3) % 4 - 1.5f) / 1.5f; int c = v == 0 ? 0xFF6A1E : 0xFFC83A; m.Push().Turn(0, 0, i * 40 + v * 20).Move(0, v == 0 ? 1.0f : .93f, -.1f).Turn(-62, 0, 0).Size(1, big * (v == 0 ? 1.15f : .8f), 1);
-                        m.Lathe(new[] { new Vector2(0, -.28f), new Vector2(.2f, -.12f), new Vector2(.25f, .12f), new Vector2(.15f, .5f), new Vector2(0, 1) }, 7, (k, s) => k >= 2 ? c : Col.Light(c, .3f)).Pop();
-                    }
-                    break;
                 case MeshId.Basket:
                     // Hangs under the balloon ball, which is one unit big.
                     m.Skin(Surf.Thatch).Push().Move(0, -2.05f, 0).Lathe(new[] { new Vector2(0, 0), new Vector2(.34f, 0), new Vector2(.44f, .5f), new Vector2(.36f, .5f), new Vector2(0, .12f) }, 12, (i, s) => 0xC9853E).Pop(); m.Skin(Surf.Paint).Push().Move(0, -1.54f, 0).Ring(.42f, .05f, Red, 12, 5).Pop();
