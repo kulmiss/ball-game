@@ -81,7 +81,7 @@ namespace BallGame.Core
         }
 
         static void Keep(int first, List<Part> o) { for (int i = first; i < o.Count; i++) { var p = o[i]; p.Solid = true; o[i] = p; } }
-        /// <summary>The magic gates, the basket under the balloon and the flames of a burning ball.</summary>
+        /// <summary>The magic gates and the basket under the balloon.</summary>
         static void Magic(Sim s, float time, List<Part> o)
         {
             foreach (var z in s.Level.Zones) for (int e = 0; e < 2; e++)
@@ -89,13 +89,8 @@ namespace BallGame.Core
                 float at = e == 0 ? z.A : z.B; if (at < s.Ball.S - 12 || at > s.Ball.S + 130) continue; int f = e == 0 ? (int)z.Form : 0; var g = s.Level.At(at); float k = (g.W + .95f) / 3.88f; var p = g.At(0, Props.GateUp * k); var q = g.Rot; var size = Vector3.One * k;
                 o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, time * .35f), q), size, f)); o.Add(new Part(MeshId.MagicGate, p + g.U * (.12f * M.Sin(time * 2.6f)), q, size, f + 4)); o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, -time * 1.7f), q), size * (1 + .05f * M.Sin(time * 4)), f + 8));
             }
-            var v = s.Ball.V; var fw = v.LengthSquared() > 1 ? M.Norm(v) : s.Level.At(s.Ball.S).F; int n = o.Count;
+            var v = s.Ball.V; int n = o.Count;
             if (s.Form == Form.Balloon && s.State != SimState.Fell) { var r = s.Level.At(s.Ball.S); float lean = M.Clamp(Vector3.Dot(v, r.R) * .05f, -.4f, .4f), open = M.Clamp01((s.Size - Sim.R) / .3f); if (open > .02f) o.Add(new Part(MeshId.Basket, s.Ball.P, M.Then(M.AxisAngle(Vector3.UnitZ, lean), r.Rot), Vector3.One * (s.Size * open))); }
-            if (s.FireT > 0 && s.State != SimState.Fell)
-            {
-                var side = M.Norm(Vector3.Cross(Vector3.UnitY, fw)); var q = M.Basis(side, Vector3.Cross(fw, side), fw); float on = M.Clamp01(s.FireT * 1.5f);
-                for (int i = 0; i < 2; i++) { float a = 1 + .10f * M.Sin(time * 31 + i * 2), b = 1 + .22f * M.Sin(time * 23 + i * 3); o.Add(new Part(MeshId.Flame, s.Ball.P, M.Then(M.AxisAngle(Vector3.UnitZ, time * (i == 0 ? 2.4f : -3.1f)), q), new Vector3(s.Size * a, s.Size * a, s.Size * b * on), i)); }
-            }
             Keep(n, o);
         }
         /// <summary>Everything that moves in the scene: obstacles, boss and animals. time keeps going while the game waits.</summary>

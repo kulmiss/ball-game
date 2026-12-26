@@ -32,6 +32,9 @@ namespace BallGame
             var q = new Mesh(); q.SetVertices(new List<Vector3> { new Vector3(-.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f), new Vector3(.5f, 0, -.5f) }); q.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }); q.SetColors(new List<Color32> { new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90), new Color32(42, 12, 20, 90) }); q.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); q.RecalculateBounds();
             _blob = Make("Shadow", q, _fx, transform, false).transform; var bm = UnityBridge.BallMesh(20, 12, 0.72f); var cs = new Color32[bm.vertexCount]; for (int i = 0; i < cs.Length; i++) cs[i] = Color.white; bm.colors32 = cs; _bubble = Make("Shield", bm, _shield, transform, false).transform;
             _spark = Particles("Sparks", 0.45f, 0.6f, 5f, 0.6f); _dust = Particles("Dust", 0.5f, 0.8f, 0.9f, -0.05f); _air = Particles("Air", 0.16f, 3.2f, 0.35f, -0.01f); var star = new Material(_fx) { mainTexture = UnityBridge.Star }; _spark.GetComponent<ParticleSystemRenderer>().sharedMaterial = star; { var z = _dust.sizeOverLifetime; z.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .6f, 1, 1.6f)); var c = _dust.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); c.color = g; } _confetti = Particles("Confetti", 0.22f, 2.2f, 9f, 0.9f); { var m = _confetti.main; m.maxParticles = 300; m.gravityModifier = .8f; m.startRotation3D = true; var l = _confetti.limitVelocityOverLifetime; l.enabled = true; l.dampen = .06f; l.limit = 3.2f; var rt = _confetti.rotationOverLifetime; rt.enabled = true; rt.separateAxes = true; var z = _confetti.sizeOverLifetime; z.enabled = false; _confetti.GetComponent<ParticleSystemRenderer>().sharedMaterial = new Material(_fx) { mainTexture = Texture2D.whiteTexture }; } _trail = Particles("Trail", 0.35f, 0.7f, 0.4f, -0.05f);
+            _fire = new Material(_fx) { mainTexture = UnityBridge.Dot }; _fire.SetFloat("_Dst", 1); _flame = Particles("Flame", .8f, .4f, 0, 0); _flame.GetComponent<ParticleSystemRenderer>().sharedMaterial = _fire; _flame.GetComponent<ParticleSystemRenderer>().maxParticleSize = .16f;
+            { var c = _flame.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(new Color(1, .82f, .38f), 0), new GradientColorKey(new Color(1, .42f, .07f), .4f), new GradientColorKey(new Color(.8f, .10f, .02f), 1) }, new[] { new GradientAlphaKey(.5f, 0), new GradientAlphaKey(.42f, .4f), new GradientAlphaKey(0, 1) }); c.color = g; }
+            var hm = new Mesh(); hm.SetVertices(new List<Vector3> { new Vector3(-.5f, -.5f, 0), new Vector3(-.5f, .5f, 0), new Vector3(.5f, .5f, 0), new Vector3(.5f, -.5f, 0) }); hm.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }); var hc = new Color32(255, 120, 30, 200); hm.SetColors(new List<Color32> { hc, hc, hc, hc }); hm.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); hm.RecalculateBounds(); _halo = Make("Fire light", hm, _fire, transform, false).transform; _halo.gameObject.SetActive(false);
             _rain = Particles("Rain", .05f, .75f, 0, 0); { var m = _rain.main; m.maxParticles = 260; var z = _rain.sizeOverLifetime; z.enabled = false; var r = _rain.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = .045f; r.lengthScale = 1; }
             _streak = New("Streak", transform).gameObject.AddComponent<TrailRenderer>(); _streak.sharedMaterial = new Material(_fx) { mainTexture = UnityBridge.Band }; _streak.alignment = LineAlignment.TransformZ; _streak.time = .34f; _streak.widthCurve = new AnimationCurve(new Keyframe(0, .8f), new Keyframe(1, .15f)); _streak.minVertexDistance = .15f; _streak.numCapVertices = 0; _streak.shadowCastingMode = ShadowCastingMode.Off; _streak.receiveShadows = false; _streak.emitting = false;
         }
@@ -96,7 +99,7 @@ namespace BallGame
         public IEnumerator Warm()
         {
             var box = New("Warm", transform); MenuCamera(0); Draw(1, 0, false); int n = 0; foreach (var m in new[] { _worldNear, _worldNear, _glow, _fx, _shield, _ball }) { var t = Make("Look", _coin, m, box, true).transform; t.localScale = Vector3.one * .02f; t.position = Cam.transform.position + Cam.transform.forward * 2 + Cam.transform.right * (.03f * n++); }
-            var at = new ParticleSystem.EmitParams { position = Cam.transform.position + Cam.transform.forward * 2, velocity = Vector3.zero, startSize = .01f, startLifetime = .1f }; foreach (var p in new[] { _spark, _dust, _air, _rain, _confetti, _trail }) p.Emit(at, 1);
+            var at = new ParticleSystem.EmitParams { position = Cam.transform.position + Cam.transform.forward * 2, velocity = Vector3.zero, startSize = .01f, startLifetime = .1f }; foreach (var p in new[] { _spark, _dust, _air, _rain, _confetti, _trail, _flame }) p.Emit(at, 1);
             yield return null; yield return null; Destroy(box.gameObject);
         }
 
@@ -154,10 +157,22 @@ namespace BallGame
             }
             float speed = Sim.Ball.V.Length(); 
             // A smooth streak of light behind a fast ball. It is one ribbon, so it has no gaps on a slow phone.
-            if (Sim.FireT > 0 && dt > 0 && Sim.State == SimState.Rolling && (_fireT += dt * 45) > 1) { _fireT = 0; _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * (Sim.Size * .8f); _trail.Emit(new ParticleSystem.EmitParams { startColor = Color.Lerp(new Color(1, .35f, .08f), new Color(1, .85f, .3f), Random.value), startSize = Random.Range(.3f, .55f) * size, applyShapeToPosition = true }, 1); }
+            Burn(p.U(), size, dt);
             bool fast = _trailDef == null && Sim.FireT <= 0 && Sim.Size < .55f && speed > 11 && (Sim.State == SimState.Rolling || Sim.State == SimState.Jumping); { var way = speed > .5f ? Sim.Ball.V.U().normalized : f.F.U(); var up = f.U.U(); _streak.transform.SetPositionAndRotation(p.U() - way * .3f - up * .42f, Quaternion.LookRotation(-up, way)); } if (Sim.State == SimState.Ready) _streak.Clear(); _streak.emitting = fast;
             { var c = Sim.BoostT > 0 ? new Color(.5f, .91f, 1f) : new Color(1f, .87f, .5f); c.a = Mathf.Clamp01((speed - 11) * .07f) * .55f; _streak.startColor = c; c.a = 0; _streak.endColor = c; }
             if (_trailDef != null && Sim.State != SimState.Ready && speed > 4 && dt > 0) { _trail.transform.position = p.U() - Sim.Ball.V.U().normalized * 0.35f; _trail.Emit(new ParticleSystem.EmitParams { startColor = _trailDef.Id == "rainbow" ? Color.HSVToRGB(Sim.Time * .7f % 1f, .75f, 1f) : (Color)Color32.Lerp(UnityBridge.Rgb(_trailDef.ColorA), UnityBridge.Rgb(_trailDef.ColorB), Random.value), applyShapeToPosition = true }, 1); }
+        }
+        ParticleSystem _flame; Transform _halo; Material _fire;
+        /// <summary>Soft tongues of fire that stream back from a burning ball, and a warm light around it.</summary>
+        void Burn(Vector3 p, float size, float dt)
+        {
+            bool on = Sim.FireT > 0 && Sim.State != SimState.Fell; if (_halo.gameObject.activeSelf != on) _halo.gameObject.SetActive(on); if (!on) return; var v = Sim.Ball.V.U(); float strong = Mathf.Clamp01(Sim.FireT * 1.5f);
+            _halo.SetPositionAndRotation(p + Cam.transform.forward * (.6f * size), Cam.transform.rotation); _halo.localScale = Vector3.one * (size * strong * (3.3f + .35f * Mathf.Sin(_now * 21) + .2f * Mathf.Sin(_now * 37)));
+            for (_fireT = Mathf.Min(6, _fireT + dt * 110 * strong); _fireT > 1; _fireT--)
+            {
+                var d = Random.onUnitSphere; d.y = d.y * .8f + .2f; var back = v.sqrMagnitude > 1 ? v.normalized : Vector3.forward;
+                _flame.Emit(new ParticleSystem.EmitParams { position = p + d * (.46f * size), velocity = v * .68f - back * (1.6f * size) + d * (.7f * size) + Vector3.up * (1.5f * size), startSize = Random.Range(.42f, .85f) * size, startLifetime = Random.Range(.22f, .46f), startColor = Color.white }, 1);
+            }
         }
         void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
         static readonly int NearBall = Shader.PropertyToID("_NearBall"); Vector3 _eye, _eyeDir; float _fadeTo;
@@ -165,8 +180,8 @@ namespace BallGame
         /// <summary>Makes every obstacle and animal of the level before it starts. Making them when they first appear stops the picture for a moment.</summary>
         IEnumerator Prepare()
         {
-            // Also the flames, the basket and the pieces of what a giant smashes.
-            var s = new Sim(Sim.Level) { Time = 1, FireT = 1 }; foreach (var o in s.Level.Obstacles) if (s.Level.FormAt(o.S) == Form.Giant && o.Kind != ObstacleKind.Pots) o.Break(.9f, System.Numerics.Vector3.Zero); var need = new Dictionary<int, int>(); float end = Sim.Level.FinishS;
+            // Also the basket and the pieces of what a giant smashes.
+            var s = new Sim(Sim.Level) { Time = 1 }; foreach (var o in s.Level.Obstacles) if (s.Level.FormAt(o.S) == Form.Giant && o.Kind != ObstacleKind.Pots) o.Break(.9f, System.Numerics.Vector3.Zero); var need = new Dictionary<int, int>(); float end = Sim.Level.FinishS;
             for (float at = 0; at < end + 30; at += 20)
             {
                 s.Ball.S = Mathf.Min(at, end); s.Ball.P = s.Level.At(s.Ball.S).P; s.Form = s.Level.FormAt(s.Ball.S); s.Size = Sim.SizeOf(s.Form); _parts.Clear(); Critters.Scene(s, _scene, at * .1f, _parts); need.Clear();
