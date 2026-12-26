@@ -26,7 +26,8 @@ namespace BallGame
         bool RewardReady { get; }
         /// <summary>Calls done(true) only if the player earned the reward.</summary>
         void ShowReward(Action<bool> done);
-        void ShowBetweenLevels(Action done);
+        /// <summary>Calls done(true) if an ad was really shown.</summary>
+        void ShowBetweenLevels(Action<bool> done);
         /// <summary>True where the law wants a button to change the privacy choice.</summary>
         bool PrivacyChoice { get; }
         void ShowPrivacy();
@@ -35,14 +36,14 @@ namespace BallGame
     {
         public bool RewardReady => false;
         public void ShowReward(Action<bool> done) => done(false);
-        public void ShowBetweenLevels(Action done) => done(); public bool PrivacyChoice => false; public void ShowPrivacy() { }
+        public void ShowBetweenLevels(Action<bool> done) => done(false); public bool PrivacyChoice => false; public void ShowPrivacy() { }
     }
     /// <summary>Gives the reward at once so that the buttons can be tested without a network. Used in test builds only.</summary>
     public sealed class PretendAds : IAds
     {
         public bool RewardReady => true;
         public void ShowReward(Action<bool> done) { UnityEngine.Debug.Log("[Pretend ad] reward"); done(true); }
-        public void ShowBetweenLevels(Action done) { UnityEngine.Debug.Log("[Pretend ad] between levels"); done(); }
+        public void ShowBetweenLevels(Action<bool> done) { UnityEngine.Debug.Log("[Pretend ad] between levels"); done(true); }
         public bool PrivacyChoice => false; public void ShowPrivacy() { }
     }
     /// <summary>Purchases. Prices come from Google Play, so Price returns null until the store is connected.</summary>

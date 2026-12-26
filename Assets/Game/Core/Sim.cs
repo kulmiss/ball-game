@@ -93,7 +93,8 @@ namespace BallGame.Core
             UsedContinue = true; Falls++; Rec = null;   // only a run in one go can be raced
             foreach (var o in Level.Obstacles) o.Reset();
             float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; RivalS = s; Why = Lost.No; BossOn = false; GhostT = 1.5f;
-            if (Level.TimeLimit > 0) PlayTime = Math.Min(PlayTime, Level.TimeLimit - 8);
+            // Enough time for the way that is left, also for a player who is not fast.
+            if (Level.TimeLimit > 0) PlayTime = Math.Min(PlayTime, Math.Max(0, Level.TimeLimit - Math.Max(8, (Level.FinishS - s) / 12f + 3)));
         }
         void PutAt(float s)
         {
@@ -172,6 +173,7 @@ namespace BallGame.Core
                 var p = Level.Pads[0].F; float x = Vector3.Dot(Ball.P - p.P, p.R), to = x < 0 ? -1f : 1f, most = Math.Max(-3f, (3.4f - M.Abs(x)) * 5f), v = Vector3.Dot(Ball.V, p.R) * to;
                 if (v > most) Ball.V -= p.R * (to * (v - most));
             }
+            else if (State == SimState.Rolling) TakeAWay();
             Ball.V.Y -= Feel.Gravity * Dt; if (Level.Wind > 0 && !jump) Ball.V += f.R * (Gust * Level.Wind * Dt);
             if (!Ball.Grounded) return;
             if (Ball.S < 1.5f && Vector3.Dot(Ball.V, fwd) < 0) Ball.V -= fwd * Vector3.Dot(Ball.V, fwd);   // nobody rolls off the back of the start
@@ -184,6 +186,17 @@ namespace BallGame.Core
             Ball.V -= fwd * (rf * (1 - M.Exp(-Dt / fade)));
         }
         Vector3 _groundV;
+
+        /// <summary>Where the track splits, a ball that rolls straight on is led to the nearer way instead of into the hole.</summary>
+        void TakeAWay()
+        {
+            foreach (var k in Level.Forks)
+            {
+                if (Ball.S < k.S0 || Ball.S >= k.S1) continue; float at = Ball.S - k.S0; int i = Math.Min((int)at, k.L.Count - 2); at -= i; var f = Level.At(Ball.S); var d = Ball.P - f.P; if (Vector3.Dot(d, f.U) < 0) return;
+                float x = Vector3.Dot(d, f.R), l = M.Lerp(k.L[i], k.L[i + 1], at), r = M.Lerp(k.R[i], k.R[i + 1], at); bool right = x > (l + r) * .5f; float to = right ? 1 : -1, over = right ? x - r : l - x; if (over > .7f) return;
+                float open = (right ? k.R[i + 1] - k.R[i] : k.L[i] - k.L[i + 1]) * Math.Max(0, Vector3.Dot(Ball.V, f.F)), least = Math.Min(9, open + (.7f - over) * 6), v = Vector3.Dot(Ball.V, f.R) * to; if (v < least) Ball.V += f.R * (to * Math.Min(least - v, 90 * Dt)); return;
+            }
+        }
 
         void Move()
         {

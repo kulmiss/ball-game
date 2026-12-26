@@ -146,14 +146,14 @@ namespace BallGame
         public void Win(Sim s) => Win(s, false);
         void Win(Sim s, bool doubled)
         {
-            var r = _g.Reward; var lv = s.Level; bool bonus = lv.Kind == LevelKind.Bonus; var p = Page(() => Win(s, doubled), _g.ShowMenu, Clear, false); Title(p, bonus ? "Bonus done!" : lv.Kind == LevelKind.Boss ? "Boss beaten!" : "Level " + lv.Number + " done!", 42).Arrive(0, -80).Pad(24, 10); if (!bonus) { if (doubled) Stars(p, r.Stars, 66); else BigStars(p, r.Stars, 74, i => { _g.Sound.Play("power", .5f, 1 + i * .19f); if (D.Vibration) Device.Buzz(18); }); }
+            var r = _g.Reward; var lv = s.Level; bool bonus = lv.Kind == LevelKind.Bonus; var p = Page(() => Win(s, doubled), _g.LeaveWin, Clear, false); Title(p, bonus ? "Bonus done!" : lv.Kind == LevelKind.Boss ? "Boss beaten!" : "Level " + lv.Number + " done!", 42).Arrive(0, -80).Pad(24, 10); if (!bonus) { if (doubled) Stars(p, r.Stars, 66); else BigStars(p, r.Stars, 74, i => { _g.Sound.Play("power", .5f, 1 + i * .19f); if (D.Vibration) Device.Buzz(18); }); }
             var card = Card(p, out var b).At(24, NA, 24, 26); PopIn(card);
             if (!bonus) { var f = Box(b, true); Fact(f, "Finished", "Yes", true); Fact(f, "Coins", s.CoinsTaken + " / " + lv.Coins.Count, s.CoinsTaken >= lv.Coins.Count * .8f); Fact(f, "Falls", s.Falls.ToString(), s.Falls == 0); }
             int total = r.Coins * (doubled ? 2 : 1) + r.WorldBonus + r.NearCoins; var c = Box(b, true).Center(); c.Gap(12); Pic(c, "coin", 40).style.marginRight = 8; CountUp(Text(c, "", 32, Ink, true), total); string how = bonus ? "2 for every coin" : s.CoinsTaken + " coins" + (s.Mult > 1 ? ", jump x" + s.Mult : "") + (lv.Kind == LevelKind.Boss ? ", boss " + Progress.BossBonus : ""); if (r.WorldBonus > 0) how += ", world " + r.WorldBonus; if (r.NearCoins > 0) how += ", near misses +" + r.NearCoins; Text(b, how, 15, Ink);
             if (_g.RunTime > 0) { string S1(float t) => t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"; bool best = _g.BestBefore > 0 && _g.RunTime < _g.BestBefore; Text(b, best ? "New best time: " + S1(_g.RunTime) + "!" : "Time " + S1(_g.RunTime) + (_g.BestBefore > 0 ? ", best " + S1(_g.BestBefore) : ""), 16, best ? Green : Ink, best).Gap(4); }
             if (_g.MissionsDone > 0) Text(b, _g.MissionsDone == 1 ? "Mission done! Collect it in the menu." : _g.MissionsDone + " missions done! Collect them in the menu.", 16, Purple, true).Gap(4);
             if (!doubled && r.Coins > 0 && _g.Ads.RewardReady) Btn(b, Green, 58, "Watch for +" + r.Coins, 22, () => _g.DoubleCoins(ok => { if (ok) Win(s, true); else Toast("No reward this time"); }), "video").Gap(12);
-            var row = Box(b, true).Gap(12); var sh = Btn(row, Cream, 64, () => Device.Share("I rolled through level " + lv.Number + " of " + GameInfo.Title + "! " + GameInfo.StoreUrl)).Size(64, -1); sh.style.marginRight = 10; Icon(sh, "share", 26, Ink); var n = Btn(row, Gold, 64, "Next", 28, _g.Next).Grow(); Pulse(n, .02f); Icon(n, "next", 26, Ink).style.marginLeft = 6; if (r.Stars < 3 && !bonus) Btn(b, Cream, 48, "Play again for 3 stars", 17, () => _g.Play(lv.Number), "restart").Gap(10);
+            var row = Box(b, true).Gap(12); var sh = Btn(row, Cream, 64, () => Device.Share("I rolled through level " + lv.Number + " of " + GameInfo.Title + "! " + GameInfo.StoreUrl)).Size(64, -1); sh.style.marginRight = 10; Icon(sh, "share", 26, Ink); var n = Btn(row, Gold, 64, "Next", 28, _g.Next).Grow(); Pulse(n, .02f); Icon(n, "next", 26, Ink).style.marginLeft = 6; if (r.Stars < 3 && !bonus) Btn(b, Cream, 48, "Play again for 3 stars", 17, _g.PlayAgain, "restart").Gap(10);
         }
         static void Fact(VisualElement p, string name, string v, bool star) { var f = Box(p).Grow().Bg(Sand).Round(14).Pad(6, 2); f.style.alignItems = Align.Center; f.style.marginLeft = f.style.marginRight = 4; Icon(f, "star", 26, star ? Hex(0xFFB31A) : Tan); Text(f, name, 15, Ink); Text(f, v, 19, Ink, true); }
         public void BossIntro()
@@ -177,10 +177,10 @@ namespace BallGame
             void Done(bool yes) { D.AskedReminder = true; D.Reminder = yes; _g.Save(); if (yes) Reminder.Ask(ok => { D.Reminder = ok; _g.Save(); }); Daily(); }
             var c = Column(Page(AskReminder, () => Done(false), Clear, true)); Title(c, "Remind you?", 42); PopIn(Card(c, out var b).Gap(16)); Icon(b, "reward", 54, Teal).style.alignSelf = Align.Center; Text(b, "We can send one short message when tomorrow's reward is ready. You can turn it off in the settings.", 18, Ink).Gap(10); Btn(b, Gold, 62, "Yes, remind me", 24, () => Done(true), "check").Gap(14); Btn(b, Cream, 54, "No thanks", 20, () => Done(false)).Gap(12);
         }
-        public void WorldOpen(Action done)
+        public void WorldOpen(Action done, bool next)
         {
-            int w = LevelBuilder.WorldOf(_g.Level) + 1; var th = Theme.All[w]; var p = Page(() => WorldOpen(done), _g.ShowMenu, Hex(th.SkyMid)); var c = Column(p); c.style.alignItems = Align.Center; Text(c, "New world", 24, Ink, true); Title(c, th.Name, 46); Pic(c, "map" + w, 330, 288); Text(c, th.Story, 18, Ink);
-            var b = Box(c).Size(330, -1).Gap(18); Btn(b, Gold, 66, "Play level " + (w * 20 + 1), 25, done, "play"); Btn(b, Cream, 54, "See the map", 20, Map, "map").Gap(12);
+            int w = LevelBuilder.WorldOf(_g.Level) + 1; var th = Theme.All[w]; var p = Page(() => WorldOpen(done, next), _g.ShowMenu, Hex(th.SkyMid)); var c = Column(p); c.style.alignItems = Align.Center; Text(c, "New world", 24, Ink, true); Title(c, th.Name, 46); Pic(c, "map" + w, 330, 288); Text(c, th.Story, 18, Ink);
+            var b = Box(c).Size(330, -1).Gap(18); Btn(b, Gold, 66, "Play level " + (w * 20 + 1), 25, () => _g.Play(w * 20 + 1), "play"); if (next) Btn(b, Cream, 54, "See the map", 20, Map, "map").Gap(12); else Btn(b, Cream, 54, "Not now", 20, done).Gap(12);
         }
         public void GameFinished(Action done)
         {

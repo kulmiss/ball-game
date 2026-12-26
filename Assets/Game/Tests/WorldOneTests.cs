@@ -119,6 +119,32 @@ namespace BallGame.Tests
                 Assert.AreEqual(SimState.Won, s.State, "level " + n); Assert.Less(jump, 1f, "ball was moved by hand, level " + n + " way " + way);
             }
         }
+        [Test] public void ABallThatRollsStraightOnTakesOneOfTheTwoWays()
+        {
+            int forks = 0; for (int n = 1; n <= 100; n++)
+            {
+                var lv = LevelBuilder.Build(n); foreach (var k in lv.Forks) foreach (float x in new[] { -.8f, -.2f, .2f, .8f }) foreach (float v in new[] { 7f, 12f, 17f })
+                {
+                    forks++; var s = new Sim(lv); s.Restart(); s.Step(new Vector2(0, .01f)); var f = lv.At(k.S0 - 3); s.Ball.S = k.S0 - 3; s.Ball.P = f.At(x, Sim.R); s.Ball.V = f.F * v; s.BossOn = false; s.RivalS = 3;
+                    while (s.Ball.S < k.S1 && s.State == SimState.Rolling && s.Time < 20) { float now = Vector3.Dot(s.Ball.V, lv.At(s.Ball.S).F); s.Step(new Vector2(0, M.Clamp((v - now) * .004f, 0, .03f))); s.Events.Clear(); }
+                    Assert.IsTrue(s.State == SimState.Rolling && s.Ball.S >= k.S1, $"level {n}, fork at {k.S0}, side {x}, speed {v}: {s.State} at {s.Ball.S}");
+                }
+            }
+            Assert.Greater(forks, 100);
+        }
+        [Test] public void GoingOnAfterTimeIsUpLeavesEnoughTime()
+        {
+            for (int n = 1; n <= 100; n++)
+            {
+                var lv = LevelBuilder.Build(n); if (lv.TimeLimit <= 0 || lv.Kind == LevelKind.Bonus) continue;
+                for (int c = 0; c < lv.Checkpoints.Count; c++)
+                {
+                    var s = new Sim(LevelBuilder.Build(n)) { LastCheckpoint = c, PlayTime = lv.TimeLimit }; s.Continue(); var bot = new AutoPilot(s, LevelBuilder.Build(n));
+                    while (s.Time < 60 && (s.State == SimState.Ready || s.State == SimState.Rolling)) { s.Step(bot.Next()); s.Events.Clear(); }
+                    Assert.AreEqual(SimState.Jumping, s.State, $"level {n} from checkpoint {c}: {s.Why}"); Assert.Greater(s.TimeLeft, 1.5f, $"level {n} from checkpoint {c}");
+                }
+            }
+        }
         [Test] public void EverySpringLandsOnTheTrack()
         {
             int seen = 0; for (int n = 1; n <= 20; n++)

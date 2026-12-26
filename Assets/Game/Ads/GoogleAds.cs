@@ -71,11 +71,11 @@ namespace BallGame
             System.Collections.IEnumerator Closed() { for (float t = 0; t < .7f && !earned; t += Time.unscaledDeltaTime) yield return null; End(); }
             ad.OnAdFullScreenContentClosed += () => StartCoroutine(Closed()); ad.OnAdFullScreenContentFailed += e => End(); Quiet(true); ad.Show(r => earned = true);
         }
-        public void ShowBetweenLevels(Action done)
+        public void ShowBetweenLevels(Action<bool> done)
         {
-            if (_between == null || !_between.CanShowAd()) { done(); return; } bool over = false; var ad = _between;
-            void End() { if (over) return; over = true; Quiet(false); LoadBetween(); done(); }
-            ad.OnAdFullScreenContentClosed += End; ad.OnAdFullScreenContentFailed += e => End(); Quiet(true); ad.Show();
+            if (_between == null || !_between.CanShowAd()) { done(false); return; } bool over = false; var ad = _between;
+            void End(bool shown) { if (over) return; over = true; Quiet(false); LoadBetween(); done(shown); }
+            ad.OnAdFullScreenContentClosed += () => End(true); ad.OnAdFullScreenContentFailed += e => End(false); Quiet(true); ad.Show();
         }
 
         // ---------- privacy ----------
