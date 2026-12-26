@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.util.Log;
 
 /** One friendly message when the daily reward is ready. After three messages without a visit it stops. */
@@ -29,18 +30,29 @@ public class DailyReminder extends BroadcastReceiver {
         PendingIntent old = PendingIntent.getBroadcast(c, ID, new Intent(c, DailyReminder.class), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (old != null) { alarms.cancel(old); old.cancel(); }
         ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ID);
+        plan(c).edit().clear().apply();
     }
+
+    /** The plan is also written down, because a phone forgets its alarms when it restarts. */
+    private static SharedPreferences plan(Context c) { return c.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE); }
 
     private static void set(Context c, long at, String title, String text, String channelName, int shown) {
         Intent i = new Intent(c, DailyReminder.class).putExtra("title", title).putExtra("text", text).putExtra("channel", channelName).putExtra("shown", shown);
         PendingIntent p = PendingIntent.getBroadcast(c, ID, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         // Not exact and does not wake the phone, so it needs no extra permission and costs no battery.
         ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).set(AlarmManager.RTC, at, p);
+        plan(c).edit().putLong("at", at).putString("title", title).putString("text", text).putString("channel", channelName).putInt("shown", shown).apply();
     }
 
     @Override
     public void onReceive(Context c, Intent i) {
         try {
+            if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) {
+                // The phone was restarted: plan the same message again. One that was missed comes a little later.
+                SharedPreferences p = plan(c); long at = p.getLong("at", 0);
+                if (at > 0) set(c, Math.max(at, System.currentTimeMillis() + 10 * 60 * 1000), p.getString("title", ""), p.getString("text", ""), p.getString("channel", ""), p.getInt("shown", 0));
+                return;
+            }
             String title = i.getStringExtra("title"), text = i.getStringExtra("text"), channelName = i.getStringExtra("channel");
             if (title == null || text == null || channelName == null) return;
             NotificationManager notes = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -53,7 +65,7 @@ public class DailyReminder extends BroadcastReceiver {
                 .setContentIntent(PendingIntent.getActivity(c, ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build();
             notes.notify(ID, n);
             int shown = i.getIntExtra("shown", 0);
-            if (shown < WAIT.length) set(c, System.currentTimeMillis() + WAIT[shown], title, text, channelName, shown + 1);
+            if (shown >= WAIT.length) plan(c).edit().clear().apply(); else set(c, System.currentTimeMillis() + WAIT[shown], title, text, channelName, shown + 1);
         } catch (RuntimeException e) {
             Log.w(TAG, "No reminder: " + e.getMessage());
         }

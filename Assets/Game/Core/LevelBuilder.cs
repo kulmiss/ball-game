@@ -208,12 +208,14 @@ namespace BallGame.Core
             lv.Sections.Add("Split"); Calm(); float w = width; int s0 = S; const int len = 36; const float sep = 4.6f;
             Go(4, 0, Flat, w, true); s0 = S; float side = r.Sign(); Go(len, Turn(20 * M.Deg), Flat, w, false);
             var a = new Ribbon(); var b = new Ribbon(); float nw = M.Lerp(1.5f, 1.15f, D);
+            var fork = new Fork { S0 = s0 }; lv.Forks.Add(fork);
             for (int i = s0; i <= S; i++)
             {
-                float k = (i - s0) / (float)len, o = M.Smooth(Math.Min(k, 1 - k) * 3.2f);
+                float k = (i - s0) / (float)len, o = M.Smooth(Math.Min(k, 1 - k) * 2.6f);
                 var f = lv.Guide[i]; float wa = M.Lerp(w * 0.5f, w * 0.72f, o), wb = M.Lerp(w * 0.5f, nw, o);
                 var fa = f; fa.P = f.At(side * M.Lerp(w * 0.5f, sep, o), 0); fa.W = wa; a.Add(fa, i, Curb * o, Curb * o);
                 var fb = f; fb.P = f.At(-side * M.Lerp(w * 0.5f, sep, o), 0); fb.W = wb; b.Add(fb, i, 0, 0);
+                if (k > .45f) continue; float ea = M.Lerp(w * 0.5f, sep, o) - wa, eb = M.Lerp(w * 0.5f, sep, o) - wb; fork.R.Add(side > 0 ? ea : eb); fork.L.Add(side > 0 ? -eb : -ea);
             }
             lv.Ribbons.Add(a); lv.Ribbons.Add(b);
             CoinRow(s0 + 12, S - 12, -side * sep, -side * sep, 6); CoinRow(s0 + 14, S - 14, side * sep, side * sep, 3);

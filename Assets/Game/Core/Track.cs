@@ -56,6 +56,9 @@ namespace BallGame.Core
     public struct Checkpoint { public float S; }
     public struct Pad { public Frame F; public float HalfLen; public int Mult; }
 
+    /// <summary>The opening part of a split. Each entry is one metre.</summary>
+    public sealed class Fork { public float S0; public readonly List<float> L = new List<float>(), R = new List<float>(); public float S1 => S0 + L.Count - 1; }
+
     public sealed class LevelData
     {
         public int Number;
@@ -73,6 +76,8 @@ namespace BallGame.Core
         public float RivalPace, Wind;
         /// <summary>Stretches that run through rock.</summary>
         public readonly List<(float A, float B)> Tunnels = new List<(float A, float B)>();
+        /// <summary>Places where the track splits in two: the two ways, and how far their inner edges are from the guide line. L is the left one.</summary>
+        public readonly List<Fork> Forks = new List<Fork>();
         /// <summary>Stretches of the guide line without any track below.</summary>
         public List<(float A, float B)> Gaps { get { if (_gaps == null) FindGaps(); return _gaps; } } List<(float A, float B)> _gaps;
         void FindGaps()

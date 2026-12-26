@@ -142,7 +142,7 @@ namespace BallGame
         int _adNo; bool _adOpen; float _adT;
         /// <summary>Holds all buttons until the ad is over, so that a second tap cannot start anything behind it.</summary>
         void WithReward(Action<bool> done) { if (_adOpen) return; int no = OpenAd(); Ads.ShowReward(ok => { if (CloseAd(no)) done(ok); }); _adFail = () => done(false); if (!_adOpen) _adFail = null; }
-        void Between(Action done) { if (_adOpen) return; int no = OpenAd(); Ads.ShowBetweenLevels(() => { if (CloseAd(no)) done(); }); _adFail = _adOpen ? done : null; }
+        void Between(Action<bool> done) { if (_adOpen) return; int no = OpenAd(); Ads.ShowBetweenLevels(shown => { if (CloseAd(no)) done(shown); }); _adFail = () => done(false); if (!_adOpen) _adFail = null; }
         Action _adFail;
         int OpenAd() { _adOpen = true; _adT = 0; _ui.Block(true); return ++_adNo; }
         bool CloseAd(int no) { if (!_adOpen || no != _adNo) return false; _adOpen = false; _adFail = null; _ui.Block(false); return true; }
@@ -155,16 +155,20 @@ namespace BallGame
         /// <summary>From the score screen: maybe an ad, then a new world, new balls, and the next level.</summary>
         public void Next()
         {
-            void After()
-            {
-                var steps = new Queue<Action<Action>>(); var r = Reward;
-                                if (GameInfo.InStore && !Data.AskedReview && LevelBuilder.KindOf(Level) == LevelKind.Boss) { Data.AskedReview = true; Save(); steps.Enqueue(_ui.Rate); }
-                foreach (var id in r.NewBalls) { var b = id; steps.Enqueue(d => _ui.NewBall(b, d)); }
-                if (r.FinishedGame) steps.Enqueue(_ui.GameFinished); else if (r.OpenedWorld) steps.Enqueue(_ui.WorldOpen);   // last, because its map button leaves this row
-                void Run() { if (steps.Count > 0) steps.Dequeue()(Run); else if (Level < LevelBuilder.LevelCount) Play(Level + 1); else ShowMenu(); }
-                Run();
-            }
-            if (Rules.AdDue(Level)) { Rules.AdShown(); Save(); Between(After); } else After();
+            void Onward() { if (Level < LevelBuilder.LevelCount) Play(Level + 1); else ShowMenu(); }
+            if (Rules.AdDue(Level)) Between(shown => { if (shown) { Rules.AdShown(); Save(); } Celebrate(Onward, true); }); else Celebrate(Onward, true);
+        }
+        /// <summary>The other two ways to leave the score screen. They show what was won too.</summary>
+        public void PlayAgain() => Celebrate(() => Play(Level), false);
+        public void LeaveWin() => Celebrate(ShowMenu, false);
+        void Celebrate(Action last, bool next)
+        {
+            var steps = new Queue<Action<Action>>(); var r = Reward;
+            if (next && GameInfo.InStore && !Data.AskedReview && LevelBuilder.KindOf(Level) == LevelKind.Boss) { Data.AskedReview = true; Save(); steps.Enqueue(_ui.Rate); }
+            foreach (var id in r.NewBalls) { var b = id; steps.Enqueue(d => _ui.NewBall(b, d)); }
+            if (r.FinishedGame) steps.Enqueue(_ui.GameFinished); else if (r.OpenedWorld) steps.Enqueue(d => _ui.WorldOpen(d, next));   // last, because its map button leaves this row
+            void Run() { if (steps.Count > 0) steps.Dequeue()(Run); else last(); }
+            Run();
         }
 
         // ---------- every frame ----------
@@ -187,7 +191,7 @@ namespace BallGame
         public void LookAtShop(bool on, int ball = 0) { if (View == null) return; View.ShopLook = Critters.HideGreeters = on && Now == Mode.Menu; if (View.ShopLook && _shopShown != ball) { _shopShown = ball; View.SetBall(ball); } }
         int _shopShown = -1;
         void Buzz(int ms) { if (Data.Vibration) Device.Buzz(ms); }
-        void Finishing(float wait) { if (_ending) return; _ending = true; _endT = wait; }
+        void Finishing(float wait) { if (_ending) return; _ending = true; _endT = wait; Score(); }
         void On(in SimEvent e)
         {
             var p = e.P.U();
@@ -218,14 +222,19 @@ namespace BallGame
             }
             if (View.Sim.State == SimState.Won) Finishing(2.6f);
         }
-        void End()
+        /// <summary>Counts and saves the run at once. The screen that shows it comes a moment later, and the phone may close the game before that.</summary>
+        void Score()
         {
-            Now = Mode.Over; var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus; MissionsDone = Rules.Missions.Add(Today, _count.Take(sim, sim.State == SimState.Won || bonus)).Count; { bool won = sim.State == SimState.Won || bonus; Services.Counts.LevelEnd(Level, won, won ? sim.Stars : 0, Mathf.RoundToInt(sim.Progress * 100)); }
+            var sim = View.Sim; bool bonus = sim.Level.Kind == LevelKind.Bonus; MissionsDone = Rules.Missions.Add(Today, _count.Take(sim, sim.State == SimState.Won || bonus)).Count; { bool won = sim.State == SimState.Won || bonus; Services.Counts.LevelEnd(Level, won, won ? sim.Stars : 0, Mathf.RoundToInt(sim.Progress * 100)); }
             if (sim.State == SimState.Won || bonus)
             {
-                KeepBest(sim); Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern, sim.NearMisses); Save(); _ui.Win(sim);
+                KeepBest(sim); Reward = Rules.Finish(sim.Level, sim.CoinsTaken, bonus ? 1 : sim.Mult, sim.Stars, sim.GotLantern, sim.NearMisses); Save();
             }
-            else { Rules.Fell(Level); Save(); if (Rules.CanSkip(Level)) _ui.Skip(sim); else _ui.Fall(sim); if (MissionsDone > 0) _ui.Toast("Mission done!"); }
+            else { Rules.Fell(Level); Save(); }
+        }
+        void End()
+        {
+            Now = Mode.Over; var sim = View.Sim; if (sim.State == SimState.Won || sim.Level.Kind == LevelKind.Bonus) _ui.Win(sim); else { if (Rules.CanSkip(Level)) _ui.Skip(sim); else _ui.Fall(sim); if (MissionsDone > 0) _ui.Toast("Mission done!"); }
         }
     }
 }

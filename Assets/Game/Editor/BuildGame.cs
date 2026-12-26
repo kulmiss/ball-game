@@ -48,7 +48,7 @@ namespace BallGame.EditorTools
         }
     }
 
-    /// <summary>Adds what the phone features need to the app: two permissions, the reminder and its small icon.</summary>
+    /// <summary>Adds what the phone features need to the app: three permissions, the reminder and its small icon.</summary>
     public sealed class AndroidExtras : IPostGenerateGradleAndroidProject
     {
         const string Ns = "http://schemas.android.com/apk/res/android";
@@ -56,9 +56,9 @@ namespace BallGame.EditorTools
         public void OnPostGenerateGradleAndroidProject(string path)
         {
             string f = Path.Combine(path, "src/main/AndroidManifest.xml"); var d = new XmlDocument(); d.Load(f); var root = d.DocumentElement;
-            Add(d, root, "uses-permission", "android.permission.VIBRATE"); Add(d, root, "uses-permission", "android.permission.POST_NOTIFICATIONS");
+            Add(d, root, "uses-permission", "android.permission.VIBRATE"); Add(d, root, "uses-permission", "android.permission.POST_NOTIFICATIONS"); Add(d, root, "uses-permission", "android.permission.RECEIVE_BOOT_COMPLETED");
             var app = root["application"]; if (app == null) { app = d.CreateElement("application"); root.AppendChild(app); }
-            Add(d, app, "receiver", "com.kulmis.safariroll.DailyReminder")?.SetAttribute("exported", Ns, "false");
+            var bell = Add(d, app, "receiver", "com.kulmis.safariroll.DailyReminder"); if (bell != null) { bell.SetAttribute("exported", Ns, "false"); var when = d.CreateElement("intent-filter"); bell.AppendChild(when); Add(d, when, "action", "android.intent.action.BOOT_COMPLETED"); }
             // Counting levels stays off until the privacy question is settled, never uses the advertising ID and never serves ads.
             foreach (var k in new[] { "firebase_analytics_collection_enabled", "google_analytics_adid_collection_enabled", "google_analytics_default_allow_analytics_storage", "google_analytics_default_allow_ad_storage", "google_analytics_default_allow_ad_user_data", "google_analytics_default_allow_ad_personalization_signals" }) Add(d, app, "meta-data", k)?.SetAttribute("value", Ns, "false");
             Theme(app, path); d.Save(f);
