@@ -16,7 +16,7 @@ namespace BallGame
         }
         AudioClip Clip(string n) { if (!_clips.TryGetValue(n, out var c)) _clips[n] = c = Resources.Load<AudioClip>("Audio/" + n); return c; }
         /// <summary>Loads the short sounds one by one, so that none of them stops the picture when it is first heard.</summary>
-        public System.Collections.IEnumerator Ready() { foreach (var n in new[] { "click", "coin", "hit", "bump", "land", "fall", "jump", "crack", "checkpoint", "power", "shield", "win", "lantern", "caught", "coins", "roll", "zebra", "zebra2", "zebra3", "rhino", "elephant", "giraffe", "camel", "monkey", "gorilla", "flamingo" }) { Clip(n); yield return null; } }
+        public System.Collections.IEnumerator Ready() { foreach (var n in new[] { "click", "coin", "hit", "bump", "land", "fall", "jump", "crack", "checkpoint", "power", "shield", "win", "lantern", "caught", "coins", "roll", "grow", "shrink", "smash", "fire", "zebra", "zebra2", "zebra3", "rhino", "elephant", "giraffe", "camel", "monkey", "gorilla", "flamingo" }) { Clip(n); yield return null; } }
         public void Play(string n, float vol = 1, float pitch = 1) { if (!Data.Sound) return; var c = Clip(n); if (c == null) return; var s = _fx[_next++ % _fx.Length]; s.pitch = pitch; s.PlayOneShot(c, vol); }
         /// <summary>An animal says what it thinks of the ball. It never sounds quite the same twice.</summary>
         public void Cry(Beast b) { string n = b.ToString().ToLowerInvariant(); if (b == Beast.Zebra) { int k = Random.Range(1, 4); if (k > 1) n += k; } Play(n, 1, Random.Range(.92f, 1.12f)); }

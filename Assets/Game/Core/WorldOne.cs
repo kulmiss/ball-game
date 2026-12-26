@@ -63,6 +63,36 @@ namespace BallGame.Core
         { float w = width; for (int i = 0; i < n; i++) { Hop(gap, .8f); width = half; int s = S; Go(len, i % 2 == 0 ? sway * M.Deg : -sway * M.Deg, Flat, half, true, 0, 0); CoinRow(s + 1, S - 1, 0, 0, 2); } Hop(gap, .8f); width = w; Road(10); }
         void Wave(int n, float deg) { for (int i = 0; i < n; i++) { int s = S; Go(8, 0, deg * M.Deg, width, true); Go(10, 0, -deg * M.Deg, width, true); CoinRow(s + 6, S - 4, 0, 0, 4); } Go(8, 0, Flat, width, true); }
 
+        // ---------- magic gates ----------
+        /// <summary>The ball is a giant here and smashes everything: obstacles with pots in front of them.</summary>
+        void GiantRun(params ObstacleKind[] things)
+        {
+            Road(8); int a = S; Road(10); for (int i = 0; i < things.Length; i++)
+            {
+                int s = S; PotsAt(s + 3, i % 2 == 0 ? .8f : -.8f, 3); Road(13); float at = s + 10; var f = lv.At(at); var k = things[i];
+                Obstacle o = k == ObstacleKind.Hammer ? new Hammer(at, f) : k == ObstacleKind.Gate ? new ShieldGate(at, f) : (Obstacle)new SpinBar(at, f); Put(o, k == ObstacleKind.Gate ? 4.2f : 3); CoinRow(s + 5, S, -1.5f, 1.5f, 4);
+            }
+            Road(8); lv.Zones.Add(new Zone { A = a, B = S, Form = Form.Giant }); Road(12);
+        }
+        /// <summary>The ball is tiny here. Each entry holds the places of the holes in one wall. Between the walls the track is a thin plank.</summary>
+        void TinyRun(float rail, params float[][] walls)
+        {
+            float w = width; Road(8); int a = S; Road(12); for (int i = 0; i < walls.Length; i++)
+            {
+                float at = S; _later.Add(MakeWall(at, walls[i])); Road(8); int s = S; Go(5, 0, Flat, .95f, true, rail, rail); Go(12, (i % 2 == 0 ? 14 : -14) * M.Deg, Flat, .95f, true, rail, rail); Go(5, 0, Flat, w, true, rail, rail); CoinRow(s + 2, S - 2, 0, 0, 6); Road(10);
+            }
+            lv.Zones.Add(new Zone { A = a, B = S, Form = Form.Tiny }); Road(8);
+        }
+        Action MakeWall(float s, float[] x) => () => lv.Obstacles.Add(new HoleWall(s, lv.At(s), x));
+        /// <summary>The ball is a balloon here and floats over a long gap. The poles stand left and right in turn.</summary>
+        void BalloonRun(int gap, float drop, int poles, float sway = 1.5f)
+        {
+            float w = width; Road(8); int a = S; Road(8); int s = S; Hop(gap, drop); float ph = r.Chance(.5f) ? 0 : M.PI; width = Math.Max(w, 3.5f); Road(8); int n = gap / 3; var g = new List<Coin>();
+            for (int i = 0; i < n; i++) { float at = M.Lerp(s + 1, S - 7, i / (n - 1f)), x = sway * M.Sin(ph + (at - s) * .17f); g.Add(new Coin { P = lv.At(at).At(x, 2.6f), S = at }); } coinGroups.Add(g);
+            for (int i = 0; i < poles; i++) { float at = s + gap * (i + 1f) / (poles + 1); float x = sway * M.Sin(ph + (at - s) * .17f); var f = lv.At(at); lv.Obstacles.Add(new Thorn(at, f, x > 0 ? x - 2.5f : x + 2.5f)); }
+            lv.Zones.Add(new Zone { A = a, B = S, Form = Form.Balloon }); Road(14); width = w; Go(4, 0, Flat, w, true);
+        }
+
         // ---------- the levels ----------
         void FirstLight()
         {
@@ -76,7 +106,7 @@ namespace BallGame.Core
         void HammerVillage()
         {
             PotsAt(S + 3, 0, 3); Road(10); Hazard(ObstacleKind.Hammer, 1, true); Curve(32, 22); Road(6); PotsAt(S - 2, -1.2f, 3); Road(10); Hazard(ObstacleKind.Hammer, 2, false); Safe();
-            Tilt(10, 6); Tilt(12, -8); Tilt(8, -2.2f); PotsAt(S + 6, 1.1f, 3); PotsAt(S + 9, -1.2f, 2); Road(12); Hazard(ObstacleKind.Hammer, 3, false); Curve(-30, 20); PotsAt(S + 5, 0, 4); Road(16);
+            GiantRun(ObstacleKind.Hammer, ObstacleKind.Hammer, ObstacleKind.Hammer); Curve(-30, 20); PotsAt(S + 5, 0, 4); Road(16);
         }
         void CanyonLeap()
         {
@@ -89,12 +119,12 @@ namespace BallGame.Core
         }
         void GoldenTrail()
         {
-            lv.Goal = Goal.Coins; Curve(22, 20); Split(); Coins(S - 6, S - 1); Curve(-34, 24); Narrow(); Safe(); int s = S; Road(30); CoinRow(s + 2, s + 14, -2.2f, 2.2f, 7); CoinRow(s + 16, s + 28, 2.2f, -2.2f, 7); Split();
+            lv.Goal = Goal.Coins; Curve(22, 20); Split(); Coins(S - 6, S - 1); Curve(-34, 24); Narrow(); Safe(); int s = S; Road(30); CoinRow(s + 2, s + 14, -2.2f, 2.2f, 7); CoinRow(s + 16, s + 28, 2.2f, -2.2f, 7); BalloonRun(34, 2, 2);
             Safe(); Wave(2, 6); Curve(30, 24); s = S; Road(18); CoinRow(s + 1, S - 1, -2, -2, 5); CoinRow(s + 1, S - 1, 2, 2, 5);
         }
         void CaveOfLamps()
         {
-            Curve(14, 14); Road(8); int a = S + 4; Road(6); Curve(-36, 26); Hazard(ObstacleKind.Hammer, 1, true); Curve(34, 26); Narrow(); Safe(); HiddenPath(); Curve(-26, 22); int s = S; Road(16, 0, 0); Coins(s + 2, S - 2); Safe();
+            Curve(14, 14); Road(8); int a = S + 4; Road(6); Curve(-36, 26); Curve(34, 26); TinyRun(.14f, new[] { 0f }, new[] { -1.4f, 1.4f }); Safe(); HiddenPath(); Curve(-26, 22); int s = S; Road(16, 0, 0); Coins(s + 2, S - 2); Safe();
             Hazard(ObstacleKind.Hammer, 2, false); Curve(28, 22); Tilt(12, -8); Tilt(12, -2.2f); Road(4); lv.Tunnels.Add((a, S - 4)); Road(10);
         }
         void ZebraCrossing()
@@ -109,7 +139,7 @@ namespace BallGame.Core
                 int s = S; Road(26); PotsAt(s + 12, k % 2 == 0 ? -1.4f : 1.4f, 3 + k % 2); CoinRow(s + 2, S - 2, -2.8f, -2.8f, 7); CoinRow(s + 2, S - 2, 2.8f, 2.8f, 7);
                 if (k % 3 == 0) Curve(k == 0 ? 32 : -32, 22); else if (k % 3 == 1) { Tilt(10, 7); Tilt(12, -10); Tilt(8, -2.2f); } else { DashAt(S + 3); Road(8); Curve(20, 18); }
             }
-            lv.Powers.Add(new PowerUp { P = lv.At(50).At(0, .9f), S = 50, Kind = PowerKind.Magnet });
+            lv.Zones.Add(new Zone { A = 130, B = 210, Form = Form.Giant }); lv.Powers.Add(new PowerUp { P = lv.At(50).At(0, .9f), S = 50, Kind = PowerKind.Magnet });
         }
         void TheRival()
         {
@@ -127,7 +157,7 @@ namespace BallGame.Core
         }
         void RollingLogs()
         {
-            width = 3.6f; Curve(18, 18); Hazard(ObstacleKind.Log, 1, true); Safe(); Curve(-30, 22); Hazard(ObstacleKind.Log, 2, false); Safe(); Curve(26, 20); PotsAt(S + 5, 0, 3); Road(14); Hazard(ObstacleKind.Log, 3, false); Power(S - 2, 0); Safe(); Curve(-22, 18);
+            width = 3.6f; Curve(18, 18); Hazard(ObstacleKind.Log, 1, true); Safe(); Curve(-30, 22); Hazard(ObstacleKind.Log, 2, false); Safe(); GiantRun(ObstacleKind.SpinBar, ObstacleKind.Hammer, ObstacleKind.SpinBar); Curve(26, 20); Hazard(ObstacleKind.Log, 2, false); Power(S - 2, 0); Safe(); Curve(-22, 18);
         }
         void RunawayRock()
         {
@@ -137,16 +167,16 @@ namespace BallGame.Core
         void NightRidge()
         {
             Curve(-18, 16); float w = width; Go(8, 0, Flat, 2.0f, true, 0, 0); Curve(30, 26, 0, 0); Curve(-34, 28, 0, 0); Go(8, 0, Flat, w, true); Safe(); Go(8, 0, Flat, 1.7f, true, 0, 0); Curve(-24, 24, 0, 0); int s = S; Road(12, 0, 0); CoinRow(s + 1, S - 1, 0, 0, 4); Curve(28, 24, 0, 0); Go(8, 0, Flat, w, true); Power(S - 2, 0); Safe();
-            Narrow(); Go(8, 0, Flat, 1.8f, true, 0, 0); Go(10, 0, 5 * M.Deg, 1.8f, true, 0, 0); Go(12, 0, -7 * M.Deg, 1.8f, true, 0, 0); Go(10, 0, Flat, 1.8f, true, 0, 0); Go(8, 0, Flat, w, true);
+            TinyRun(.1f, new[] { -1.5f }, new[] { 1.5f });
         }
         void ShieldGates()
         {
-            Curve(20, 18); Hazard(ObstacleKind.Gate, 1, true); PotsAt(S + 4, 0, 3); Road(10); Curve(-30, 22); Hazard(ObstacleKind.Gate, 2, false); Safe(); Hazard(ObstacleKind.Hammer, 1, false); Hazard(ObstacleKind.Gate, 2, false); Safe(); Curve(28, 20); Hazard(ObstacleKind.Gate, 3, false); Power(S - 2, 0); Curve(-18, 16);
+            Curve(20, 18); Hazard(ObstacleKind.Gate, 1, true); PotsAt(S + 4, 0, 3); Road(10); Curve(-30, 22); Hazard(ObstacleKind.Gate, 2, false); Safe(); GiantRun(ObstacleKind.Gate, ObstacleKind.Hammer, ObstacleKind.Gate); Safe(); Curve(28, 20); Hazard(ObstacleKind.Gate, 3, false); Power(S - 2, 0); Curve(-18, 16);
         }
         void CanyonDive()
         {
             width = 3.5f; int s = S; Road(12); DashAt(s + 4); Tilt(12, -13); Tilt(14, -13, 30); Tilt(12, -2.2f); SpringOver(18, 12, 6); Safe(); Tilt(12, -12, -34); Tilt(14, -12, -10); Tilt(10, -2.2f); Hazard(ObstacleKind.SpinBar, 1, true); Curve(36, 26); Ramp(); Safe();
-            s = S; Road(12); DashAt(s + 3); Tilt(14, -14, 14); Tilt(12, -2.2f); SpringOver(18, 14, 6); Curve(-24, 20); Hazard(ObstacleKind.Hammer, 1, false); s = S; Road(14); DashAt(s + 3); lv.TimeLimit = 34;
+            s = S; Road(12); DashAt(s + 3); Tilt(14, -14, 14); Tilt(12, -2.2f); BalloonRun(40, 8, 3); Curve(-24, 20); s = S; Road(14); DashAt(s + 3); lv.TimeLimit = 34;
         }
         void RivalInTheRain()
         {
@@ -158,7 +188,7 @@ namespace BallGame.Core
             lv.TimeLimit = 28; width = 4f; Road(6); for (int k = 0; k < 3; k++)
             {
                 int s = S; Road(24); CoinRow(s + 1, S - 1, -2.7f, 2.7f, 9); CoinRow(s + 1, S - 1, 2.7f, -2.7f, 9); if (k == 0) lv.Powers.Add(new PowerUp { P = lv.At(S - 2).At(0, .9f), S = S - 2, Kind = PowerKind.Magnet });
-                SpringOver(16, 15, 1); s = S; Curve(k % 2 == 0 ? 34 : -34, 26, Curb, Curb, false); CoinRow(s + 2, S - 2, -2, -2, 8); CoinRow(s + 2, S - 2, 2, 2, 8); s = S; Road(14); DashAt(s + 4);
+                if (k == 1) BalloonRun(30, 2, 0); else SpringOver(16, 15, 1); s = S; Curve(k % 2 == 0 ? 34 : -34, 26, Curb, Curb, false); CoinRow(s + 2, S - 2, -2, -2, 8); CoinRow(s + 2, S - 2, 2, 2, 8); s = S; Road(14); DashAt(s + 4);
             }
         }
         void Rumble()

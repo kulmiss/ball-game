@@ -112,10 +112,52 @@ namespace BallGame.Core
                     m.Skin(Surf.Rock).Ball(1, 22, (i, s) => (i * 7 + s * 3) % 5 == 0 ? 0xA85A34 : (i + s) % 3 == 0 ? 0xC97848 : 0xBA683E); for (int i = 0; i < 26; i++) { float y = 1 - (i + .5f) / 13, q = M.Sqrt(Math.Max(0, 1 - y * y)), g = i * 2.4f; m.Push().Move(M.Cos(g) * q * .9f, y * .9f, M.Sin(g) * q * .9f).Turn(i * 31, i * 57, 0).Box(.42f, .36f, .4f, i % 2 == 0 ? 0xD28A58 : 0x9C5230, .08f).Pop(); } m.Skin(Surf.Paint); break;
                 case MeshId.Rival: m.Skin(Surf.Paint).Ball(.5f, 26, (i, s) => (s / 3 & 1) == 0 ? 0x8A3CE0 : 0xC79AFF); m.Push().Move(0, -.06f, 0).Turn(0, 0, 0).Lathe(new[] { new Vector2(.497f, 0), new Vector2(.515f, .06f), new Vector2(.497f, .12f) }, 28, (i, s) => Gold).Pop(); break;
                 case MeshId.Model: m.Add(ModelBank.Get(v)); break;
+                case MeshId.MagicGate: MagicGate(m, v); break;
+                case MeshId.Flame:
+                    // Tongues of fire around the back of a burning ball, which is one unit big. The ball itself stays free.
+                    m.Skin(Surf.Paint, MeshData.Glow); for (int i = 0; i < 9; i++)
+                    {
+                        float big = 1 + .28f * ((i * 5 + v * 3) % 4 - 1.5f) / 1.5f; int c = v == 0 ? 0xFF6A1E : 0xFFC83A; m.Push().Turn(0, 0, i * 40 + v * 20).Move(0, v == 0 ? 1.0f : .93f, -.1f).Turn(-62, 0, 0).Size(1, big * (v == 0 ? 1.15f : .8f), 1);
+                        m.Lathe(new[] { new Vector2(0, -.28f), new Vector2(.2f, -.12f), new Vector2(.25f, .12f), new Vector2(.15f, .5f), new Vector2(0, 1) }, 7, (k, s) => k >= 2 ? c : Col.Light(c, .3f)).Pop();
+                    }
+                    break;
+                case MeshId.Basket:
+                    // Hangs under the balloon ball, which is one unit big.
+                    m.Skin(Surf.Thatch).Push().Move(0, -2.05f, 0).Lathe(new[] { new Vector2(0, 0), new Vector2(.34f, 0), new Vector2(.44f, .5f), new Vector2(.36f, .5f), new Vector2(0, .12f) }, 12, (i, s) => 0xC9853E).Pop(); m.Skin(Surf.Paint).Push().Move(0, -1.54f, 0).Ring(.42f, .05f, Red, 12, 5).Pop();
+                    for (int i = 0; i < 4; i++) m.Push().Turn(0, i * 90 + 45, 0).Move(0, -1.56f, .41f).Turn(14, 0, 0).Cyl(.025f, .025f, 1.05f, Ink, 4).Pop(); break;
+                case MeshId.HoleWall:
+                    if (v == 2)
+                    {
+                        // The frame of one hole.
+                        const float a = BallGame.Core.HoleWall.Half, h = BallGame.Core.HoleWall.High, t = BallGame.Core.HoleWall.Thick; m.Skin(Surf.Paint, MeshData.Glow); for (int s = -1; s <= 1; s += 2) m.Push().Move(s * (a + .03f), h * .5f, 0).Box(.1f, h, t * 2 + .1f, 0x7BF07A, 0).Pop();
+                        m.Push().Move(0, h + .03f, 0).Box(a * 2 + .16f, .1f, t * 2 + .1f, 0x7BF07A, 0).Pop(); break;
+                    }
+                    m.Skin(Surf.Planks).Box(1, 1, 1, v == 0 ? 0xB9783C : 0xD9A05C, 0, 0xE8B878); break;
+                case MeshId.Thorn:
+                    m.Skin(Surf.Leaf).Push().Move(0, -5, 0).Cyl(.36f, .26f, 10.2f, 0x4E8A3A, 9).Pop(); m.Skin(Surf.Paint); for (int i = 0; i < 26; i++) m.Push().Move(0, -4.6f + i * .37f, 0).Turn(0, i * 137, 0).Turn(72, 0, 0).Move(0, .22f, 0).Cyl(.09f, 0, .42f, Cream, 5).Pop();
+                    for (int i = 0; i < 6; i++) m.Push().Move(0, 5.2f, 0).Turn(0, i * 60, 0).Turn(48, 0, 0).Size(1, 1, .5f).Move(0, .3f, 0).Ball(.3f, 0xF0457F, 7).Pop(); m.Push().Move(0, 5.35f, 0).Ball(.24f, Gold, 8).Pop(); break;
             }
             return m;
         }
 
+        /// <summary>The colour of each kind of magic gate.</summary>
+        public static int FormColor(Form f) => f == Form.Giant ? 0xFF7A2E : f == Form.Tiny ? 0x5BE07A : f == Form.Balloon ? 0x3FB8FF : 0xFFF2A0;
+        public const float GateUp = 1.6f, GateR = 4.2f;
+        /// <summary>A round gate, centred on its middle. 0 to 3 is the ring, 4 to 7 the sign on top and 8 to 11 the swirl inside.</summary>
+        static void MagicGate(MeshData m, int v)
+        {
+            var f = (Form)(v & 3); int c = FormColor(f), l = Col.Light(c, .45f); if (v < 4)
+            {
+                m.Push().Turn(90, 0, 0); m.Skin(Surf.Metal).Ring(GateR, .24f, 0xFFC93A, 36, 7); m.Skin(Surf.Paint, MeshData.Glow).Ring(GateR - .24f, .13f, c, 36, 6); m.Pop(); m.Skin(Surf.Paint);
+                for (int i = 0; i < 8; i++) m.Push().Turn(0, 0, i * 45 + 22.5f).Move(0, GateR, 0).Turn(0, 0, 45).Box(.52f, .52f, .62f, Col.Dark(c, .15f), .08f, l).Pop(); return;
+            }
+            if (v >= 8)
+            {
+                m.Skin(Surf.Paint, MeshData.Glow); for (int i = 0; i < 18; i++) { float r = 1.5f + i % 6 * .42f; m.Push().Turn(0, 0, i * 63).Move(0, r, 0).Turn(0, 0, 90).Pill(.035f, .16f + .05f * (i % 3), i % 2 == 0 ? c : l, 5).Pop(); } return;
+            }
+            m.Push().Move(0, GateR + 1.05f, 0); if (f == Form.Balloon) { m.Size(.2f).Move(0, -4.4f, 0); Balloon(m, 1); } else { float r = f == Form.Giant ? 1f : f == Form.Tiny ? .34f : .6f; m.Skin(Surf.Paint).Ball(r, 18, (i, s) => (s / 3 & 1) == 0 ? c : Cream); if (f == Form.Tiny) m.Push().Turn(90, 0, 0).Ring(.7f, .07f, Gold, 18, 5).Pop(); }
+            m.Pop();
+        }
         static void Balloon(MeshData m, int v)
         {
             if (v >= 4)

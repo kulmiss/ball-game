@@ -43,10 +43,10 @@ namespace BallGame.Core
         /// <summary>Coins for a finished run, before any doubling.</summary>
         public static int CoinsFor(LevelKind kind, int taken, int mult) => kind == LevelKind.Bonus ? taken * BonusCoinValue : kind == LevelKind.Boss ? taken * mult + BossBonus : taken * mult;
 
-        public LevelReward Finish(LevelData lv, int coinsTaken, int mult, int stars, bool lantern, int nearMisses = 0)
+        public LevelReward Finish(LevelData lv, int coinsTaken, int mult, int stars, bool lantern, int nearMisses = 0, int fireCoins = 0)
         {
             var r = new LevelReward { NewBalls = new List<string>(), Stars = stars }; int n = lv.Number;
-            r.Coins = CoinsFor(lv.Kind, coinsTaken, mult); r.NearCoins = nearMisses * Sim.CoinsPerNear; r.FirstTime = Data.Stars[n] == 0;
+            r.Coins = CoinsFor(lv.Kind, coinsTaken + fireCoins, mult); r.NearCoins = nearMisses * Sim.CoinsPerNear; r.FirstTime = Data.Stars[n] == 0;
             Data.Stars[n] = Math.Max(Data.Stars[n], lv.Kind == LevelKind.Bonus ? 1 : Math.Max(1, stars)); Data.Fails[n] = 0;
             if (lv.Kind == LevelKind.Boss && !Data.WorldBonus[lv.World]) { Data.WorldBonus[lv.World] = true; r.WorldBonus = WorldBonus; r.OpenedWorld = lv.World < 4; r.FinishedGame = lv.World == 4; }
             if (lantern) { Data.Lanterns[lv.World] = true; }

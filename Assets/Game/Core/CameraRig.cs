@@ -26,6 +26,8 @@ namespace BallGame.Core
                 case Ev.Hit: Shake = M.Clamp(.5f + e.Amount * .06f, .6f, 1.5f); break;
                 case Ev.Bump: Shake = Math.Max(Shake, .4f); break;
                 case Ev.Land: if (e.Amount > 4) { _dip = Math.Min(1, e.Amount / 14); Shake = Math.Max(Shake, _dip * .5f); } break;
+                case Ev.Crush: Shake = 1.1f; break;
+                case Ev.Fire: Shake = Math.Max(Shake, .6f); break;
                 case Ev.ShieldBreak: Shake = .8f; break;
                 case Ev.Caught: Shake = 1.7f; break;
                 case Ev.PadLand: Shake = Math.Max(Shake, .3f); break;
@@ -46,6 +48,7 @@ namespace BallGame.Core
             float speed = s.Ball.V.Length(), fast = M.Clamp01((speed - 8f) / 13f), fov = 55f + 15f * fast; if (s.BoostT > 0) fov += 7; if (s.State == SimState.Won) fov = 58;
             _far += (fast - _far) * (1 - M.Exp(-dt * 2.5f)); Fov += (fov - Fov) * (1 - M.Exp(-dt * 3.5f));
             bool chase = s.BossOn, jump = s.State == SimState.Jumping; float back = Back + (chase ? 7.4f : 0) + (jump ? 1.8f : 0) - fast * .5f, up = Up + (chase ? 4.8f : 0) + (jump ? 1.6f : 0) - fast * .25f;
+            float big = s.Size - Sim.R; back += big * (big > 0 ? 4.2f : 5.5f); up += big * (big > 0 ? 2.2f : 3.6f);   // steps back from a giant and close to a tiny ball
             var flat = M.Norm(new Vector3(_dir.X, 0, _dir.Z)); var side = Vector3.Cross(Vector3.UnitY, flat);
             // Lean into the turn and a little with the ball.
             float turn = dt > 1e-4f ? Vector3.Dot(_dir - before, side) / dt : 0, lean = s.State == SimState.Rolling ? M.Clamp(turn * .16f + Vector3.Dot(s.Ball.V, side) * .006f, -.10f, .10f) : 0; _lean += (lean - _lean) * (1 - M.Exp(-dt * 4f));

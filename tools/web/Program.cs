@@ -34,7 +34,7 @@ public static partial class Api
     /// <summary>The run just finished if it is the fastest, else nothing.</summary>
     [JSExport] public static byte[] BestRun() => sim.Rec?.Done is Ghost g && (race == null || g.Time < race.Time) ? g.Save() : new byte[0];
     /// <summary>Time of this run, time of the best run before it, near misses, seconds ahead at the last checkpoint (or 0 when unknown).</summary>
-    [JSExport] public static double[] RunInfo() => new double[] { sim.Rec?.Done?.Time ?? 0, race?.Time ?? 0, sim.NearMisses, sim.Rec != null ? race?.Lead(sim.LastCheckpoint, sim.PlayTime) ?? 0 : 0 };
+    [JSExport] public static double[] RunInfo() => new double[] { sim.Rec?.Done?.Time ?? 0, race?.Time ?? 0, sim.NearMisses, sim.Rec != null ? race?.Lead(sim.LastCheckpoint, sim.PlayTime) ?? 0 : 0, sim.FireCoins };
     /// <summary>Where the ghost ball is, or nothing.</summary>
     [JSExport] public static double[] GhostAt() { float t = sim.PlayTime - (1 - part) * Sim.Dt; if (race == null || sim.State != SimState.Rolling || t >= race.Time) return new double[0]; var p = race.At(t); return new double[] { p.X, p.Y, p.Z }; }
     [JSExport] public static byte[] TrackMesh(int i) => Pack(wm.Track[i]);
@@ -57,7 +57,7 @@ public static partial class Api
         var ms = new MemoryStream(); var w = new BinaryWriter(ms); void V(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
         V(p); w.Write(sim.Spin.X); w.Write(sim.Spin.Y); w.Write(sim.Spin.Z); w.Write(sim.Spin.W); V(cam.Pos); V(cam.Look); w.Write(cam.Fov);
         var g = lv.At(sim.Ball.S); w.Write(sim.Ball.Grounded ? 1f : 0f); w.Write((float)sim.State); w.Write(sim.Progress); w.Write((float)sim.CoinsTaken); w.Write((float)lv.Coins.Count); w.Write((float)sim.Mult); w.Write(sim.TimeLeft); w.Write(sim.MagnetT); w.Write(sim.BoostT); w.Write(sim.Shield ? 1f : 0f); w.Write(sim.Time); w.Write(sim.Ball.V.Length());
-        w.Write((float)sim.Stars); w.Write(sim.GotLantern ? 1f : 0f); V(cam.UpDir); w.Write(sim.Gust); w.Write(M.Clamp01(sim.RivalS / lv.FinishS)); w.Write((float)sim.Why); w.Write((float)sim.Events.Count); foreach (var e in sim.Events) { w.Write((float)e.Kind); w.Write(e.Amount); cam.On(e); } sim.Events.Clear();
+        w.Write((float)sim.Stars); w.Write(sim.GotLantern ? 1f : 0f); V(cam.UpDir); w.Write(sim.Gust); w.Write(M.Clamp01(sim.RivalS / lv.FinishS)); w.Write((float)sim.Why); w.Write(sim.Size); w.Write((float)sim.Form); w.Write(sim.Heat); w.Write(sim.FireT); w.Write((float)sim.Combo); w.Write((float)sim.Events.Count); foreach (var e in sim.Events) { w.Write((float)e.Kind); w.Write(e.Amount); cam.On(e); } sim.Events.Clear();
         w.Write((float)parts.Count); foreach (var q in parts) { w.Write((float)q.Mesh); w.Write((float)q.Variant); V(q.P); w.Write(q.Q.X); w.Write(q.Q.Y); w.Write(q.Q.Z); w.Write(q.Q.W); V(q.Scale); w.Write(q.Solid ? 1f : 0f); }
         return ms.ToArray();
     }
