@@ -59,6 +59,8 @@ namespace BallGame.Core
         public bool[] CoinGone, PowerGone;
         /// <summary>Where the chasing boss is along the guide line.</summary>
         public float BossS; public bool BossOn;
+        /// <summary>The middle of the boss on the track. BossS counts as if its nose were 1.6 before its middle; long ones stand further back, so that the ball is caught at the nose and not inside.</summary>
+        public float BossMid => BossS - (Level.Boss == BossKind.Rhino || Level.Boss == BossKind.Matatu ? 2.2f : .7f);
         public readonly List<SimEvent> Events = new List<SimEvent>();
         public bool Quiet;              // no events, used when looking ahead
         public Lost Why;
@@ -94,14 +96,14 @@ namespace BallGame.Core
             foreach (var o in Level.Obstacles) o.Reset();
             Time = PlayTime = 0; CoinsTaken = 0; Falls = 0; Mult = 1; UsedContinue = false; GotLantern = false; LastCheckpoint = 0; Shield = false;
             NearMisses = PowersTaken = FireCoins = 0; Array.Clear(_nearDone, 0, _nearDone.Length); if (!Quiet && Level.Kind != LevelKind.Bonus) Rec = new GhostRecorder();
-            PutAt(3f); BossS = -14f; BossOn = false; RivalS = 3; Why = Lost.No;
+            RivalS = 3; PutAt(3f); BossS = -14f; BossOn = false; Why = Lost.No;
         }
         /// <summary>Continue after a fall from the last checkpoint. Costs the "no falls" star.</summary>
         public void Continue()
         {
             UsedContinue = true; Falls++; Rec = null;   // only a run in one go can be raced
             foreach (var o in Level.Obstacles) o.Reset();
-            float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; RivalS = s; Why = Lost.No; BossOn = false; GhostT = 1.5f;
+            float s = Level.Checkpoints[LastCheckpoint].S; RivalS = s; PutAt(s); BossS = s - 18f; Why = Lost.No; BossOn = false; GhostT = 1.5f;
             // Enough time for the way that is left, also for a player who is not fast.
             if (Level.TimeLimit > 0) PlayTime = Math.Min(PlayTime, Math.Max(0, Level.TimeLimit - Math.Max(8, (Level.FinishS - s) / 12f + 3)));
         }
@@ -147,7 +149,7 @@ namespace BallGame.Core
                 if (swipe.LengthSquared() < 1e-8f) return;
                 State = SimState.Rolling; BossOn = Chase;
             }
-            if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); return; }
+            if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); if (Ground != null) { float g = Math.Max(Ground(Ball.P.X, Ball.P.Z), Water != null ? Water(Ball.P.X, Ball.P.Z) : -1e9f) + Size; if (Ball.P.Y < g) { Ball.P.Y = g; Ball.V.Y = Math.Max(0, Ball.V.Y); } } return; }
             if (State == SimState.Fell) { _fallTime += Dt; if (_fallTime < 4f) Tumble(); return; }
             if (State == SimState.Rolling) PlayTime += Dt;   // the clock stops at the finish line
             Change(); if (Form == Form.Balloon) Fly(swipe); else Drive(swipe); Move(); Tricks(); Collect(); if (!Quiet) { NearMiss(); if (State == SimState.Rolling) Rec?.Add(PlayTime, Ball.P); } Timers(); Rules();
@@ -397,8 +399,8 @@ namespace BallGame.Core
             float r = Size + .28f; if (l < r && Form == Form.Giant) Crush(i, Ball.P); else if (l < r && l > 1e-4f) Resolve((o.F.R * dx + o.F.F * z) / l, r - l, .3f, false);
         }
 
-        /// <summary>Animals are never hurt, and pots, springs and arrows work as always.</summary>
-        static bool Smashable(Obstacle o) => o.Kind != ObstacleKind.Zebra && o.Kind != ObstacleKind.Pots && o.Kind != ObstacleKind.Spring && o.Kind != ObstacleKind.Dash;
+        /// <summary>Animals are never hurt, what carries the ball stays whole, and pots, springs and arrows work as always.</summary>
+        static bool Smashable(Obstacle o) => o.Kind != ObstacleKind.Platform && o.Kind != ObstacleKind.Tiles && o.Kind != ObstacleKind.Bridge && o.Kind != ObstacleKind.Zebra && o.Kind != ObstacleKind.Pots && o.Kind != ObstacleKind.Spring && o.Kind != ObstacleKind.Dash;
         /// <summary>A giant ball smashes what is in its way.</summary>
         void Crush(int i, Vector3 at) { Level.Obstacles[i].Break(Time, Ball.V); _nearDone[i] = true; Ball.V *= .95f; Say(Ev.Crush, at); Trick(.25f); }
 
@@ -407,7 +409,7 @@ namespace BallGame.Core
         {
             if (Quiet || State != SimState.Rolling) return; Combo++; _comboT = 4; if (Combo > 1) Say(Ev.Combo, Ball.P, Combo);
             if (FireT > 0) { FireT = Math.Min(FireTime, FireT + 1); return; }
-            Heat += heat * (1 + .12f * Math.Min(Combo - 1, 5)); if (Heat >= 1) { FireT = FireTime; Say(Ev.Fire, Ball.P); }
+            Heat += heat * (1 + .12f * Math.Min(Combo - 1, 5)); if (Heat >= 1) { Heat = 1; FireT = FireTime; Say(Ev.Fire, Ball.P); }
         }
         /// <summary>Counts jumps, and lets the meter run down when nothing happens.</summary>
         void Tricks()
@@ -503,8 +505,8 @@ namespace BallGame.Core
             if (State == SimState.Rolling && Racing && RivalS >= Level.FinishS && Ball.S < Level.FinishS) { Stop(Lost.Rival, Ev.Beaten); return; }
             if (State == SimState.Rolling && Ball.S >= Level.FinishS && CoinsTaken < Level.Need) { Stop(Lost.Coins, Ev.Short); return; }
             if (State == SimState.Rolling && Ball.S >= Level.FinishS && Ball.Grounded) { State = SimState.Jumping; BossOn = false; if (!Quiet) Rec?.Finish(Level, PlayTime); Say(Ev.Finish, Ball.P); }
-            if (State == SimState.Rolling && Level.TimeLimit > 0 && PlayTime >= Level.TimeLimit) { Stop(Lost.Time, Ev.TimeUp); return; }
-            if (BossOn && Ball.S - BossS < 1.6f)
+            if (State == SimState.Rolling && Level.TimeLimit > 0 && PlayTime >= Level.TimeLimit && Ball.S < Level.FinishS) { Stop(Lost.Time, Ev.TimeUp); return; }
+            if (BossOn && Ball.S - BossS < 1.6f && Ball.S < Level.FinishS)
             {
                 var f = Level.At(Ball.S); Ball.V = f.F * 9f + f.R * (6f * (((int)(Time * 10) & 1) == 0 ? 1 : -1)) + Vector3.UnitY * 9f;
                 Say(Ev.Caught, Ball.P); if (Level.Boss == BossKind.Rhino) Cry(Beast.Rhino); Lose(Lost.Caught); return;
@@ -525,7 +527,7 @@ namespace BallGame.Core
         {
             if (Racing && State != SimState.Won) { float a = RivalS / R; o.Add(new Part(MeshId.Rival, RivalAt(), M.Then(M.AxisAngle(Vector3.UnitX, a), Level.At(RivalS).Rot), Vector3.One)); }
             if (!Chase) return;
-            float s = Math.Max(0, BossS); var f = Level.At(s); float back = Math.Min(0, BossS), hop = M.Abs(M.Sin(Time * 9f));
+            float at = BossMid, s = Math.Max(0, at); var f = Level.At(s); float back = Math.Min(0, at), hop = M.Abs(M.Sin(Time * 9f));
             var p = f.At(0, 0, back);
             if (Level.Boss == BossKind.Rhino) o.Add(new Part(MeshId.Rhino, p + f.U * (BossOn ? hop * 0.35f : 0), M.Then(M.AxisAngle(Vector3.UnitX, BossOn ? 0.08f * M.Sin(Time * 9f) : 0), f.Rot), Vector3.One));
             else if (Level.Boss == BossKind.Matatu) o.Add(new Part(MeshId.BossMatatu, p, M.Then(M.AxisAngle(Vector3.UnitY, BossOn ? 0.09f * M.Sin(Time * 5f) : 0), f.Rot), Vector3.One));

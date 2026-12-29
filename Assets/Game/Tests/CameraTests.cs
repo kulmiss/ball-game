@@ -29,5 +29,18 @@ namespace BallGame.Tests
             void Show() { foreach (var e in s.Events) rig.On(e); s.Events.Clear(); rig.Update(s, s.Ball.P, Frame); }
             float Tilt() => new Vector2(rig.UpDir.X, rig.UpDir.Z).Length();
         }
+        /// <summary>A boss close behind the ball must not stand between the ball and the camera.</summary>
+        [Test] public void TheBossDoesNotHideTheBall([Values(14, 20, 80, 100)] int n, [Values(5f, 7f, 9f)] float gap)
+        {
+            var s = new Sim(LevelBuilder.Build(n)); var bot = new AutoPilot(s, LevelBuilder.Build(n)); var rig = new CameraRig(); rig.Snap(); int hidden = 0, all = 0;
+            while (s.State != SimState.Won && s.State != SimState.Jumping && s.Time < 60)
+            {
+                s.Step(bot.Next()); if (s.BossOn) s.BossS = System.Math.Min(s.Ball.S - gap, s.BossS + .3f); s.Events.Clear(); rig.Update(s, s.Ball.P, Frame / 2);
+                if (!s.BossOn || s.State != SimState.Rolling || s.Ball.S < 40) continue;
+                bool ball = n == 14 || n == 100; var f = s.Level.At(s.BossMid); var half = n == 20 ? new Vector3(1.2f, 1.7f, 3.3f) : new Vector3(1.4f, 2, 3.3f); var c = f.At(0, ball ? 2.4f : half.Y); all++;
+                for (int q = 1; q < 50; q++) { var p = Vector3.Lerp(s.Ball.P, rig.Pos, q / 50f) - c; if (ball ? p.Length() < 2.4f : System.Math.Abs(Vector3.Dot(p, f.R)) < half.X && System.Math.Abs(Vector3.Dot(p, f.U)) < half.Y && System.Math.Abs(Vector3.Dot(p, f.F)) < half.Z) { hidden++; break; } }
+            }
+            Assert.Greater(all, 500); Assert.Less(hidden, all * .04f, $"hidden {hidden} of {all}");
+        }
     }
 }

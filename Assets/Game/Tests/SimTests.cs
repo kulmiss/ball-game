@@ -56,6 +56,24 @@ namespace BallGame.Tests
             Vector3 At(float fps) { var s = New(1); for (int i = 0; i < 2 * fps; i++) s.Advance(1 / fps, new Vector2(0.1f, 0.8f) / fps); return s.Ball.P; }
             Assert.Less((At(30) - At(60)).Length(), 0.6f); Assert.Less((At(60) - At(120)).Length(), 0.6f);
         }
+        [Test] public void TheClockStopsAtTheFinishAlsoInTheAir()
+        {
+            var s = New(5); s.Step(new Vector2(0, .1f)); s.Ball.P = s.Level.At(s.Level.FinishS + 2).At(0, 3); s.Ball.S = s.Level.FinishS + 2; s.Ball.V = Vector3.UnitY * 3; s.PlayTime = s.Level.TimeLimit - .01f;
+            for (int i = 0; i < 240 && s.State == SimState.Rolling; i++) s.Step(Vector2.Zero); Assert.AreEqual(SimState.Jumping, s.State);
+        }
+        [Test] public void ABallInTheAirWhenTheTimeEndsStaysOnTheLand()
+        {
+            var s = New(9); s.Ground = (x, z) => s.Level.At(3).P.Y - 6; s.Step(new Vector2(0, .1f)); s.Ball.P += s.Level.At(s.Ball.S).R * 9; s.PlayTime = s.Level.TimeLimit; s.Step(Vector2.Zero); Assert.AreEqual(SimState.TimeUp, s.State);
+            Run(s, 4, Vector2.Zero); Assert.AreEqual(s.Level.At(3).P.Y - 6 + s.Size, s.Ball.P.Y, .01f);
+        }
+        [Test] public void NoCheckpointIsFarAway()
+        {
+            for (int n = 1; n <= 100; n++)
+            {
+                var lv = LevelBuilder.Build(n); if (lv.Kind == LevelKind.Bonus) continue; float last = lv.Checkpoints[0].S;
+                for (int i = 1; i <= lv.Checkpoints.Count; i++) { float s = i < lv.Checkpoints.Count ? lv.Checkpoints[i].S : lv.FinishS; Assert.Greater(s, last + 10, "level " + n); Assert.LessOrEqual(s - last, 130, "level " + n); last = s; }
+            }
+        }
         /// <summary>The most important test: every level can be finished, every time.</summary>
         [Test, Parallelizable(ParallelScope.Children)] public void ARobotCanFinishEveryLevel([Range(1, 100)] int n)
         {

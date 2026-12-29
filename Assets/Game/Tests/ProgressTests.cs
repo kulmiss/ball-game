@@ -35,6 +35,11 @@ namespace BallGame.Tests
             for (int i = 0; i < 7; i++) { int day = d + i * 3; Assert.IsTrue(p.DailyReady(day)); int c = p.ClaimDaily(day); Assert.AreEqual(Progress.Daily[i], c); sum += c; Assert.AreEqual(0, p.ClaimDaily(day)); Assert.AreEqual(0, p.ClaimDaily(day - 1)); }
             Assert.AreEqual(1000, sum); Assert.AreEqual(1000, p.Data.Coins); Assert.IsTrue(p.Data.Balls.Contains("goldlion")); Assert.AreEqual(50, p.ClaimDaily(d + 100));
         }
+        [Test] public void ADamagedSaveIsRepaired()
+        {
+            var d = new SaveData { Coins = int.MaxValue, Ball = "from a newer version", Swipe = float.NaN, LevelsDone = -4, Stars = null }; d.Balls.Add(d.Ball); d.Fails[3] = -9; var p = new Progress(d);
+            Assert.AreEqual("classic", d.Ball); Assert.AreEqual(1f, d.Swipe); Assert.AreEqual(0, d.LevelsDone); Assert.AreEqual(0, d.Fails[3]); int had = d.Coins; p.Finish(LevelBuilder.Build(20), 40, 5, 3, false); p.AddCoins(1000); Assert.GreaterOrEqual(d.Coins, had);
+        }
         [Test] public void AWrongClockDoesNotLockTheDailyReward()
         { var p = New(); Assert.AreEqual(50, p.ClaimDaily(5000)); Assert.AreEqual(0, p.ClaimDaily(2000)); Assert.AreEqual(75, p.ClaimDaily(2001)); Assert.AreEqual(0, p.ClaimDaily(2000)); Assert.AreEqual(100, p.ClaimDaily(2002)); }
         [Test] public void AdsStartAfterLevel5AndThenEvery4()

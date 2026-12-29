@@ -7,17 +7,26 @@ namespace BallGame.Core
     public sealed class CameraRig
     {
         public Vector3 Pos, Look, UpDir = Vector3.UnitY; public float Fov = 58f, Shake;
-        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _far, _over; bool _set;
+        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _far, _over, _above; bool _set;
         public float Back = 6.1f, Up = 3.7f, Ahead = 6.2f;
 
         /// <summary>Starts again right behind the ball. With intro the camera first flies in from the front.</summary>
         /// <summary>True while the camera still flies in at the start.</summary>
         public bool Arriving => _intro < .93f;
-        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = Shake = 0; }
+        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = _above = Shake = 0; }
 
         /// <summary>How far to move towards something that itself went from a to b during this picture. Uneven pictures give the same path as even ones.</summary>
         static float Follow(float a, float b, float rate, float dt)
         { if (dt < 1e-5f) return 0; float lag = (b - a) / (rate * dt); return b - lag + (lag - a) * M.Exp(-rate * dt); }
+        /// <summary>How steeply one must look down at the ball to see it over the boss behind it.</summary>
+        static float BossAngle(LevelData level, float at, Vector3 ball)
+        {
+            var f = level.At(at); bool round = level.Boss == BossKind.Snowball || level.Boss == BossKind.Boulder;
+            if (round) { var to = f.At(0, 2.4f) - ball; float away = MathF.Sqrt(to.X * to.X + to.Z * to.Z); return MathF.Atan2(to.Y, Math.Max(.1f, away)) + MathF.Asin(Math.Min(1, 2.8f / Math.Max(2.8f, to.Length()))); }
+            // Both upper edges count: on a slope the rear one can stand higher.
+            float most = 0; for (int i = -1; i < 2; i += 2) { var to = f.At(0, level.Boss == BossKind.Matatu ? 4.3f : 3.6f, 3.5f * i) - ball; most = Math.Max(most, MathF.Atan2(to.Y, Math.Max(.1f, MathF.Sqrt(to.X * to.X + to.Z * to.Z)))); }
+            return most;
+        }
         /// <summary>Reacts to what just happened. Bigger hits shake more.</summary>
         public void On(in SimEvent e)
         {
@@ -54,6 +63,10 @@ namespace BallGame.Core
             float turn = dt > 1e-4f ? Vector3.Dot(_dir - before, side) / dt : 0, lean = s.State == SimState.Rolling ? M.Clamp(turn * .16f + Vector3.Dot(s.Ball.V, side) * .006f, -.10f, .10f) : 0; _lean += (lean - _lean) * (1 - M.Exp(-dt * 4f));
             _dip *= M.Exp(-dt * 6f); float dip = _dip * M.Sin(Math.Min(1, (1 - _dip) * 2.2f) * M.PI) * .5f;
             Pos = _focus - _dir * back + Vector3.UnitY * (up - dip); Look = _focus + flat * (Ahead + 1.6f * _far) + Vector3.UnitY * (_dir.Y * Ahead + 0.7f - dip * .5f);
+            // When the boss is close the view climbs, so that it never stands in front of the ball.
+            float hidden = 0; if (chase) { float now = MathF.Atan2(Pos.Y - ball.Y, Math.Max(.1f, back)); hidden = Math.Max(0, Math.Min(BossAngle(s.Level, Math.Max(0, s.BossMid), ball) + .05f, 1.1f) - now); }
+            _above += (hidden - _above) * (1 - M.Exp(-dt * (hidden > _above ? 9f : 3f)));
+            if (_above > .001f) { var arm = Pos - ball; Pos = ball + Vector3.Transform(arm, Quaternion.CreateFromAxisAngle(side, _above)); }
             // After a fall the view rises over a house that stands in the way.
             float block = 0; if (s.State == SimState.Fell && s.PushOut != null) for (int i = 0; i < 3; i++) { var o = s.PushOut(Vector3.Lerp(Pos, ball, i * .3f), 1.6f); block = Math.Max(block, M.Clamp01(o.Length() / 1.6f)); }
             _over += (block - _over) * (1 - M.Exp(-dt * 5f)); Pos += Vector3.UnitY * (_over * 5f) + flat * (_over * 2.4f);

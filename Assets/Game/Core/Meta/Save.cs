@@ -43,9 +43,9 @@ namespace BallGame.Core
             for (int i = 0; i < 3; i++) if (MissionDay != 0 && (MissionNeed[i] <= 0 || MissionKind[i] < 0 || MissionKind[i] > 6 || MissionHave[i] < 0)) MissionDay = 0;   // damaged goals are made again
             Balls ??= new List<string>(); Trails ??= new List<string>(); Orders ??= new List<string>();
             if (!Balls.Contains("classic")) Balls.Insert(0, "classic"); if (!Trails.Contains("none")) Trails.Insert(0, "none");
-            if (Ball == null || !Balls.Contains(Ball)) Ball = "classic"; if (Trail == null || !Trails.Contains(Trail)) Trail = "none";
-            Coins = Math.Max(0, Coins); Unlocked = Math.Min(LevelBuilder.LevelCount, Math.Max(1, Unlocked)); Quality = Math.Min(2, Math.Max(0, Quality)); Detail = Math.Min(SpeedGuard.Most, Math.Max(-1, Detail)); DetailFor ??= ""; SlowStarts = Math.Max(0, SlowStarts); Swipe = M.Clamp(Swipe <= 0 ? 1 : Swipe, 0.5f, 1.6f);
-            for (int i = 0; i < n; i++) Stars[i] = Math.Min(3, Math.Max(0, Stars[i])); DailyIndex = ((DailyIndex % 7) + 7) % 7; return this;
+            if (Ball == null || !Balls.Contains(Ball) || Core.Balls.IndexOf(Ball) < 0) Ball = "classic"; if (Trail == null || !Trails.Contains(Trail)) Trail = "none";
+            Coins = Math.Min(int.MaxValue / 2, Math.Max(0, Coins)); LevelsDone = Math.Max(0, LevelsDone); LevelsSinceAd = Math.Max(0, LevelsSinceAd); DailyClaims = Math.Max(0, DailyClaims); LastDaily = Math.Max(0, LastDaily); Unlocked = Math.Min(LevelBuilder.LevelCount, Math.Max(1, Unlocked)); Quality = Math.Min(2, Math.Max(0, Quality)); Detail = Math.Min(SpeedGuard.Most, Math.Max(-1, Detail)); DetailFor ??= ""; SlowStarts = Math.Max(0, SlowStarts); Swipe = M.Clamp(!(Swipe > 0) ? 1 : Swipe, 0.5f, 1.6f);
+            for (int i = 0; i < n; i++) { Stars[i] = Math.Min(3, Math.Max(0, Stars[i])); Fails[i] = Math.Max(0, Fails[i]); } DailyIndex = ((DailyIndex % 7) + 7) % 7; return this;
         }
     }
 }

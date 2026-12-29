@@ -48,7 +48,7 @@ namespace BallGame.Core
             Go(16, 0, Flat, width, true);
             Checkpoint(5);
             if (n <= WorldOne.Length) WorldOneBody(); else if (lv.Kind == LevelKind.Bonus) BonusBody(); else if (lv.Kind == LevelKind.Boss) BossBody(); else NormalBody();
-            Finish();
+            Finish(); if (lv.Kind != LevelKind.Bonus) MoreCheckpoints();
             PlaceCoins(); UsefulPowers(); if (lv.Goal == Goal.Coins) lv.Need = (int)(lv.Coins.Count * .6f);
             return lv;
         }
@@ -100,6 +100,25 @@ namespace BallGame.Core
         }
         void Rails(out float a, out float b) { a = r.Chance(railChance) ? Curb : 0; b = r.Chance(railChance) ? Curb : 0; }
         void Checkpoint(int back = 3) => lv.Checkpoints.Add(new Checkpoint { S = Math.Max(3, S - back) });
+        /// <summary>Where the way between two checkpoints is long, one more goes to a calm place near its middle, so that a fall never costs too much.</summary>
+        void MoreCheckpoints()
+        {
+            const float Long = 105, Room = 40; var l = lv.Checkpoints;
+            for (int i = 0; i < l.Count; i++)
+            {
+                float a = l[i].S, b = i + 1 < l.Count ? l[i + 1].S : lv.FinishS, best = -1; if (b - a < Long) continue;
+                for (float s = (float)Math.Ceiling(a + Room); s <= b - Room; s++) if ((best < 0 || M.Abs(s - (a + b) / 2) < M.Abs(best - (a + b) / 2)) && IsCalm(s)) best = s;
+                if (best > 0) { l.Insert(i + 1, new Checkpoint { S = best }); i--; }
+            }
+        }
+        /// <summary>True for a wide piece of plain track with nothing dangerous around it.</summary>
+        bool IsCalm(float s)
+        {
+            foreach (var z in lv.Zones) if (s > z.A - 14 && s < z.B + 3) return false; foreach (var k in lv.Forks) if (s > k.S0 - 14 && s < k.S0 + 40) return false;
+            foreach (var o in lv.Obstacles) { float d = o.S - s, back = 7, front = 13; if (o.Kind == ObstacleKind.Log || o.Kind == ObstacleKind.Boda) { back = o.Reach; front = o.Reach + 4; } if (o.Kind != ObstacleKind.Dash && d > -back && d < front) return false; }
+            Ribbon on = null; foreach (var b in lv.Ribbons) if (b.Style == 0 && s - 5 >= b.S0 && s + 13 <= b.S1) on = b; if (on == null) return false;
+            for (int i = -2; i <= 8; i++) { var f = lv.At(s + i); if (f.W < 2.2f || f.F.Y > .12f || f.F.Y < -.2f) return false; } return true;
+        }
         float Turn(float max)
         {
             float t = r.Range(0.5f, 1f) * max * r.Sign();

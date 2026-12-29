@@ -42,7 +42,7 @@ namespace BallGame.Core
                 int s = r.ReadByte(); for (int i = 0; i < s; i++) g.Splits.Add(r.ReadSingle()); int n = r.ReadUInt16(); if (n < 2) return null; var at = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); g.Path.Add(at);
                 for (int i = 1; i < n; i++) { at += new Vector3(r.ReadInt16(), r.ReadInt16(), r.ReadInt16()) / 200; g.Path.Add(at); }
                 // A damaged file must never put the ghost somewhere impossible.
-                foreach (var p in g.Path) if (!(M.Abs(p.X) < 1e5f && M.Abs(p.Y) < 1e5f && M.Abs(p.Z) < 1e5f)) return null; foreach (var t in g.Splits) if (!(t >= 0 && t <= g.Time)) return null; if (n < g.Time * Rate - 2) return null;
+                foreach (var p in g.Path) if (!(M.Abs(p.X) < 1e5f && M.Abs(p.Y) < 1e5f && M.Abs(p.Z) < 1e5f)) return null; foreach (var t in g.Splits) if (!(t >= 0 && t <= g.Time)) return null; if (n < g.Time * Rate - 2 || s != lv.Checkpoints.Count - 1) return null;
                 return g;
             }
             catch (IOException) { return null; }
