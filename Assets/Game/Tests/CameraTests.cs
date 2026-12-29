@@ -42,5 +42,11 @@ namespace BallGame.Tests
             }
             Assert.Greater(all, 500); Assert.Less(hidden, all * .04f, $"hidden {hidden} of {all}");
         }
+        /// <summary>At the start the boss is still far behind, so the view stays low.</summary>
+        [Test] public void TheViewStaysLowWhileTheBossIsFar([Values(14, 20, 80, 100)] int n)
+        {
+            var s = new Sim(LevelBuilder.Build(n)); var rig = new CameraRig(); rig.Snap(); s.Step(new Vector2(0, .05f)); Assert.IsTrue(s.BossOn);
+            for (int i = 0; i < 40; i++) { s.Step(Vector2.Zero); rig.Update(s, s.Ball.P, Frame); if (s.Ball.S - s.BossS > 13) Assert.Less(rig.Pos.Y - s.Ball.P.Y, 10.5f); }
+        }
     }
 }
