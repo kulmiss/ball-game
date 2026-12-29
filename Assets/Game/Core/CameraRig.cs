@@ -21,10 +21,10 @@ namespace BallGame.Core
         /// <summary>How steeply one must look down at the ball to see it over the boss behind it.</summary>
         static float BossAngle(LevelData level, float at, Vector3 ball)
         {
-            var f = level.At(at); bool round = level.Boss == BossKind.Snowball || level.Boss == BossKind.Boulder;
-            if (round) { var to = f.At(0, 2.4f) - ball; float away = MathF.Sqrt(to.X * to.X + to.Z * to.Z); return MathF.Atan2(to.Y, Math.Max(.1f, away)) + MathF.Asin(Math.Min(1, 2.8f / Math.Max(2.8f, to.Length()))); }
+            var f = level.At(Math.Max(0, at)); float back = Math.Min(0, at); bool round = level.Boss == BossKind.Snowball || level.Boss == BossKind.Boulder;
+            if (round) { var to = f.At(0, 2.4f, back) - ball; float away = MathF.Sqrt(to.X * to.X + to.Z * to.Z); return MathF.Atan2(to.Y, Math.Max(.1f, away)) + MathF.Asin(Math.Min(1, 2.8f / Math.Max(2.8f, to.Length()))); }
             // Both upper edges count: on a slope the rear one can stand higher.
-            float most = 0; for (int i = -1; i < 2; i += 2) { var to = f.At(0, level.Boss == BossKind.Matatu ? 4.3f : 3.6f, 3.5f * i) - ball; most = Math.Max(most, MathF.Atan2(to.Y, Math.Max(.1f, MathF.Sqrt(to.X * to.X + to.Z * to.Z)))); }
+            float most = 0; for (int i = -1; i < 2; i += 2) { var to = f.At(0, level.Boss == BossKind.Matatu ? 4.3f : 3.6f, back + 3.5f * i) - ball; most = Math.Max(most, MathF.Atan2(to.Y, Math.Max(.1f, MathF.Sqrt(to.X * to.X + to.Z * to.Z)))); }
             return most;
         }
         /// <summary>Reacts to what just happened. Bigger hits shake more.</summary>
@@ -64,7 +64,7 @@ namespace BallGame.Core
             _dip *= M.Exp(-dt * 6f); float dip = _dip * M.Sin(Math.Min(1, (1 - _dip) * 2.2f) * M.PI) * .5f;
             Pos = _focus - _dir * back + Vector3.UnitY * (up - dip); Look = _focus + flat * (Ahead + 1.6f * _far) + Vector3.UnitY * (_dir.Y * Ahead + 0.7f - dip * .5f);
             // When the boss is close the view climbs, so that it never stands in front of the ball.
-            float hidden = 0; if (chase) { float now = MathF.Atan2(Pos.Y - ball.Y, Math.Max(.1f, back)); hidden = Math.Max(0, Math.Min(BossAngle(s.Level, Math.Max(0, s.BossMid), ball) + .05f, 1.1f) - now); }
+            float hidden = 0; if (chase) { float now = MathF.Atan2(Pos.Y - ball.Y, Math.Max(.1f, back)); hidden = Math.Max(0, Math.Min(BossAngle(s.Level, s.BossMid, ball) + .05f, 1.1f) - now); }
             _above += (hidden - _above) * (1 - M.Exp(-dt * (hidden > _above ? 9f : 3f)));
             if (_above > .001f) { var arm = Pos - ball; Pos = ball + Vector3.Transform(arm, Quaternion.CreateFromAxisAngle(side, _above)); }
             // After a fall the view rises over a house that stands in the way.
