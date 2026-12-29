@@ -50,7 +50,7 @@ namespace BallGame.Core
             Data.Stars[n] = Math.Max(Data.Stars[n], lv.Kind == LevelKind.Bonus ? 1 : Math.Max(1, stars)); Data.Fails[n] = 0;
             if (lv.Kind == LevelKind.Boss && !Data.WorldBonus[lv.World]) { Data.WorldBonus[lv.World] = true; r.WorldBonus = WorldBonus; r.OpenedWorld = lv.World < 4; r.FinishedGame = lv.World == 4; }
             if (lantern) { Data.Lanterns[lv.World] = true; }
-            Data.Coins += r.Total; Open(n + 1); Data.LevelsDone++; Data.LevelsSinceAd++; Award(r.NewBalls); return r;
+            AddCoins(r.Total); Open(n + 1); Data.LevelsDone++; Data.LevelsSinceAd++; Award(r.NewBalls); return r;
         }
         void Open(int n) { if (n > Data.Unlocked && n <= LevelBuilder.LevelCount) Data.Unlocked = n; }
         public void AddCoins(int n) { if (n > 0) Data.Coins = (int)Math.Min(int.MaxValue / 2L, (long)Data.Coins + n); }

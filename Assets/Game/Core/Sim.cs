@@ -147,7 +147,7 @@ namespace BallGame.Core
                 if (swipe.LengthSquared() < 1e-8f) return;
                 State = SimState.Rolling; BossOn = Chase;
             }
-            if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); return; }
+            if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); if (Ground != null) { float g = Ground(Ball.P.X, Ball.P.Z) + Size; if (Ball.P.Y < g) { Ball.P.Y = g; Ball.V.Y = Math.Max(0, Ball.V.Y); } } return; }
             if (State == SimState.Fell) { _fallTime += Dt; if (_fallTime < 4f) Tumble(); return; }
             if (State == SimState.Rolling) PlayTime += Dt;   // the clock stops at the finish line
             Change(); if (Form == Form.Balloon) Fly(swipe); else Drive(swipe); Move(); Tricks(); Collect(); if (!Quiet) { NearMiss(); if (State == SimState.Rolling) Rec?.Add(PlayTime, Ball.P); } Timers(); Rules();
@@ -397,8 +397,8 @@ namespace BallGame.Core
             float r = Size + .28f; if (l < r && Form == Form.Giant) Crush(i, Ball.P); else if (l < r && l > 1e-4f) Resolve((o.F.R * dx + o.F.F * z) / l, r - l, .3f, false);
         }
 
-        /// <summary>Animals are never hurt, and pots, springs and arrows work as always.</summary>
-        static bool Smashable(Obstacle o) => o.Kind != ObstacleKind.Zebra && o.Kind != ObstacleKind.Pots && o.Kind != ObstacleKind.Spring && o.Kind != ObstacleKind.Dash;
+        /// <summary>Animals are never hurt, what carries the ball stays whole, and pots, springs and arrows work as always.</summary>
+        static bool Smashable(Obstacle o) => o.Kind != ObstacleKind.Platform && o.Kind != ObstacleKind.Tiles && o.Kind != ObstacleKind.Bridge && o.Kind != ObstacleKind.Zebra && o.Kind != ObstacleKind.Pots && o.Kind != ObstacleKind.Spring && o.Kind != ObstacleKind.Dash;
         /// <summary>A giant ball smashes what is in its way.</summary>
         void Crush(int i, Vector3 at) { Level.Obstacles[i].Break(Time, Ball.V); _nearDone[i] = true; Ball.V *= .95f; Say(Ev.Crush, at); Trick(.25f); }
 
@@ -407,7 +407,7 @@ namespace BallGame.Core
         {
             if (Quiet || State != SimState.Rolling) return; Combo++; _comboT = 4; if (Combo > 1) Say(Ev.Combo, Ball.P, Combo);
             if (FireT > 0) { FireT = Math.Min(FireTime, FireT + 1); return; }
-            Heat += heat * (1 + .12f * Math.Min(Combo - 1, 5)); if (Heat >= 1) { FireT = FireTime; Say(Ev.Fire, Ball.P); }
+            Heat += heat * (1 + .12f * Math.Min(Combo - 1, 5)); if (Heat >= 1) { Heat = 1; FireT = FireTime; Say(Ev.Fire, Ball.P); }
         }
         /// <summary>Counts jumps, and lets the meter run down when nothing happens.</summary>
         void Tricks()
@@ -503,8 +503,8 @@ namespace BallGame.Core
             if (State == SimState.Rolling && Racing && RivalS >= Level.FinishS && Ball.S < Level.FinishS) { Stop(Lost.Rival, Ev.Beaten); return; }
             if (State == SimState.Rolling && Ball.S >= Level.FinishS && CoinsTaken < Level.Need) { Stop(Lost.Coins, Ev.Short); return; }
             if (State == SimState.Rolling && Ball.S >= Level.FinishS && Ball.Grounded) { State = SimState.Jumping; BossOn = false; if (!Quiet) Rec?.Finish(Level, PlayTime); Say(Ev.Finish, Ball.P); }
-            if (State == SimState.Rolling && Level.TimeLimit > 0 && PlayTime >= Level.TimeLimit) { Stop(Lost.Time, Ev.TimeUp); return; }
-            if (BossOn && Ball.S - BossS < 1.6f)
+            if (State == SimState.Rolling && Level.TimeLimit > 0 && PlayTime >= Level.TimeLimit && Ball.S < Level.FinishS) { Stop(Lost.Time, Ev.TimeUp); return; }
+            if (BossOn && Ball.S - BossS < 1.6f && Ball.S < Level.FinishS)
             {
                 var f = Level.At(Ball.S); Ball.V = f.F * 9f + f.R * (6f * (((int)(Time * 10) & 1) == 0 ? 1 : -1)) + Vector3.UnitY * 9f;
                 Say(Ev.Caught, Ball.P); if (Level.Boss == BossKind.Rhino) Cry(Beast.Rhino); Lose(Lost.Caught); return;
