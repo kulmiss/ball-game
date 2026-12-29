@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk"><!-- Draws the real menu code in a browser and taps through it at random, without Unity. Run from this folder:
+  dotnet build -c Release -o bin/o; (cd ../..; python3 -m http.server 8099 &amp;); dotnet bin/o/Screens.dll shots; node shot.mjs    or: dotnet bin/o/Screens.dll monkey 100 20000 -->
+<PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>12</LangVersion><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>CS0649;CS0169;CS0414;CS0067;CS8632</NoWarn><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup>
+<ItemGroup><ProjectReference Include="../core/Core.csproj"/><Compile Include="*.cs"/><Compile Include="../../Assets/Game/App/Screens.cs;../../Assets/Game/App/UiKit.cs;../../Assets/Game/App/Game.cs;../../Assets/Game/App/GameInfo.cs;../../Assets/Game/App/Services.cs"/></ItemGroup></Project>

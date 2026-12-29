@@ -46,3 +46,5 @@ Assets/Plugins/Android/FirebaseApp.androidlib/
 /Assets/GeneratedLocalRepo/
 /Assets/GeneratedLocalRepo.meta
 /Assets/StreamingAssets/google-services-desktop.json.meta
+tools/screens/out/
+tools/screens/png/

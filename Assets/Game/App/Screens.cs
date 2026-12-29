@@ -58,7 +58,7 @@ namespace BallGame
         /// <summary>The first screen. It looks the same as the picture that the phone shows before the game runs.</summary>
         public void Splash()
         {
-            var p = Page(Splash, null, Hex(0xF3703A)); var pic = Pic(null, "splash", 1); pic.Fill(); pic.style.width = pic.style.height = StyleKeyword.Auto; Cover(pic); _root.Insert(1, pic);
+            var p = Page(Splash, null, Hex(0xF3703A)); var pic = Pic(null, "splash", 1); pic.Fill(); pic.style.width = pic.style.height = StyleKeyword.Auto; Cover(pic); if (_size.x > _size.y * .58f) TopOf(pic, _size.x / _panel.scale * .2f); _root.Insert(1, pic);
             var b = Box(p).At(0, NA, 0, 90); b.pickingMode = PickingMode.Ignore; b.style.alignItems = Align.Center; Bar(b, 220, out _load); _loadW = 214;
         }
         /// <summary>Moves the bar of the loading screen, from 0 to 1.</summary>
@@ -88,7 +88,7 @@ namespace BallGame
         }
         void Levels(int w)
         {
-            var th = Theme.All[w]; var p = Page(() => Levels(w), Map, Hex(th.SkyMid)); Head(p, th.Name, Map).Pad(20, 16); var got = Box(p, true).Center(); Icon(got, "star", 22, Hex(0xE09000)).style.marginRight = 6; Text(got, _g.Rules.WorldStars(w) + " of " + Progress.MaxWorldStars, 18, Ink, true); bool piece = D.Lanterns[w]; Pic(got, "lantern", 30, -1, piece ? Color.white : new Color(.25f, .18f, .2f, .45f)).style.marginLeft = 22; Text(got, piece ? "Lantern piece found" : "Find the lantern piece", 16, Ink).style.marginLeft = 6;
+            var th = Theme.All[w]; var sky = Hex(th.SkyMid); var ink = InkOn(sky); var p = Page(() => Levels(w), Map, sky); Head(p, th.Name, Map).Pad(20, 16); var got = Box(p, true).Center(); Icon(got, "star", 22, Hex(0xE09000)).style.marginRight = 6; Text(got, _g.Rules.WorldStars(w) + " of " + Progress.MaxWorldStars, 18, ink, true); bool piece = D.Lanterns[w]; Pic(got, "lantern", 30, -1, piece ? Color.white : ink == Ink ? new Color(.25f, .18f, .2f, .45f) : new Color(1, 1, 1, .35f)).style.marginLeft = 22; Text(got, piece ? "Lantern piece found" : "Find the lantern piece", 16, ink).style.marginLeft = 6;
             var s = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped }.Grow(); s.contentContainer.style.flexDirection = FlexDirection.Row; s.contentContainer.style.flexWrap = Wrap.Wrap; s.contentContainer.Pad(10, 11); p.Add(s);
             for (int i = 1; i <= 20; i++)
             {
@@ -96,13 +96,13 @@ namespace BallGame
                 if (kind != LevelKind.Normal) Text(b, kind == LevelKind.Boss ? "Boss" : "Bonus", 14, Ink); else Text(b, i.ToString(), 24, Ink, true);
                 if (!open) Icon(b, "lock", 20, Ink); else if (kind == LevelKind.Bonus) Pic(b, "coin", 26); else if (now && D.Stars[n] == 0) Text(b, "Play", 15, Ink); else Stars(b, D.Stars[n], 16);
             }
-            Text(p, w == 4 ? "Beat the boss to light the great lantern" : _g.Rules.WorldOpen(w + 1) ? "Boss beaten!" : "Beat the boss to open " + Theme.All[w + 1].Name, 16, Ink).Pad(12, 20);
+            Text(p, w == 4 ? "Beat the boss to light the great lantern" : _g.Rules.WorldOpen(w + 1) ? "Boss beaten!" : "Beat the boss to open " + Theme.All[w + 1].Name, 16, ink).Pad(12, 20);
         }
 
         // ---------- playing ----------
         public void Hud()
         {
-            var p = Page(Hud, _g.Pause, Clear); _shownCoins = _shownTime = _shownPower = -1; _drag = new VisualElement().Fill(); _root.Insert(0, _drag);
+            var p = Page(Hud, _g.Pause, Clear); _shownCoins = _shownTime = _shownPower = -1; _drag = new VisualElement().Fill(); _root.Insert(0, _drag); _toastBox.style.top = Mathf.Max(250, _safe.height / _panel.scale * .24f);   // below the clock and the fire meter
             _drag.RegisterCallback<PointerDownEvent>(e => { if (_finger >= 0 && _drag.HasPointerCapture(_finger)) _drag.ReleasePointer(_finger); _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); }); _drag.RegisterCallback<PointerMoveEvent>(e => { if (_finger < 0 && e.pressedButtons != 0) { _finger = e.pointerId; _last = e.position; _drag.CapturePointer(_finger); return; } if (e.pointerId != _finger) return; Vector2 q = e.position, d = q - _last; _last = q; float w = _root.resolvedStyle.width; if (w > 0) _g.Swipe(new Vector2(d.x, -d.y) / w); });
             _drag.RegisterCallback<PointerUpEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCancelEvent>(e => Lift(e.pointerId)); _drag.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.pointerId == _finger) _finger = -1; });
             var lv = _g.View.Sim.Level; var top = Box(p, true).Pad(16, 16); top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.FlexStart; Square(top, "pause", _g.Pause);
@@ -183,7 +183,7 @@ namespace BallGame
         }
         public void WorldOpen(Action done, bool next)
         {
-            int w = LevelBuilder.WorldOf(_g.Level) + 1; var th = Theme.All[w]; var p = Page(() => WorldOpen(done, next), _g.ShowMenu, Hex(th.SkyMid)); var c = Column(p); c.style.alignItems = Align.Center; Text(c, "New world", 24, Ink, true); Title(c, th.Name, 46); Pic(c, "map" + w, 330, 288); Text(c, th.Story, 18, Ink);
+            int w = LevelBuilder.WorldOf(_g.Level) + 1; var th = Theme.All[w]; var sky = Hex(th.SkyMid); var ink = InkOn(sky); var p = Page(() => WorldOpen(done, next), _g.ShowMenu, sky); var c = Column(p); c.style.alignItems = Align.Center; Text(c, "New world", 24, ink, true); Title(c, th.Name, 46); Pic(c, "map" + w, 330, 288); Text(c, th.Story, 18, ink);
             var b = Box(c).Size(330, -1).Gap(18); Btn(b, Gold, 66, "Play level " + (w * 20 + 1), 25, () => _g.Play(w * 20 + 1), "play"); if (next) Btn(b, Cream, 54, "See the map", 20, Map, "map").Gap(12); else Btn(b, Cream, 54, "Not now", 20, done).Gap(12);
         }
         public void GameFinished(Action done)
@@ -229,13 +229,13 @@ namespace BallGame
         {
             var b = Balls.All[_shopBall]; bool own = _g.Rules.Owns(b), used = D.Ball == b.Id; _g.LookAtShop(true, _shopBall);
             // The chosen ball turns in the real world above the list.
-            var gap = Box(p); gap.pickingMode = PickingMode.Ignore; gap.style.height = Length.Percent(30); var low = Box(p).Grow().Bg(Teal).Pad(10, 16); low.style.borderTopLeftRadius = low.style.borderTopRightRadius = 26; low.style.borderTopWidth = 4; low.style.borderTopColor = Ink; p = low; var top = Box(p, true); top.style.alignItems = Align.Center; var name = Title(Box(top).Grow(), b.Name, 27); name.style.unityTextAlign = TextAnchor.MiddleLeft; var r = Box(top).Size(176, -1);
+            var gap = Box(p); gap.pickingMode = PickingMode.Ignore; gap.style.height = Length.Percent(30); var low = Box(p).Grow().Bg(Teal).Pad(10, 16); low.style.borderTopLeftRadius = low.style.borderTopRightRadius = 26; low.style.borderTopWidth = 4; low.style.marginBottom = -_safe.y / _panel.scale; low.style.paddingBottom = 10 + _safe.y / _panel.scale; low.style.borderTopColor = Ink; p = low; var top = Box(p, true); top.style.alignItems = Align.Center; var name = Title(Box(top).Grow(), b.Name, 27); name.style.unityTextAlign = TextAnchor.MiddleLeft; var r = Box(top).Size(176, -1);
             if (!own && b.Price <= 0) { Text(r, b.How, 15, Cream).style.unityTextAlign = TextAnchor.MiddleLeft; if (_g.Rules.Goal(b.Id, out int have, out int need)) { Bar(r, 170, out var fill).Gap(4); fill.style.width = 164f * have / need; Text(r, have + " of " + need, 14, Cream); } } else Btn(r, used ? Cream : Gold, 54, used ? "In use" : own ? "Use it" : "Buy for " + b.Price.ToString("N0"), 20, () => { if (own) _g.Rules.UseBall(_shopBall); else if (_g.Rules.BuyBall(_shopBall) == Buy.NotEnoughCoins) { Toast("Not enough coins"); return; } else _g.Sound.Play("coins"); _g.Save(); Shop(0); });
             var s = Scroll(p); var last = (BallGroup)(-1); string[] g = { "Starter", "Common", "Rare", "Legendary", "Earned with stars and rewards", "Lantern pieces" };
             for (int i = 0; i < Balls.All.Length; i++)
             {
                 int k = i; var d = Balls.All[i]; if (d.Group != last) { last = d.Group; if (i > 0) { var h = Text(s, g[(int)last], 18, Cream, true).Gap(8); h.style.width = Length.Percent(100); h.style.unityTextAlign = TextAnchor.MiddleLeft; } }
-                bool o = _g.Rules.Owns(d); var e = Btn(s, k == _shopBall ? Gold : Cream, 112, () => { _shopBall = k; Shop(0); }).Pad(4, 2); e.style.paddingBottom = 9; e.style.flexDirection = FlexDirection.Column; e.style.width = Length.Percent(31.3f); e.style.marginLeft = e.style.marginRight = Length.Percent(1); e.style.marginTop = 7; Pic(e, "Balls/" + d.Id, 58); Text(e, d.Name, 14, Ink); Text(e, D.Ball == d.Id ? "In use" : o ? "Owned" : d.Price > 0 ? d.Price.ToString("N0") : "Locked", 14, D.Ball == d.Id ? Green : Ink);
+                bool o = _g.Rules.Owns(d); var e = Btn(s, k == _shopBall ? Gold : Cream, 112, () => { _shopBall = k; Shop(0); }).Pad(4, 2); e.style.paddingBottom = 9; e.style.flexDirection = FlexDirection.Column; e.style.width = Length.Percent(31.3f); e.style.marginLeft = e.style.marginRight = Length.Percent(1); e.style.marginTop = 7; Pic(e, "Balls/" + d.Id, 58); Text(e, d.Name, 14, Ink); Text(e, D.Ball == d.Id ? "In use" : o ? "Owned" : d.Price > 0 ? d.Price.ToString("N0") : "Locked", 14, D.Ball == d.Id && k != _shopBall ? Green : Ink);
                 if (k == _shopBall && k > 8) s.schedule.Execute(() => s.ScrollTo(e)).StartingIn(40);
             }
         }
