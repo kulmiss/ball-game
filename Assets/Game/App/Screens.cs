@@ -33,7 +33,7 @@ namespace BallGame
         /// <summary>Clears the screen and returns the area inside the safe edges, at most 430 wide.</summary>
         VisualElement Page(Action again, Action back, Color bg, bool dim = false)
         {
-            _page++; _again = again; _back = back; _g.LookAtShop(false); _root.Clear(); _finger = -1; _hint = _powers = null; var full = new VisualElement().Fill().Bg(dim ? new Color(.16f, .05f, .08f, .55f) : bg); if (bg.a == 0 && !dim) full.pickingMode = PickingMode.Ignore; _root.Add(full);
+            _page++; _still = 0; _again = again; _back = back; _g.LookAtShop(false); _root.Clear(); _finger = -1; _hint = _powers = null; var full = new VisualElement().Fill().Bg(dim ? new Color(.16f, .05f, .08f, .55f) : bg); if (bg.a == 0 && !dim) full.pickingMode = PickingMode.Ignore; _root.Add(full);
             float s = _panel.scale; var area = new VisualElement { pickingMode = PickingMode.Ignore }.At(_safe.x / s, (Screen.height - _safe.yMax) / s, (Screen.width - _safe.xMax) / s, _safe.y / s); area.style.alignItems = Align.Center; _root.Add(area);
             var page = new VisualElement { pickingMode = PickingMode.Ignore }.Size(Mathf.Min(430, _safe.width / s), -1); page.style.flexGrow = 1; area.Add(page);
             _toastBox = new VisualElement { pickingMode = PickingMode.Ignore }.At(0, _safe.height / s * .24f, 0, NA); page.Add(_toastBox); return page;
@@ -114,7 +114,7 @@ namespace BallGame
         }
         /// <summary>What to do in this level, in one line.</summary>
         static string GoalText(LevelData lv) => lv.Goal == Goal.Coins ? "Collect " + lv.Need + " coins before the finish" : lv.Goal == Goal.Clock ? "Finish in " + Mathf.RoundToInt(lv.TimeLimit) + " seconds" : lv.Say;
-        VisualElement _goal, _rival, _heat, _heatBar; Label _comboT; int _shownCombo;
+        VisualElement _goal, _rival, _heat, _heatBar; Label _comboT; int _shownCombo; float _still;
         void Lift(int id) { if (id != _finger) return; if (_drag.HasPointerCapture(id)) _drag.ReleasePointer(id); _finger = -1; }
         public void TickHud(Sim s)
         {
@@ -123,6 +123,8 @@ namespace BallGame
             if (_rival != null) _rival.style.left = (_barW - 16) * Mathf.Clamp01(s.RivalS / s.Level.FinishS);
             _bar.style.width = (_barW - 6) * s.Progress; if (s.CoinsTaken != _shownCoins) { _shownCoins = s.CoinsTaken; _hudCoins.text = s.Level.Need > 0 ? _shownCoins + "/" + s.Level.Need : _shownCoins.ToString(); }
             if (_time != null) { int t = Mathf.CeilToInt(s.TimeLeft); if (t != _shownTime) { _shownTime = t; _time.text = "0:" + t.ToString("00"); } }
+            // A ball that stands still waits for a push.
+            if (s.State != SimState.Rolling || s.Ball.V.LengthSquared() > .5f) _still = 0; else if ((_still += Mathf.Min(.1f, Time.unscaledDeltaTime)) > 4) { _still = -3; Toast("Swipe up!"); }
             // The fire meter. It hides while it is empty.
             bool fire = s.FireT > 0; _heat.style.opacity = Mathf.Clamp01(s.Heat * 12); _heatBar.style.width = 114 * Mathf.Clamp01(s.Heat); int combo = fire ? 1000 : s.Combo > 1 ? s.Combo : 0;
             if (combo != _shownCombo) { _shownCombo = combo; _comboT.text = fire ? "Coins x2" : combo > 0 ? "Combo x" + combo : ""; _heatBar.Bg(fire ? Hex(0xFF4A1E) : Hex(0xFF9A2E)); }
