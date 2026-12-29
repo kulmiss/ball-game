@@ -59,6 +59,8 @@ namespace BallGame.Core
         public bool[] CoinGone, PowerGone;
         /// <summary>Where the chasing boss is along the guide line.</summary>
         public float BossS; public bool BossOn;
+        /// <summary>The middle of the boss on the track. BossS counts as if its nose were 1.6 before its middle; long ones stand further back, so that the ball is caught at the nose and not inside.</summary>
+        public float BossMid => BossS - (Level.Boss == BossKind.Rhino || Level.Boss == BossKind.Matatu ? 2.2f : .7f);
         public readonly List<SimEvent> Events = new List<SimEvent>();
         public bool Quiet;              // no events, used when looking ahead
         public Lost Why;
@@ -94,14 +96,14 @@ namespace BallGame.Core
             foreach (var o in Level.Obstacles) o.Reset();
             Time = PlayTime = 0; CoinsTaken = 0; Falls = 0; Mult = 1; UsedContinue = false; GotLantern = false; LastCheckpoint = 0; Shield = false;
             NearMisses = PowersTaken = FireCoins = 0; Array.Clear(_nearDone, 0, _nearDone.Length); if (!Quiet && Level.Kind != LevelKind.Bonus) Rec = new GhostRecorder();
-            PutAt(3f); BossS = -14f; BossOn = false; RivalS = 3; Why = Lost.No;
+            RivalS = 3; PutAt(3f); BossS = -14f; BossOn = false; Why = Lost.No;
         }
         /// <summary>Continue after a fall from the last checkpoint. Costs the "no falls" star.</summary>
         public void Continue()
         {
             UsedContinue = true; Falls++; Rec = null;   // only a run in one go can be raced
             foreach (var o in Level.Obstacles) o.Reset();
-            float s = Level.Checkpoints[LastCheckpoint].S; PutAt(s); BossS = s - 18f; RivalS = s; Why = Lost.No; BossOn = false; GhostT = 1.5f;
+            float s = Level.Checkpoints[LastCheckpoint].S; RivalS = s; PutAt(s); BossS = s - 18f; Why = Lost.No; BossOn = false; GhostT = 1.5f;
             // Enough time for the way that is left, also for a player who is not fast.
             if (Level.TimeLimit > 0) PlayTime = Math.Min(PlayTime, Math.Max(0, Level.TimeLimit - Math.Max(8, (Level.FinishS - s) / 12f + 3)));
         }
@@ -147,7 +149,7 @@ namespace BallGame.Core
                 if (swipe.LengthSquared() < 1e-8f) return;
                 State = SimState.Rolling; BossOn = Chase;
             }
-            if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); if (Ground != null) { float g = Ground(Ball.P.X, Ball.P.Z) + Size; if (Ball.P.Y < g) { Ball.P.Y = g; Ball.V.Y = Math.Max(0, Ball.V.Y); } } return; }
+            if (State == SimState.Won || State == SimState.TimeUp) { Ball.V *= M.Exp(-Dt * 3f); Ball.V.Y -= Feel.Gravity * Dt; Move(); if (Ground != null) { float g = Math.Max(Ground(Ball.P.X, Ball.P.Z), Water != null ? Water(Ball.P.X, Ball.P.Z) : -1e9f) + Size; if (Ball.P.Y < g) { Ball.P.Y = g; Ball.V.Y = Math.Max(0, Ball.V.Y); } } return; }
             if (State == SimState.Fell) { _fallTime += Dt; if (_fallTime < 4f) Tumble(); return; }
             if (State == SimState.Rolling) PlayTime += Dt;   // the clock stops at the finish line
             Change(); if (Form == Form.Balloon) Fly(swipe); else Drive(swipe); Move(); Tricks(); Collect(); if (!Quiet) { NearMiss(); if (State == SimState.Rolling) Rec?.Add(PlayTime, Ball.P); } Timers(); Rules();
@@ -525,7 +527,7 @@ namespace BallGame.Core
         {
             if (Racing && State != SimState.Won) { float a = RivalS / R; o.Add(new Part(MeshId.Rival, RivalAt(), M.Then(M.AxisAngle(Vector3.UnitX, a), Level.At(RivalS).Rot), Vector3.One)); }
             if (!Chase) return;
-            float s = Math.Max(0, BossS); var f = Level.At(s); float back = Math.Min(0, BossS), hop = M.Abs(M.Sin(Time * 9f));
+            float at = BossMid, s = Math.Max(0, at); var f = Level.At(s); float back = Math.Min(0, at), hop = M.Abs(M.Sin(Time * 9f));
             var p = f.At(0, 0, back);
             if (Level.Boss == BossKind.Rhino) o.Add(new Part(MeshId.Rhino, p + f.U * (BossOn ? hop * 0.35f : 0), M.Then(M.AxisAngle(Vector3.UnitX, BossOn ? 0.08f * M.Sin(Time * 9f) : 0), f.Rot), Vector3.One));
             else if (Level.Boss == BossKind.Matatu) o.Add(new Part(MeshId.BossMatatu, p, M.Then(M.AxisAngle(Vector3.UnitY, BossOn ? 0.09f * M.Sin(Time * 5f) : 0), f.Rot), Vector3.One));
