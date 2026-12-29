@@ -13,6 +13,8 @@ namespace BallGame
         static readonly Dictionary<string, Texture2D> _tex = new Dictionary<string, Texture2D>();
         public static Color Hex(int c) => UnityBridge.Rgb(c);
         public static Texture2D Tex(string n) { if (!_tex.TryGetValue(n, out var t)) _tex[n] = t = Resources.Load<Texture2D>("Art/" + n); return t; }
+        /// <summary>The text colour that can be read on this background.</summary>
+        public static Color InkOn(Color c) => c.r * .3f + c.g * .59f + c.b * .11f < .4f ? Cream : Ink;
         static Color Shade(Color c) => c == Gold ? Hex(0xC47A00) : c == Cream || c == Color.white ? Tan : Color.Lerp(c, Ink, .5f);
 
         public static VisualElement Box(VisualElement parent = null, bool row = false) { var e = new VisualElement(); e.style.flexDirection = row ? FlexDirection.Row : FlexDirection.Column; e.style.flexShrink = 0; parent?.Add(e); return e; }
@@ -49,6 +51,13 @@ namespace BallGame
             e.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
 #else
             e.style.unityBackgroundScaleMode = ScaleMode.ScaleAndCrop;
+#endif
+        }
+        /// <summary>Shows the upper part of a covering picture instead of its middle, so that wide screens do not cut off the name.</summary>
+        public static void TopOf(VisualElement e, float skip)
+        {
+#if UNITY_2022_2_OR_NEWER
+            e.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top, -skip);
 #endif
         }
         public static VisualElement Icon(VisualElement p, string n, float s, Color c) => Pic(p, "Icons/" + n, s, s, c);
