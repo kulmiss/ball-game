@@ -48,5 +48,5 @@ static class P {
       if(g.Data.Coins<0) throw new Exception("coins<0"); if(g.Data.Unlocked<unlocked) throw new Exception("unlocked shrank"); unlocked=g.Data.Unlocked; int ts=g.Rules.TotalStars; if(ts<stars) throw new Exception("stars shrank"); stars=ts;
       if(play&&F(ui,"_bar")==null) throw new Exception("no hud"); if(play&&!blocked&&!(l.Count==1)) { if(++hudOdd>3) throw new Exception("playing with "+l.Count+" buttons: "+string.Join(",",l.Select(Name))); } else hudOdd=0;
      } }catch(Exception e){ bad++; if(bad<12) Console.WriteLine($"seed {sd}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n')[0].Trim()} | {string.Join(" > ",log.TakeLast(9))}"); } }
-   Console.WriteLine($"bad {bad} of {seeds}; quits {Application.Quits}"); Console.WriteLine(string.Join(", ",modes.Select(m=>m.Key+" "+m.Value))); Console.WriteLine(string.Join(", ",hist.OrderByDescending(h=>h.Value).Take(90).Select(h=>h.Key+" "+h.Value))); } static int hudOdd; }
+   Environment.ExitCode=bad>0?1:0; Console.WriteLine($"bad {bad} of {seeds}; quits {Application.Quits}"); Console.WriteLine(string.Join(", ",modes.Select(m=>m.Key+" "+m.Value))); Console.WriteLine(string.Join(", ",hist.OrderByDescending(h=>h.Value).Take(90).Select(h=>h.Key+" "+h.Value))); } static int hudOdd; }
 }
