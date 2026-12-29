@@ -56,7 +56,7 @@ namespace BallGame.Core
             _focus += ahead * Follow(Vector3.Dot(from, ahead), Vector3.Dot(to, ahead), 22f, dt) + right * Follow(Vector3.Dot(from, right), Vector3.Dot(to, right), s.State == SimState.Fell ? 24f : 10f, dt) + Vector3.UnitY * Follow(from.Y, to.Y, 7f + 5f * M.Smooth(M.Abs(to.Y) - 1.5f), dt);
             float speed = s.Ball.V.Length(), fast = M.Clamp01((speed - 8f) / 13f), fov = 55f + 15f * fast; if (s.BoostT > 0) fov += 7; if (s.State == SimState.Won) fov = 58;
             _far += (fast - _far) * (1 - M.Exp(-dt * 2.5f)); Fov += (fov - Fov) * (1 - M.Exp(-dt * 3.5f));
-            bool chase = s.BossOn, jump = s.State == SimState.Jumping; float back = Back + (chase ? 7.4f : 0) + (jump ? 1.8f : 0) - fast * .5f, up = Up + (chase ? 4.8f : 0) + (jump ? 1.6f : 0) - fast * .25f;
+            bool chase = s.BossOn, jump = s.State == SimState.Jumping; float back = Back + (chase ? 7.4f + (s.BossS - s.BossMid) : 0) + (jump ? 1.8f : 0) - fast * .5f, up = Up + (chase ? 4.8f + .5f * (s.BossS - s.BossMid) : 0) + (jump ? 1.6f : 0) - fast * .25f;
             float big = s.Size - Sim.R; back += big * (big > 0 ? 4.2f : 5.5f); up += big * (big > 0 ? 2.2f : 3.6f);   // steps back from a giant and close to a tiny ball
             var flat = M.Norm(new Vector3(_dir.X, 0, _dir.Z)); var side = Vector3.Cross(Vector3.UnitY, flat);
             // Lean into the turn and a little with the ball.
