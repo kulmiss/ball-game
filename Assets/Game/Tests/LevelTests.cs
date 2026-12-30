@@ -64,6 +64,16 @@ namespace BallGame.Tests
             }
             Assert.Greater(seen, 100);
         }
+        [Test] public void ASpringThrowsTheBallThroughItsCoins()
+        {
+            foreach (int n in new[] { 4, 17 })
+            {
+                int rows = 0; var lv = LevelBuilder.Build(n); var s = new Sim(lv); var bot = new AutoPilot(s, LevelBuilder.Build(n));
+                for (int i = 0; i < 120 * 90 && s.State != SimState.Won && s.State != SimState.Fell; i++) s.Step(bot.Next()); Assert.AreEqual(SimState.Won, s.State, "level " + n);
+                foreach (var o in lv.Obstacles) if (o.Kind == ObstacleKind.Spring) { int all = 0, taken = 0; for (int i = 0; i < lv.Coins.Count; i++) if (lv.Coins[i].S > o.S && lv.Coins[i].S < o.S + 24) { all++; if (s.CoinGone[i]) taken++; } if (all == 0) continue; rows++; Assert.GreaterOrEqual(taken, all - 1, "level " + n + " spring at " + o.S); }
+                Assert.Greater(rows, 0);
+            }
+        }
         [Test] public void TheHerdRunsAgainOnEveryTry()
         {
             LoadModels(); LevelData lv = null; WorldMesh w = null; Critter c = null; for (int n = 1; n <= 20 && c == null; n++) { lv = LevelBuilder.Build(n); w = new WorldMesh(lv); c = w.Animals.Find(a => a.Habit == Habit.Herd); } Assert.IsNotNull(c, "no herd in the savanna"); var o = new List<Part>(); var s = new Sim(lv); float now = 0;
