@@ -137,8 +137,8 @@ namespace BallGame
             if (followCamera) { Rig.Update(Sim, p, dt); Cam.transform.position = Rig.Pos.U(); Cam.transform.rotation = Quaternion.LookRotation(Rig.Look.U() - Rig.Pos.U(), Rig.UpDir.U()); Cam.fieldOfView = Rig.Fov; }
             _skyT.position = Cam.transform.position - Vector3.up * 4; var f = Sim.Level.At(Sim.Ball.S);
             _blob.gameObject.SetActive(Sim.Ball.Grounded); _blob.SetPositionAndRotation(p.U() - f.U.U() * (Sim.SeenSize - .025f), f.Rot.U()); _blob.localScale = Vector3.one * (1.35f * size); _bubble.gameObject.SetActive(Sim.Shield || Sim.GhostT > 0.4f); _bubble.position = p.U(); _bubble.localScale = Vector3.one * size;
-            for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.SeenTime * 170 + i * 17); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.SeenTime * 110);
-            if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.SeenTime * 85);
+            for (int i = 0; i < _coins.Count; i++) Pick(_coins[i], Sim.CoinGone[i], Sim.Level.Coins[i].S, Sim.SeenTime * 170 + i * 17, 1); for (int i = 0; i < _powers.Count; i++) Pick(_powers[i], Sim.PowerGone[i], Sim.Level.Powers[i].S, Sim.SeenTime * 110, 1.25f);
+            if (_lantern != null) Pick(_lantern, Sim.GotLantern, Sim.Level.LanternS, Sim.SeenTime * 85, 1);
             foreach (var g in _groups.Values) g.Used = 0; _parts.Clear(); Critters.Scene(Sim, _scene, _now += dt, _parts); float far = Cam.transform.position.z + _haze * Far; foreach (var c in _chunks) { bool on = c.bounds.min.z < far; if (c.enabled != on) c.enabled = on; }
             // Obstacles behind the ball dissolve in front of the camera. The chasing boss stays solid.
             { var eye = Cam.transform; _eye = eye.position; _eyeDir = eye.forward; float deep = Vector3.Dot(p.U() - _eye, _eyeDir); _fadeTo = Sim.State == SimState.Rolling ? deep + 1 : -1e9f; Shader.SetGlobalFloat(NearBall, deep); }
@@ -174,7 +174,8 @@ namespace BallGame
                 _flame.Emit(new ParticleSystem.EmitParams { position = p + d * (.52f * size) + back * (1.15f * size) + Vector3.up * (.1f * size), velocity = v * .86f - back * (1.6f * size) + d * (.7f * size) + Vector3.up * (1.5f * size), startSize = Random.Range(.32f, .62f) * size, startLifetime = Random.Range(.2f, .42f), startColor = Color.white }, 1);
             }
         }
-        void Pick(Transform t, bool gone, float s, float spin) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (on) t.rotation = Quaternion.Euler(0, spin, 0); }
+        /// <summary>Coins, powers and the lantern piece turn. Far away they grow in softly.</summary>
+        void Pick(Transform t, bool gone, float s, float spin, float size) { bool on = !gone && s > Sim.Ball.S - 12 && s < Sim.Ball.S + 120; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) return; t.rotation = Quaternion.Euler(0, spin, 0); t.localScale = Vector3.one * (size * Mathf.Clamp((Sim.Ball.S + 120 - s) / 15, .02f, 1)); }
         static readonly int NearBall = Shader.PropertyToID("_NearBall"); Vector3 _eye, _eyeDir; float _fadeTo;
         void Grow(Group g, string name) { var made = Make(name, g.Mesh, _world, _pool, true); g.Items.Add(made.transform); g.Looks.Add(made.GetComponent<MeshRenderer>()); }
         /// <summary>Makes every obstacle and animal of the level before it starts. Making them when they first appear stops the picture for a moment.</summary>
