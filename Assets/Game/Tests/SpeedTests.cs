@@ -42,6 +42,13 @@ namespace BallGame.Tests
         [TestCase("Adreno (TM) 840", 11200, 5)] [TestCase("Adreno (TM) 750", 7400, 5)] [TestCase("Adreno (TM) 619", 5600, 2)] [TestCase("Adreno (TM) 610", 3700, 1)] [TestCase("Adreno (TM) 505", 2800, 1)]
         [TestCase("Mali-G57 MC2", 3800, 1)] [TestCase("Mali-G68", 5600, 2)] [TestCase("Mali-G78", 7500, 3)] [TestCase("Mali-G715", 11500, 4)] [TestCase("Immortalis-G925", 11500, 5)] [TestCase("Samsung Xclipse 940", 7500, 5)] [TestCase("PowerVR Rogue GE8320", 2800, 1)] [TestCase("Something new", 11500, 4)] [TestCase(null, 0, 1)]
         public void PhonesStartWithWhatTheyCanShow(string gpu, int memory, int detail) => Assert.AreEqual(detail, PhoneClass.Detail(gpu, memory));
+        /// <summary>Some screens run a little slower or faster than they say. The game must neither jerk nor run at another speed.</summary>
+        [Test] public void AScreenThatIsALittleOffIsEvenToo([Values(60, 90, 120)] int screen, [Values(.95f, .98f, 1.03f)] float off)
+        {
+            var r = new Rng(7); var c = new EvenClock(); float sum = 0, shown = 0, was = 0, last = 0; int jerks = 0;
+            for (int i = 0; i < screen * 40; i++) { float now = r.Range(-.0015f, .0015f), dt = 1 / (screen * off) + now - was; was = now; float e = c.Next(dt, screen); sum += dt; shown += e; if (i > 100 && Math.Abs(e - last) > .0012f) jerks++; last = e; }
+            Assert.AreEqual(1, shown / sum, .006f); Assert.Less(jerks, 5);
+        }
         /// <summary>A 90 Hz screen shows one or two steps of the rules in turn. Without care everything but the ball would tremble.</summary>
         [Test] public void MovingThingsDoNotTrembleOnFastScreens([Values(72, 90)] int fps)
         {
