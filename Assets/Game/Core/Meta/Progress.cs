@@ -115,6 +115,21 @@ namespace BallGame.Core
         public void AdShown() => Data.LevelsSinceAd = 0;
         public static readonly (string Id, int Coins)[] Packs = { ("coins_small", 1000), ("coins_medium", 3500), ("coins_large", 7000) };
         public const string RemoveAdsId = "remove_ads";
+        /// <summary>
+        /// The price from Google Play in letters that the game's font has. Most money signs are not in it, and they would show as empty boxes:
+        /// then the short name of the money is used, such as INR 89.
+        /// </summary>
+        public static string PriceText(string local, string iso, decimal price)
+        {
+            var s = new System.Text.StringBuilder(); bool ok = !string.IsNullOrWhiteSpace(local);
+            foreach (char c in local ?? "")
+            {
+                if (char.IsWhiteSpace(c)) { s.Append(' '); continue; } if (c == '\u200e' || c == '\u200f' || c == '\u061c') continue;   // marks for the direction of writing have no picture
+                if ((c < ' ' || c > '~') && "€£¥ł".IndexOf(c) < 0) ok = false; s.Append(c);
+            }
+            if (ok || string.IsNullOrEmpty(iso)) return s.ToString().Trim();
+            return iso + " " + price.ToString(price == decimal.Truncate(price) ? "#,0" : "#,0.00", System.Globalization.CultureInfo.InvariantCulture);
+        }
         /// <summary>Hands out a purchase once. Returns false if this order was already handled or is unknown.</summary>
         public bool Deliver(string product, string order)
         {

@@ -15,7 +15,7 @@ namespace GoogleMobileAds.Ump.Api
 }
 namespace UnityEngine.Purchasing
 {
-    public enum ProductType { Consumable, NonConsumable } public class ProductDefinition { public ProductDefinition(string id, ProductType t) { } public string id => ""; } public class ProductMetadata { public string localizedPriceString => ""; } public class Product { public ProductDefinition definition => null; public ProductMetadata metadata => null; public bool availableToPurchase => false; }
+    public enum ProductType { Consumable, NonConsumable } public class ProductDefinition { public ProductDefinition(string id, ProductType t) { } public string id => ""; } public class ProductMetadata { public string localizedPriceString => ""; public string isoCurrencyCode => ""; public decimal localizedPrice => 0; } public class Product { public ProductDefinition definition => null; public ProductMetadata metadata => null; public bool availableToPurchase => false; }
     public class CartItem { public Product Product => null; } public interface ICart { IReadOnlyList<CartItem> Items(); } public interface IOrderInfo { string TransactionID { get; } } public abstract class Order { public ICart CartOrdered => null; public IOrderInfo Info => null; }
     public class PendingOrder : Order { } public class ConfirmedOrder : Order { } public class FailedOrder : Order { } public class DeferredOrder : Order { } public class Orders { public IReadOnlyList<ConfirmedOrder> ConfirmedOrders => null; } public class PurchasesFetchFailureDescription { } public class ProductFetchFailed { public string FailureReason => ""; } public class StoreConnectionFailureDescription { public string message => ""; }
     public static class UnityIAPServices { public static StoreController StoreController() => null; }

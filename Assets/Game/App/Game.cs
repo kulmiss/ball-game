@@ -33,6 +33,8 @@ namespace BallGame
 
         void Awake()
         {
+            // Numbers look the same everywhere. Some countries part thousands with a sign that the game's font does not have.
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null); Remind(false);
             Now = Mode.Over; Ads = new NoAds();
@@ -89,6 +91,8 @@ namespace BallGame
         {
             if (Data.AutoQuality) Data.Detail = _guard.Detail; if (_guard.GaveUpSpeed && !_slowNoted) { _slowNoted = true; Data.SlowStarts++; } ApplyQuality(); Debug.Log($"[Speed] detail {_guard.Detail}, {_guard.Target} pictures a second");
         }
+        /// <summary>A folding phone was opened or closed, so another number of points is right.</summary>
+        public void ScreenChanged() { if (_guard != null) { ApplyQuality(); _guard.Rest(); } }
         void ApplyQuality()
         {
             int d = _guard.Detail; Critters.Reach = d == 0 ? .6f : d == 1 ? .75f : 1; View.Far = d == 0 ? .75f : 1; View.Sun.shadows = d <= 1 ? LightShadows.None : LightShadows.Soft; View.Fine(d >= 4);
