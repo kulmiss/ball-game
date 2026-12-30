@@ -11,6 +11,27 @@ namespace BallGame.Tests
     {
         static Sim Play(int n, float noise = 0, uint seed = 5) { var s = new Sim(LevelBuilder.Build(n)); var bot = new AutoPilot(s, LevelBuilder.Build(n)) { Noise = noise, Seed = seed }; while (s.State is SimState.Ready || s.State is SimState.Rolling || s.State is SimState.Jumping) s.Step(bot.Next()); return s; }
 
+        [Test] public void AnimalsDoNotWalkThroughHouses()
+        {
+            foreach (int n in new[] { 5, 41, 46, 47, 52, 57, 60, 83, 99 })
+            {
+                var w = new WorldMesh(LevelBuilder.Build(n)); var pts = new List<Vector3>(); foreach (var m in w.Scenery) for (int i = 0; i + 2 < m.T.Count; i += 3) pts.Add((m.V[m.T[i]] + m.V[m.T[i + 1]] + m.V[m.T[i + 2]]) / 3);
+                foreach (var c in w.Animals)
+                {
+                    if (c.Habit != Habit.Wander) continue; var near = pts.FindAll(p => M.Abs(p.X - c.Home.X) < 5 && M.Abs(p.Z - c.Home.Z) < 5); int hits = 0;
+                    for (int q = 0; q < 24; q++) { float a = q * M.PI / 12, x = c.Home.X + M.Cos(a) * 3.4f, z = c.Home.Z + M.Sin(a) * 3.4f, y = w.GroundAt(x, z); foreach (var p in near) if (p.Y > y + .7f && p.Y < y + 2 && new Vector2(p.X - x, p.Z - z).Length() < .5f) hits++; }
+                    Assert.That(hits, Is.LessThan(25), $"{c.Kind} at {c.Home} of level {n}");   // a thin pole at the edge of its way does not matter
+                }
+            }
+        }
+        [Test] public void NothingStandsOnTheRoad()
+        {
+            foreach (int n in new[] { 6, 35, 46, 57, 61, 65, 72, 77, 92 })
+            {
+                var lv = LevelBuilder.Build(n); var pts = new List<Vector3>(); foreach (var m in new WorldMesh(lv).Scenery) for (int i = 0; i + 2 < m.T.Count; i += 3) pts.Add((m.V[m.T[i]] + m.V[m.T[i + 1]] + m.V[m.T[i + 2]]) / 3);
+                foreach (var b in lv.Ribbons) for (int i = 0; i < b.Pts.Count; i++) { var f = b.Pts[i]; foreach (var p in pts) { if (M.Abs(p.Z - f.P.Z) > 4) continue; var d = p - f.P; float h = Vector3.Dot(d, f.U); if (M.Abs(Vector3.Dot(d, f.F)) < .6f && M.Abs(Vector3.Dot(d, f.R)) < f.W - .1f && h > .12f && h < 2.2f) Assert.Fail($"Something stands on the road at {b.S0 + i} of level {n}"); } }
+            }
+        }
         [Test] public void NothingStandsWhereObstaclesMove()
         {
             foreach (int n in new[] { 55, 60, 62, 64, 68, 72, 76, 77 })

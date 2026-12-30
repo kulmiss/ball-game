@@ -19,7 +19,9 @@ namespace BallGame.Core
         public const int FarStart = 1000;
         static readonly Dictionary<int, MeshData> Light = new Dictionary<int, MeshData>();
         public static MeshData Get(int i) { if (i >= FarStart) return Far(i - FarStart); return i >= 0 && i < Meshes.Count ? Meshes[i] : new MeshData(); }
-        static MeshData Far(int i)
+        /// <summary>A level is made beside the game, so two may ask at the same time.</summary>
+        static MeshData Far(int i) { lock (Light) return MakeFar(i); }
+        static MeshData MakeFar(int i)
         {
             if (Light.TryGetValue(i, out var l)) return l; var m = Get(i); if (m.T.Count < 450) return Light[i] = m;
             Vector3 lo = new Vector3(1e9f), hi = -lo; foreach (var v in m.V) { lo = Vector3.Min(lo, v); hi = Vector3.Max(hi, v); }
