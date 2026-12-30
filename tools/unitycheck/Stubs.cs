@@ -1,8 +1,9 @@
 // Stand-ins for Unity packages that are not available outside Unity.
 namespace UnityEngine.InputSystem
 {
-    public class ButtonControl { public bool wasPressedThisFrame; }
-    public class Keyboard { public static Keyboard current; public ButtonControl escapeKey; }
+    public class ButtonControl { public bool wasPressedThisFrame, isPressed; }
+    public class InputDevice { } public class Keyboard : InputDevice { public static Keyboard current; public ButtonControl escapeKey; }
+    public static class InputSystem { public static void ResetDevice(InputDevice device, bool alsoResetDontResetControls = false) { } }
 }
 namespace UnityEngine.Rendering.Universal
 {

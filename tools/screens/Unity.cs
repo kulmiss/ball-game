@@ -22,7 +22,7 @@ namespace UnityEngine {
  public class Font{ public string N; } public class Texture2D{ public string N; } public class PanelSettings:Object{ public UIElements.PanelScaleMode scaleMode; public float scale; } public enum FontStyle{Normal} public enum TextAnchor{MiddleCenter,MiddleLeft} public enum ScaleMode{ScaleToFit,ScaleAndCrop,StretchToFill}
  public static class Resources { public static T Load<T>(string n) where T:class{ if(typeof(T)==typeof(Font)) return new Font{N=n} as T; if(typeof(T)==typeof(PanelSettings)) return new PanelSettings() as T; string f="../../Assets/Game/Resources/"+n+".png"; if(!System.IO.File.Exists(f)) { Console.WriteLine("MISSING "+n); return null; } return new Texture2D{N=f} as T; } }
 }
-namespace UnityEngine.InputSystem { public class ButtonControl{ public bool wasPressedThisFrame; } public class Keyboard{ public static Keyboard current=new(); public ButtonControl escapeKey=new(); } }
+namespace UnityEngine.InputSystem { public class ButtonControl{ public bool wasPressedThisFrame,isPressed; } public class InputDevice{} public static class InputSystem{ public static void ResetDevice(InputDevice d,bool a=false){} } public class Keyboard:InputDevice{ public static Keyboard current=new(); public ButtonControl escapeKey=new(); } }
 namespace UnityEngine.Rendering { public static class GraphicsSettings{ public static object currentRenderPipeline; } }
 namespace UnityEngine.Rendering.Universal { public class UniversalRenderPipelineAsset:Object{ public float renderScale,shadowDistance; public bool supportsHDR; public int msaaSampleCount; } }
 namespace UnityEngine.UIElements {

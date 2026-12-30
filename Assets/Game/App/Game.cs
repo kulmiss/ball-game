@@ -182,10 +182,17 @@ namespace BallGame
         /// <summary>Finger movement in screen widths, right and up are positive.</summary>
         public void Swipe(Vector2 v) => _swipe += v;
 
+        float _backT;
+        /// <summary>Android's "back". After the swipe from the edge, Unity can leave the key down for ever, and the next "back" would do nothing. So a key that stays down is let go here.</summary>
+        void BackKey()
+        {
+            var keys = Keyboard.current; if (keys == null) return; if (keys.escapeKey.wasPressedThisFrame) { _backT = 0; if (!_adOpen) _ui.Back(); }
+            if (!keys.escapeKey.isPressed) _backT = 0; else if ((_backT += Time.unscaledDeltaTime) > .6f) { _backT = 0; InputSystem.ResetDevice(keys); }
+        }
         int _stay = int.MinValue; bool _edges;
         void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_adOpen) _ui.Back(); WatchAd();
+            BackKey(); WatchAd();
             // The screen stays on while a ball rolls. A game that was left in a menu lets the phone sleep.
             int stay = Now == Mode.Menu || Now == Mode.Paused || (Now == Mode.Over && !_ending && !_loading) ? SleepTimeout.SystemSetting : SleepTimeout.NeverSleep; if (stay != _stay) Screen.sleepTimeout = _stay = stay;
             bool edges = Now == Mode.Playing; if (edges != _edges) Device.KeepEdges(_edges = edges);
