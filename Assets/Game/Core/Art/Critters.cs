@@ -92,13 +92,13 @@ namespace BallGame.Core
                 o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, time * .35f), q), size, f)); o.Add(new Part(MeshId.MagicGate, p + g.U * (.12f * M.Sin(time * 2.6f)), q, size, f + 4)); o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, -time * 1.7f), q), size * (1 + .05f * M.Sin(time * 4)), f + 8));
             }
             var v = s.Ball.V; int n = o.Count;
-            if ((s.Form == Form.Balloon || (s.Before == Form.Balloon && s.Form != Form.Giant)) && s.State != SimState.Fell) { var r = s.Level.At(s.Ball.S); float lean = M.Clamp(Vector3.Dot(v, r.R) * .05f, -.4f, .4f), open = M.Clamp01((s.Size - Sim.R) / .3f); if (open > .02f) o.Add(new Part(MeshId.Basket, s.Ball.P, M.Then(M.AxisAngle(Vector3.UnitZ, lean), r.Rot), Vector3.One * (s.Size * open))); }
+            if ((s.Form == Form.Balloon || (s.Before == Form.Balloon && s.Form != Form.Giant)) && s.State != SimState.Fell) { var r = s.Level.At(s.Ball.S); float lean = M.Clamp(Vector3.Dot(v, r.R) * .05f, -.4f, .4f), open = M.Clamp01((s.SeenSize - Sim.R) / .3f); if (open > .02f) o.Add(new Part(MeshId.Basket, s.SeenP, M.Then(M.AxisAngle(Vector3.UnitZ, lean), r.Rot), Vector3.One * (s.SeenSize * open))); }
             Keep(n, o);
         }
         /// <summary>Everything that moves in the scene: obstacles, boss and animals. time keeps going while the game waits.</summary>
         public static void Scene(Sim s, WorldMesh w, float time, List<Part> o)
         {
-            foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - (b.Kind == ObstacleKind.Pots ? 60 : 25) && b.S < s.Ball.S + 130) b.Draw(s.Time, o);
+            foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - (b.Kind == ObstacleKind.Pots ? 60 : 25) && b.S < s.Ball.S + 130) b.Draw(s.SeenTime, o);
             Magic(s, time, o);
             int first = o.Count; s.BossParts(o); Keep(first, o); _eye = s.Ball.P;
             if (!ModelBank.Loaded) return;
@@ -106,7 +106,7 @@ namespace BallGame.Core
             int n = o.Count; for (int i = 0; i < n; i++)
             {
                 var p = o[i]; if (p.Mesh != MeshId.Zebra && p.Mesh != MeshId.Rhino) continue; bool boss = p.Mesh == MeshId.Rhino; p.Mesh = MeshId.Model; float size = p.Scale.X; p.Scale = Vector3.Zero; p.Variant = 0; o[i] = p;
-                if (boss) { first = o.Count; Pose(Beast.Rhino, p.P, p.Q, 1.55f, time, s.Time * 2.6f, s.BossOn ? 2 : 0, s.BossOn ? .3f : 0, 0, o); Keep(first, o); } else Pose(Beast.Zebra, p.P, p.Q, size, time + p.P.X, s.Time * 1.9f + i * .3f, 1.6f, 0, 0, o);
+                if (boss) { first = o.Count; Pose(Beast.Rhino, p.P, p.Q, 1.55f, time, s.SeenTime * 2.6f, s.BossOn ? 2 : 0, s.BossOn ? .3f : 0, 0, o); Keep(first, o); } else Pose(Beast.Zebra, p.P, p.Q, size, time + p.P.X, s.SeenTime * 1.9f + i * .3f, 1.6f, 0, 0, o);
             }
             var ball = s.Ball.P;
             foreach (var c in w.Animals)

@@ -60,7 +60,7 @@ namespace BallGame.Core
             _far += (fast - _far) * (1 - M.Exp(-dt * 2.5f)); Fov += (fov - Fov) * (1 - M.Exp(-dt * 3.5f));
             bool chase = s.BossOn; Glide(ref _chase, ref _chase0, chase, dt); Glide(ref _jump, ref _jump0, s.State == SimState.Jumping, dt);   // steps back smoothly for the boss and for the big jump
             float back = Back + _chase * (7.4f + (s.BossS - s.BossMid)) + _jump * 1.8f - fast * .5f, up = Up + _chase * (4.8f + .5f * (s.BossS - s.BossMid)) + _jump * 1.6f - fast * .25f;
-            float big = s.Size - Sim.R; back += big * (big > 0 ? 4.2f : 5.5f); up += big * (big > 0 ? 2.2f : 3.6f);   // steps back from a giant and close to a tiny ball
+            float big = s.SeenSize - Sim.R; back += big * (big > 0 ? 4.2f : 5.5f); up += big * (big > 0 ? 2.2f : 3.6f);   // steps back from a giant and close to a tiny ball
             var flat = M.Norm(new Vector3(_dir.X, 0, _dir.Z)); var side = Vector3.Cross(Vector3.UnitY, flat);
             // Lean into the turn and a little with the ball.
             float turn = dt > 1e-4f ? Vector3.Dot(_dir - before, side) / dt : 0, lean = s.State == SimState.Rolling ? M.Clamp(turn * .16f + Vector3.Dot(s.Ball.V, side) * .006f, -.10f, .10f) : 0; _lean += (lean - _lean) * (1 - M.Exp(-dt * 4f));

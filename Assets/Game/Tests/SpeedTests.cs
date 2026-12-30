@@ -1,3 +1,5 @@
+using System;
+using System.Numerics;
 using BallGame.Core;
 using NUnit.Framework;
 
@@ -40,5 +42,15 @@ namespace BallGame.Tests
         [TestCase("Adreno (TM) 840", 11200, 5)] [TestCase("Adreno (TM) 750", 7400, 5)] [TestCase("Adreno (TM) 619", 5600, 2)] [TestCase("Adreno (TM) 610", 3700, 1)] [TestCase("Adreno (TM) 505", 2800, 1)]
         [TestCase("Mali-G57 MC2", 3800, 1)] [TestCase("Mali-G68", 5600, 2)] [TestCase("Mali-G78", 7500, 3)] [TestCase("Mali-G715", 11500, 4)] [TestCase("Immortalis-G925", 11500, 5)] [TestCase("Samsung Xclipse 940", 7500, 5)] [TestCase("PowerVR Rogue GE8320", 2800, 1)] [TestCase("Something new", 11500, 4)] [TestCase(null, 0, 1)]
         public void PhonesStartWithWhatTheyCanShow(string gpu, int memory, int detail) => Assert.AreEqual(detail, PhoneClass.Detail(gpu, memory));
+        /// <summary>A 90 Hz screen shows one or two steps of the rules in turn. Without care everything but the ball would tremble.</summary>
+        [Test] public void MovingThingsDoNotTrembleOnFastScreens([Values(72, 90)] int fps)
+        {
+            var s = new Sim(LevelBuilder.Build(3)); var o = s.Level.Obstacles.Find(x => x.Kind == ObstacleKind.Hammer); s.Ball.S = o.S; float before = 0; var turn = Quaternion.Identity; float angle = 0;
+            for (int i = 0; i < fps * 3; i++)
+            {
+                s.Advance(1f / fps, i < 20 ? new Vector2(0, .05f) : Vector2.Zero); float step = s.SeenTime - before, a = 2 * (float)Math.Acos(Math.Min(1, Math.Abs(Quaternion.Dot(turn, s.SeenSpin)))); before = s.SeenTime; turn = s.SeenSpin;
+                if (i > 2) Assert.AreEqual(1f / fps, step, .0002f); if (i > fps && s.State == SimState.Rolling && s.Ball.Grounded && a > .1f && angle > .1f) Assert.Less(Math.Abs(a - angle), .25f * angle + .03f, $"the ball turns unevenly at picture {i}"); angle = a;
+            }
+        }
     }
 }
