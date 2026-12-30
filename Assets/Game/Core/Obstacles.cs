@@ -335,19 +335,20 @@ namespace BallGame.Core
     public sealed class Pusher : Obstacle
     {
         readonly float _travel; const float HX = 1.1f;
-        public Pusher(float s, in Frame f) : base(ObstacleKind.Pusher, s, f, 1)
+        public Pusher(float s, in Frame f) : base(ObstacleKind.Pusher, s, f, 2)
         {
             Period = 3f; _travel = W * 1.25f;
-            Shapes[0].Kind = ShapeKind.Box; Shapes[0].Half = new Vector3(HX, 0.7f, 1.1f);
+            Shapes[0].Kind = Shapes[1].Kind = ShapeKind.Box; Shapes[0].Half = new Vector3(HX, 0.7f, 1.1f);
         }
         float K(float t) { float c = Cycle(t); return c < 0.5f ? 0 : c < 0.6f ? M.Smooth((c - 0.5f) / 0.1f) : c < 0.7f ? 1 : 1 - M.Smooth((c - 0.7f) / 0.3f); }
         Vector3 Pos(float t) => F.At(Side * (W + HX + 0.4f - K(t) * _travel), 0.75f);
-        public override void Step(float t, float dt, in Ball b) => Shapes[0].Set(Pos(t), F.Rot);
+        /// <summary>Where the rod behind the head is and how long it is. The rod is solid too.</summary>
+        (Vector3 Mid, float Long) Rod(float t) { float reach = K(t) * _travel + 0.3f; return (F.At(Side * (W + 2.7f - reach * 0.5f), 0.75f), reach + 0.6f); }
+        public override void Step(float t, float dt, in Ball b) { Shapes[0].Set(Pos(t), F.Rot); var r = Rod(t); Shapes[1].Half = new Vector3(r.Long * .5f, .2f, .2f); Shapes[1].Set(r.Mid, F.Rot); }
         public override void Parts(float t, List<Part> o)
         {
             o.Add(new Part(MeshId.PusherBase, F.At(Side * (W + 2.9f), 0.2f), F.Rot, new Vector3(Side, 1, 1)));
-            float reach = K(t) * _travel + 0.3f;
-            o.Add(new Part(MeshId.Rod, F.At(Side * (W + 2.7f - reach * 0.5f), 0.75f), M.Then(M.AxisAngle(Vector3.UnitZ, M.PI / 2), F.Rot), new Vector3(0.45f, reach + 0.6f, 0.45f)));
+            var r = Rod(t); o.Add(new Part(MeshId.Rod, r.Mid, M.Then(M.AxisAngle(Vector3.UnitZ, M.PI / 2), F.Rot), new Vector3(0.45f, r.Long, 0.45f)));
             o.Add(new Part(MeshId.PusherHead, Pos(t), F.Rot, new Vector3(Side, 1, 1)));
         }
     }
@@ -495,14 +496,14 @@ namespace BallGame.Core
         const float Shut = 0.75f; readonly float _open;
         public Lobelia(float s, in Frame f) : base(ObstacleKind.Lobelia, s, f, 2)
         {
-            Period = 3.6f; _open = W * 0.95f;
+            Period = 3.6f; _open = W * 0.95f;   // the ball may go a little way in between the tips of the leaves
             for (int i = 0; i < 2; i++) Shapes[i].Kind = ShapeKind.Sphere;
         }
         float K(float t, int i)
         { float c = M.Frac(t / Period + Phase + i * 0.5f); return c < 0.45f ? 0 : c < 0.6f ? M.Smooth((c - 0.45f) / 0.15f) : c < 0.8f ? 1 : 1 - M.Smooth((c - 0.8f) / 0.2f); }
         Vector3 Base(int i) => F.At((i == 0 ? -1 : 1) * (W - 0.2f), 0, (i == 0 ? -1.6f : 1.6f));
         public override void Step(float t, float dt, in Ball b)
-        { for (int i = 0; i < 2; i++) { Shapes[i].R = M.Lerp(Shut, _open, K(t, i)); Shapes[i].Set(Base(i) + F.U * 0.5f, F.Rot); } }
+        { for (int i = 0; i < 2; i++) { Shapes[i].R = M.Lerp(Shut, _open - .5f, K(t, i)); Shapes[i].Set(Base(i) + F.U * 0.5f, F.Rot); } }
         public override void Parts(float t, List<Part> o)
         {
             for (int i = 0; i < 2; i++)

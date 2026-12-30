@@ -215,7 +215,7 @@ namespace BallGame.Core
         static void Cart(MeshData m)
         {
             m.Push().Move(0, .72f, 0).Box(1.3f, .5f, 2.2f, Wood, .05f, 0x8A5426).Pop(); m.Push().Move(0, .92f, 0).Box(1.42f, .12f, 2.32f, Gold, .03f).Pop();
-            for (int s = -1; s <= 1; s += 2) { Wheel(m, s * .76f, .42f, 0, .42f, .14f, Red); m.Push().Move(s * .42f, .62f, 1.5f).Turn(90, 0, 0).Cyl(.05f, .05f, .7f, 0x8A5426, 6).Move(0, -.4f, 0).Pop(); }
+            for (int s = -1; s <= 1; s += 2) { Wheel(m, s * .76f, .42f, 0, .42f, .14f, Red); m.Push().Move(s * .42f, .62f, 1f).Turn(90, 0, 0).Cyl(.05f, .05f, .5f, 0x8A5426, 6).Move(0, -.4f, 0).Pop(); }
             var r = new Rng(3); int[] f = { 0xF07A2B, 0xE23B3B, 0x7CC043, Gold, 0xF07A2B };
             for (int i = 0; i < 18; i++) m.Push().Move(r.Range(-.45f, .45f), 1.08f + (i > 11 ? .24f : 0), r.Range(-.85f, .85f)).Ball(.21f, f[i % 5], 7).Pop();
         }
