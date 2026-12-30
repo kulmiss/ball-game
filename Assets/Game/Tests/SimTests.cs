@@ -102,5 +102,10 @@ namespace BallGame.Tests
                 }
             }
         }
+        /// <summary>Even the wildest swipe does not make the ball faster than it may be.</summary>
+        [Test] public void AWildSwipeDoesNotShootTheBallAway([Values(1, 5, 27, 75)] int n, [Values(-4f, 4f)] float x, [Values(-4f, 4f)] float y)
+        {
+            var s = new Sim(LevelBuilder.Build(n)); for (int i = 0; i < 600 && s.State != SimState.Fell; i++) { s.Advance(1 / 60f, i < 60 ? new Vector2(0, .05f) : new Vector2(x, y)); Assert.Less(s.Ball.V.Length(), 45, "at " + s.Ball.S); }
+        }
     }
 }
