@@ -330,7 +330,8 @@ namespace BallGame.Core
             }
             if (lv.Boss == BossKind.None) for (int k = 0; k < Gates; k++) for (float s = lv.FinishS * (.3f + k * .7f / Gates), e = s + 60; s < e; s += 4)
             {
-                if (!Free(s, 13)) continue; var f = lv.At(s); int roads = 0; foreach (var b in lv.Ribbons) if (s > b.S0 && s < b.S1) roads++; if (roads != 1 || f.W > 4.4f || M.Abs(f.F.Y) > .25f) continue; bool stands = true; for (float x = 5.2f; x < 8.5f; x++) stands &= Beside(f.At(x, 0), .3f) && Beside(f.At(-x, 0), .3f); if (!stands) continue;
+                if (!Free(s, 13)) continue; bool flies = false; foreach (var o in lv.Obstacles) if (o is Spring && s > o.S && s < o.S + 42) flies = true; if (flies) continue;   // a ball that was thrown up must not meet a rock
+                var f = lv.At(s); int roads = 0; foreach (var b in lv.Ribbons) if (s > b.S0 && s < b.S1) roads++; if (roads != 1 || f.W > 4.4f || M.Abs(f.F.Y) > .25f) continue; bool stands = true; for (float x = 5.2f; x < 8.5f; x++) stands &= Beside(f.At(x, 0), .3f) && Beside(f.At(-x, 0), .3f); if (!stands) continue;
                 Chunk(f.P.Z).Add(lv.World == 4 ? ModelBank.Get("icearch") : lv.World == 3 ? Props.LanternGate() : lv.World == 2 || Is(Place.Village) || Is(Place.Forest) || Is(Place.River) ? Props.Bunting(k * 3) : ModelBank.Get("arch"), f.P, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(f.F.X, f.F.Z)), 1); Arches.Add(f.P.Z); for (float x = 5; x < 9; x++) { _poles.Add(f.At(x, 0)); _poles.Add(f.At(-x, 0)); } for (int q = -1; q <= 1; q += 2) { var p = f.At(q * 11, 0); _pens.Add(new Vector3(p.X, 2, p.Z)); } break;
             }
             float zs = lv.Guide[0].P.Z, ze = lv.At(lv.FinishS).P.Z; int c = 0; bool night = lv.World == 3; float step = night ? 13 : lv.World == 4 ? 90 : 48;
