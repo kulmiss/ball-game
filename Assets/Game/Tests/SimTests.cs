@@ -81,6 +81,16 @@ namespace BallGame.Tests
             Assert.AreEqual(SimState.Won, s.State, $"stopped at {s.Ball.S:0} of {s.Level.FinishS}"); Assert.GreaterOrEqual(s.CoinsTaken, s.Level.Coins.Count * 0.5f);
         }
         /// <summary>The ball never jumps to another place in one moment, also not when its protection ends inside something.</summary>
+        [Test] public void AJetUnderTheBallPushesItSoftly()
+        {
+            var lv = LevelBuilder.Build(11); int hits = 0; var s = new Sim(lv);
+            foreach (var o in lv.Obstacles) if (o.Kind == ObstacleKind.Geyser) for (int go = 0; go < 60; go++)
+            {
+                s.Restart(); var f = lv.At(o.S); s.State = SimState.Rolling; s.Time = go * .1f; s.Ball.P = f.At((go % 7 - 3) * .5f, .5f); s.Ball.S = o.S; s.Ball.V = Vector3.Zero; var was = s.Ball.P;
+                for (int i = 0; i < 300 && s.State == SimState.Rolling; i++) { s.Step(Vector2.Zero); float far = (s.Ball.P - was).Length(); if (far > .1f) hits++; if (i > 5) Assert.Less(far, .5f, "jet at " + o.S + " try " + go); was = s.Ball.P; }
+            }
+            Assert.Greater(hits, 0);
+        }
         [Test] public void AHiddenPathNeverThrowsTheBall()
         {
             var lv = LevelBuilder.Build(7); lv.Obstacles.Clear(); var path = lv.Ribbons.Find(b => b.Style == 3); Assert.IsNotNull(path); var mid = lv.At(lv.LanternS); float side = Vector3.Dot(lv.Lantern.Value - mid.P, mid.R) < 0 ? -1 : 1; var s = new Sim(lv);
