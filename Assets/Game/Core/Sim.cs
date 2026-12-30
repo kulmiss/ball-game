@@ -89,8 +89,9 @@ namespace BallGame.Core
         public bool Racing => Level.Goal == Goal.Rival;
         /// <summary>From minus one to one: how hard the wind blows to the right. It swells, holds and dies down, then turns.</summary>
         public float Gust { get { if (Level.Wind <= 0) return 0; float t = Time / 5.2f, c = M.Frac(t); return M.Smooth((c - .30f) / .16f) * (1 - M.Smooth((c - .80f) / .16f)) * (((int)t & 1) == 0 ? 1 : -1); } }
-        /// <summary>A run that ended with too few coins cannot go on from the last checkpoint.</summary>
-        public bool CanContinue => !UsedContinue && Why != Lost.Coins;
+        /// <summary>Going on from the last checkpoint makes no sense when too few coins are left on the way.</summary>
+        public bool CanContinue => !UsedContinue && Why != Lost.Coins && (Level.Need == 0 || CoinsTaken + CoinsAhead(Level.Checkpoints[LastCheckpoint].S) >= Level.Need);
+        int CoinsAhead(float s) { int n = 0; for (int i = 0; i < CoinGone.Length; i++) if (!CoinGone[i] && Level.Coins[i].S > s) n++; return n; }
         public float Progress => M.Clamp01(Ball.S / Level.FinishS);
         public float TimeLeft => Level.TimeLimit > 0 ? Math.Max(0, Level.TimeLimit - PlayTime) : 0;
         public int Stars => State != SimState.Won || Level.Kind == LevelKind.Bonus ? 0 : 1 + (CoinsTaken >= Level.Coins.Count * 0.8f ? 1 : 0) + (Falls == 0 ? 1 : 0);

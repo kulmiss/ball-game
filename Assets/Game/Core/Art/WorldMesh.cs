@@ -431,6 +431,7 @@ namespace BallGame.Core
                 Along(z, out var y, out var x); float px = x + dx; if (Rich && HasRiver && M.Abs(dx - River(z)) < rad + Wide + 2.3f) return; if (M.Abs(dx) < rad + 13 && InCave(z)) return; if (Rocky && M.Abs(dx) > 17 && M.Abs(dx) < 29) return;
                 for (int i = Math.Max(0, used.Count - 14); i < used.Count; i++) { var u = used[i]; float ddx = u.X - px, ddz = u.Z - z; if (ddx * ddx + ddz * ddz < (u.Y + rad) * (u.Y + rad) * .7f) return; }
                 foreach (var g in lv.Guide) { if (M.Abs(g.P.Z - z) > rad + 14) continue; float ax = g.P.X - px, az = g.P.Z - z, need = rad + 8.2f; if (ax * ax + az * az < need * need) return; }
+                foreach (var o in lv.Obstacles) if (M.Abs(o.F.P.Z - z) < 30 && o.Blocks(new Vector3(px, o.F.P.Y, z), rad)) return;
                 float yaw = faceTrack ? (dx > 0 ? -110 : 110) * M.Deg + r.Range(-.4f, .4f) : r.Range(0, 6.28f); used.Add(new Vector3(px, rad, z)); _placed++;
                 if (M.Abs(dx) < 34) { if (!bodies.TryGetValue(m, out var b)) bodies[m] = b = Body(m, sc); if (b.X * sc > .35f) _solids.Add(new Solid { P = new Vector3(px, Height(dx, z, y) - sink, z), R = b.X * sc, H = b.Y * sc }); }
                 Chunk(z).Add(M.Abs(dx) > 30 ? ModelBank.Far(m) : m, new Vector3(px, Height(dx, z, y) - sink, z), M.AxisAngle(Vector3.UnitY, yaw), sc);
@@ -562,7 +563,19 @@ namespace BallGame.Core
             }
             if (th.Stars && !Is(Place.Cave)) NightLamps();
         }
-        void NightLamps() { var g0 = Props.Lamp(0); var g1 = Props.Lamp(1); for (float s = 10; s < lv.FinishS; s += 20) { var f = lv.At(s); bool free = true; foreach (var o in lv.Obstacles) if (M.Abs(o.S - s) < 3.5f) free = false; foreach (var (a, b) in lv.Gaps) if (s > a - 2 && s < b + 2) free = false; if (free) for (int q = -1; q <= 1; q += 2) Chunk(f.P.Z).Add((int)(s / 20) % 2 == 0 ? g0 : g1, f.At(q * (f.W + 1.0f), -.9f), Quaternion.Identity, .95f); } }
+        /// <summary>A pair of lamps every 20 steps. Where something is in the way they stand a little before or behind it.</summary>
+        void NightLamps()
+        {
+            bool Free(float s)
+            {
+                if (s < 6 || s > lv.FinishS - 2) return false; var f = lv.At(s); foreach (var (a, b) in lv.Gaps) if (s > a - 2 && s < b + 2) return false;
+                foreach (var o in lv.Obstacles) if (M.Abs(o.S - s) < 3.5f || o.Blocks(f.At(f.W + 1, 0), .3f) || o.Blocks(f.At(-f.W - 1, 0), .3f)) return false; return true;
+            }
+            var g0 = Props.Lamp(0); var g1 = Props.Lamp(1); int n = 0; for (float at = 10; at < lv.FinishS; at += 20, n++) foreach (float off in new[] { 0f, 3, -3, 6, -6 })
+            {
+                if (!Free(at + off)) continue; var f = lv.At(at + off); for (int q = -1; q <= 1; q += 2) Chunk(f.P.Z).Add(n % 2 == 0 ? g0 : g1, f.At(q * (f.W + 1.0f), -.9f), Quaternion.Identity, .95f); break;
+            }
+        }
 
         void OtherProps(Func<string, Func<MeshData>, MeshData> get, Placer place, float zEnd)
         {
@@ -596,7 +609,7 @@ namespace BallGame.Core
                         if (step % 2 == 0) place(B("pine" + step / 2 % 2), 2.6f, far, z, r.Range(1.9f, 3f)); break;
                 }
             }
-            if (w == 3) { var g0 = Props.Lamp(0); var g1 = Props.Lamp(1); for (float s = 10; s < lv.FinishS; s += 20) { var f = lv.At(s); for (int q = -1; q <= 1; q += 2) Chunk(f.P.Z).Add((int)(s / 20) % 2 == 0 ? g0 : g1, f.At(q * (f.W + 1.0f), -.9f), Quaternion.Identity, .95f); } }
+            if (w == 3) NightLamps();
         }
 
         /// <summary>The far background that travels with the camera, centred on the origin.</summary>

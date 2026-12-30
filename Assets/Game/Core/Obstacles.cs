@@ -52,6 +52,10 @@ namespace BallGame.Core
         public readonly float W;
         public float Phase, Period = 3f, Side = 1f;
         public Shape[] Shapes;
+        /// <summary>How much room it needs beside the track: to each side from the middle, and along the track. Scenery stays out of there.</summary>
+        public virtual (float Side, float Along) Room => (W + 1.6f, 3.5f);
+        /// <summary>True if something of this size at this place would stand in the way of the obstacle.</summary>
+        public bool Blocks(Vector3 p, float rad) { var d = p - F.P; var room = Room; return M.Abs(Vector3.Dot(d, F.R)) < room.Side + rad && M.Abs(Vector3.Dot(d, F.F)) < room.Along + rad; }
         /// <summary>Stands between two posts, which are solid.</summary>
         public virtual bool Posts => false;
         /// <summary>Memory that must be copied when the game state is copied.</summary>
@@ -182,6 +186,7 @@ namespace BallGame.Core
                 o.Add(new Part(Mesh, F.At(x, 0, Z(i)), Face(i), One * sc, i));
             }
         }
+        public override (float Side, float Along) Room => (Span + 2, System.Math.Max(3.5f, M.Abs(DeckZ) + DeckLen * .5f + .4f));
         protected virtual float DeckLen => 2.4f;
         protected virtual float DeckZ => 0f;
     }
