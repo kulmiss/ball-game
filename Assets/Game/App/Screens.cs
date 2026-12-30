@@ -24,7 +24,7 @@ namespace BallGame
         {
             _size = new Vector2Int(Screen.width, Screen.height); _safe = Screen.safeArea; _panel.scaleMode = PanelScaleMode.ConstantPixelSize; _panel.scale = Mathf.Max(0.5f, Mathf.Min(_safe.width / 390f, _safe.height / 700f));
         }
-        void Update() { if (_size.x == Screen.width && _size.y == Screen.height && _safe == Screen.safeArea) return; Fit(); _again?.Invoke(); }
+        void Update() { if (_size.x == Screen.width && _size.y == Screen.height && _safe == Screen.safeArea) return; Fit(); _g.ScreenChanged(); _again?.Invoke(); }
         public void Back() => _back?.Invoke();
         /// <summary>Draws the open screen again with what is true now.</summary>
         public void Again() => _again?.Invoke();

@@ -51,5 +51,15 @@ namespace BallGame.Tests
         [Test] public void SkipOpensAfter4Falls() { var p = New(); for (int i = 0; i < 3; i++) p.Fell(1); Assert.IsFalse(p.Skip(1)); p.Fell(1); Assert.IsTrue(p.CanSkip(1)); Assert.IsTrue(p.Skip(1)); Assert.AreEqual(2, p.Data.Unlocked); Assert.AreEqual(0, p.Data.Stars[1]); Assert.IsFalse(p.CanSkip(1)); }
         [Test] public void AShieldHelpsAfter3Falls() { var p = New(); p.Fell(1); p.Fell(1); Assert.IsFalse(p.NeedsShield(1)); p.Fell(1); Assert.IsTrue(p.NeedsShield(1)); p.Finish(LevelBuilder.Build(1), 1, 1, 1, false); Assert.IsFalse(p.NeedsShield(1)); }
         [Test] public void DamagedSaveIsRepaired() { var d = new SaveData { Coins = -5, Unlocked = 999, Stars = new[] { 9 }, Balls = null, Ball = "nothing", Trails = null, Trail = null, Lanterns = null, DailyIndex = -3, Swipe = 0 }; d.Fix(); Assert.AreEqual(0, d.Coins); Assert.AreEqual(100, d.Unlocked); Assert.AreEqual(101, d.Stars.Length); Assert.AreEqual("classic", d.Ball); Assert.AreEqual("none", d.Trail); Assert.AreEqual(1f, d.Swipe); Assert.That(d.DailyIndex, Is.InRange(0, 6)); }
+        /// <summary>Every price can be drawn with the letters of the game's font.</summary>
+        [TestCase("$1.99", "USD", 1.99, "$1.99")]
+        [TestCase("1,99\u00a0€", "EUR", 1.99, "1,99 €")]
+        [TestCase("KES\u00a01,300.00", "KES", 1300, "KES 1,300.00")]
+        [TestCase("₹\u00a089.00", "INR", 89, "INR 89")]
+        [TestCase("\u200f١٢٫٥٠ د.إ.\u200f", "AED", 12.5, "AED 12.50")]
+        [TestCase("₦3,200.00", "NGN", 3200, "NGN 3,200")]
+        [TestCase("", "USD", 2, "USD 2")]
+        [TestCase(null, null, 2, "")]
+        public void PricesUseLettersOfTheFont(string local, string iso, double price, string want) => Assert.AreEqual(want, Progress.PriceText(local, iso, (decimal)price));
     }
 }

@@ -52,7 +52,7 @@ namespace BallGame
         void Finish(bool ok) { var d = _done; _done = null; _asked = null; d?.Invoke(ok); }
 
         public bool Ready { get { if (!_ready && Time.realtimeSinceStartup - _tried > 15 && Application.internetReachability != NetworkReachability.NotReachable) Connect(); return _ready; } }
-        public string Price(string id) => _ready ? _shop.GetProductById(id)?.metadata.localizedPriceString : null;
+        public string Price(string id) { var m = _ready ? _shop.GetProductById(id)?.metadata : null; return m == null ? null : Progress.PriceText(m.localizedPriceString, m.isoCurrencyCode, m.localizedPrice); }
         public void Buy(string id, Action<bool> done)
         {
             if (_asked != null && Time.realtimeSinceStartup - _askedAt < 3) return;   // a second tap while Google's own window is still opening
