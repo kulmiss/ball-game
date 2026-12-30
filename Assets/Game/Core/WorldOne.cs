@@ -52,7 +52,13 @@ namespace BallGame.Core
         void SpringOver(int gap, float up, float drop, bool coins = true)
         {
             float w = width; Road(8); int s = S; float fly = (up + M.Sqrt(up * up + 2 * 26 * drop)) / 26; lv.Obstacles.Add(new Spring(s - 1.3f, lv.At(s - 1.3f), (gap + 3.8f) / fly, up)); Hop(gap, drop);
-            if (coins) CoinRow(s + 1, S, 0, 0, 6, up * up / 52 * .8f); width = Math.Min(w + .5f, 3.8f); Road(12); width = w; Go(4, 0, Flat, w, true);
+            if (coins)
+            {
+                // The coins hang exactly where the spring throws the ball: it leaves 2.7 before the edge, with its middle half a metre up.
+                var row = new List<Coin>(); float y0 = lv.At(s - 2.7f).P.Y + .5f; for (int i = 0; i < 6; i++) { float at = M.Lerp(s + 1, S, i / 5f), t = (at - s + 2.7f) * fly / (gap + 3.8f); var p = lv.At(at).At(0, .75f); p.Y = Math.Max(p.Y, y0 + up * t - 13 * t * t); row.Add(new Coin { P = p, S = at }); }
+                coinGroups.Add(row);
+            }
+            width = Math.Min(w + .5f, 3.8f); Road(12); width = w; Go(4, 0, Flat, w, true);
         }
         // These may ask for a place on a piece of track that comes after them, so they are put down when the whole track is there.
         readonly List<Action> _later = new List<Action>();
