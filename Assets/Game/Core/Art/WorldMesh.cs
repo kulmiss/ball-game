@@ -325,13 +325,13 @@ namespace BallGame.Core
             {
                 if (b.Style != 0) continue; for (int i = 6; i < b.Pts.Count - 4; i += 11)
                 {
-                    float s = b.S[i]; if (s < 42 || !Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f || !Beside(f.At(q * (f.W + .55f), 0), .35f)) continue; Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
+                    float s = b.S[i]; if (s < 42 || !Free(s, 9)) continue; n++; for (int q = -1; q <= 1; q += 2) { if ((q < 0 ? b.RailL[i] : b.RailR[i]) < .2f) continue; var f = b.Pts[i]; if (f.U.Y < .85f || !Beside(f.At(q * (f.W + .55f), 0), .35f)) continue; _poles.Add(f.At(q * (f.W + .55f), 0)); Chunk(f.P.Z).Add(flags[(n + (q > 0 ? 3 : 0)) % 6], f.At(q * (f.W + .55f), 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), 1); }
                 }
             }
             if (lv.Boss == BossKind.None) for (int k = 0; k < Gates; k++) for (float s = lv.FinishS * (.3f + k * .7f / Gates), e = s + 60; s < e; s += 4)
             {
                 if (!Free(s, 13)) continue; var f = lv.At(s); int roads = 0; foreach (var b in lv.Ribbons) if (s > b.S0 && s < b.S1) roads++; if (roads != 1 || f.W > 4.4f || M.Abs(f.F.Y) > .25f) continue; bool stands = true; for (float x = 5.2f; x < 8.5f; x++) stands &= Beside(f.At(x, 0), .3f) && Beside(f.At(-x, 0), .3f); if (!stands) continue;
-                Chunk(f.P.Z).Add(lv.World == 4 ? ModelBank.Get("icearch") : lv.World == 3 ? Props.LanternGate() : lv.World == 2 || Is(Place.Village) || Is(Place.Forest) || Is(Place.River) ? Props.Bunting(k * 3) : ModelBank.Get("arch"), f.P, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(f.F.X, f.F.Z)), 1); Arches.Add(f.P.Z); for (int q = -1; q <= 1; q += 2) { var p = f.At(q * 11, 0); _pens.Add(new Vector3(p.X, 2, p.Z)); } break;
+                Chunk(f.P.Z).Add(lv.World == 4 ? ModelBank.Get("icearch") : lv.World == 3 ? Props.LanternGate() : lv.World == 2 || Is(Place.Village) || Is(Place.Forest) || Is(Place.River) ? Props.Bunting(k * 3) : ModelBank.Get("arch"), f.P, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(f.F.X, f.F.Z)), 1); Arches.Add(f.P.Z); for (float x = 5; x < 9; x++) { _poles.Add(f.At(x, 0)); _poles.Add(f.At(-x, 0)); } for (int q = -1; q <= 1; q += 2) { var p = f.At(q * 11, 0); _pens.Add(new Vector3(p.X, 2, p.Z)); } break;
             }
             float zs = lv.Guide[0].P.Z, ze = lv.At(lv.FinishS).P.Z; int c = 0; bool night = lv.World == 3; float step = night ? 13 : lv.World == 4 ? 90 : 48;
             for (float z = zs + (night ? 20 : 55); z < ze + 120; z += step, c++)
@@ -361,6 +361,7 @@ namespace BallGame.Core
         public readonly List<float> Arches = new List<float>();
         public float HerdX(float z, float side) { float x = TrackX(z) + side; foreach (var a in Arches) x += (side < 0 ? -1 : 1) * 4.4f * M.Smooth(1.6f - M.Abs(z - a) / 9); return x; }
         /// <summary>The places of the animals: x, how much room they need, z.</summary>
+        readonly List<Vector3> _poles = new List<Vector3>();   // flags and the feet of arches
         readonly List<Vector3> _pens = new List<Vector3>();
         bool NoBeast(float x, float z, float room) { foreach (var u in _pens) { float dx = u.X - x, dz = u.Z - z, need = u.Y + room; if (dx * dx + dz * dz < need * need) return false; } return true; }
         /// <summary>The same for something tall that stands far below the track.</summary>
@@ -384,10 +385,10 @@ namespace BallGame.Core
                 // So far ahead that a narrow phone screen shows them whole.
                 bool big = q < 0; float half = big ? 3f : 2.1f, s = -1, best = -9; for (float t = 20; t <= 64; t += 2)
                 {
-                    var g = lv.At(t); if (M.Abs(g.F.Y) > .4f) continue; var d = g.At(q * (g.W + 2.5f), 0) - eye; if (!Beside(d + eye, 2.3f) || Blocked(d + eye, 1.6f)) continue; float deep = Vector3.Dot(d, ahead), room = .238f * deep - M.Abs(Vector3.Dot(d, right)) - half; if (room > best) { best = room; s = t; } if (room > 0) break;
+                    var g = lv.At(t); if (M.Abs(g.F.Y) > .4f) continue; var d = g.At(q * (g.W + 2.5f), 0) - eye; var spot = d + eye; if (!Beside(spot, 2.3f) || Blocked(spot, 1.6f) || _poles.Exists(o => (o - spot).Length() < 2.6f)) continue; float deep = Vector3.Dot(d, ahead), room = .238f * deep - M.Abs(Vector3.Dot(d, right)) - half; if (room > best) { best = room; s = t; } if (room > 0) break;
                 }
                 // Where even the best place is too narrow for a big animal, a second monkey waves, or nobody.
-                if (s < 0 || best < (big ? -.9f : -.4f)) continue; var f = lv.At(s); var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; if (big && best < 0 && k != Beast.Flamingo) k = Beast.Monkey; var at = f.At(q * (f.W + 2.5f), .1f); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
+                if (s < 0 || best < (big ? -.9f : -.4f)) continue; var f = lv.At(s); var k = big ? crowd[0] : Beast.Monkey; if (big && k == Beast.Monkey) k = Beast.Flamingo; if (big && best < 0 && k != Beast.Flamingo) k = Beast.Monkey; var at = f.At(q * (f.W + 2.5f), .1f); for (int i = -1; i <= 1; i++) _poles.Add(at + ahead * (i * 1.7f)); Chunk(f.P.Z).Add(perch, at, Quaternion.Identity, 1);
                 Animals.Add(new Critter { Kind = k, Habit = Habit.Cheer, Home = at, Yaw = (float)Math.Atan2(-f.R.X * q - f.F.X * 1.6f, -f.R.Z * q - f.F.Z * 1.6f), Scale = k == Beast.Monkey ? 1.7f : k == Beast.Gorilla ? 1.5f : k == Beast.Flamingo ? 1.4f : .9f, Phase = .3f + q * .2f, Started = 1 });
             }
         }
@@ -600,9 +601,12 @@ namespace BallGame.Core
                 if (s < 6 || s > lv.FinishS - 2) return false; var f = lv.At(s); foreach (var (a, b) in lv.Gaps) if (s > a - 2 && s < b + 2) return false;
                 foreach (var o in lv.Obstacles) if (M.Abs(o.S - s) < 3.5f) return false; return true;
             }
-            var g0 = Props.Lamp(0); var g1 = Props.Lamp(1); int n = 0; for (float at = 10; at < lv.FinishS; at += 20, n++) foreach (float off in new[] { 0f, 3, -3, 6, -6 })
+            bool Side(float s, int q) { var f = lv.At(s); var p = f.At(q * (f.W + 1), 0); return Beside(p, .7f) && !Blocked(p, .3f) && !_poles.Exists(o => (o - p).Length() < 2); }
+            var looks = new[] { Props.Lamp(0), Props.Lamp(1) }; int n = 0; for (float at = 10; at < lv.FinishS; at += 20, n++)
             {
-                if (!Free(at + off)) continue; var f = lv.At(at + off); bool any = false; for (int q = -1; q <= 1; q += 2) { var p = f.At(q * (f.W + 1.0f), 0); if (!Beside(p, .7f) || Blocked(p, .3f)) continue; any = true; Chunk(f.P.Z).Add(n % 2 == 0 ? g0 : g1, p - f.U * .9f, Quaternion.Identity, .95f); } if (any) break;
+                // The first place with room on both sides, or else on one.
+                float best = -1; int most = 0; foreach (float off in new[] { 0f, 3, -3, 6, -6 }) { if (most == 2 || !Free(at + off)) continue; int k = (Side(at + off, -1) ? 1 : 0) + (Side(at + off, 1) ? 1 : 0); if (k > most) { most = k; best = at + off; } }
+                if (most > 0) for (int q = -1; q <= 1; q += 2) if (Side(best, q)) { var f = lv.At(best); Chunk(f.P.Z).Add(looks[n % 2], f.At(q * (f.W + 1), -.9f), Quaternion.Identity, .95f); }
             }
         }
 
