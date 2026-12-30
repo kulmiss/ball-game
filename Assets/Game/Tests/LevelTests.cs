@@ -64,6 +64,14 @@ namespace BallGame.Tests
             }
             Assert.Greater(seen, 100);
         }
+        [Test] public void TheHerdRunsAgainOnEveryTry()
+        {
+            LoadModels(); LevelData lv = null; WorldMesh w = null; Critter c = null; for (int n = 1; n <= 20 && c == null; n++) { lv = LevelBuilder.Build(n); w = new WorldMesh(lv); c = w.Animals.Find(a => a.Habit == Habit.Herd); } Assert.IsNotNull(c, "no herd in the savanna"); var o = new List<Part>(); var s = new Sim(lv); float now = 0;
+            for (int go = 0; go < 3; go++)
+            {
+                s.Restart(); o.Clear(); Critters.Scene(s, w, now += 1, o); Assert.Less(c.Started, 0, "waits"); s.State = SimState.Rolling; s.Ball.P = c.Home - Vector3.UnitZ * 20; Critters.Scene(s, w, now += 1, o); Assert.Greater(c.Started, 0, "runs"); now += 30;
+            }
+        }
         /// <summary>Loose leaves are there twice, once for each side.</summary>
         static bool TwoSided(MeshData m, int i) { for (int j = i - 3; j <= i + 3; j += 6) if (j >= 0 && j < m.T.Count && m.T[j] == m.T[i] && m.T[j + 1] == m.T[i + 2] && m.T[j + 2] == m.T[i + 1]) return true; return false; }
         [Test] public void MeshesFaceOutwards()
