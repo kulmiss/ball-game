@@ -63,7 +63,7 @@ namespace BallGame.EditorTools
             foreach (var g in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Game/Resources/Audio" }))
             {
                 if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is AudioImporter a)) continue; bool tune = a.assetPath.EndsWith(".ogg"); var want = tune ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
-                var d = a.defaultSampleSettings; if (d.loadType == want) continue; d.loadType = want; d.compressionFormat = tune ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.ADPCM; if (tune) d.quality = 0.6f; a.defaultSampleSettings = d; a.SaveAndReimport();
+                var d = a.defaultSampleSettings; if (d.loadType == want && d.preloadAudioData != tune) continue; d.loadType = want; d.preloadAudioData = !tune; d.compressionFormat = tune ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.ADPCM; if (tune) d.quality = 0.6f; a.defaultSampleSettings = d; a.SaveAndReimport();
             }
         }
         static void Player()

@@ -14,7 +14,7 @@ namespace BallGame
             _fx = new AudioSource[8]; for (int i = 0; i < _fx.Length; i++) { _fx[i] = gameObject.AddComponent<AudioSource>(); _fx[i].playOnAwake = false; }
             _music = gameObject.AddComponent<AudioSource>(); _music.loop = true; _music.volume = 0; _roll = gameObject.AddComponent<AudioSource>(); _roll.loop = true; _roll.volume = 0;
         }
-        AudioClip Clip(string n) { if (!_clips.TryGetValue(n, out var c)) _clips[n] = c = Resources.Load<AudioClip>("Audio/" + n); return c; }
+        AudioClip Clip(string n) { if (!_clips.TryGetValue(n, out var c)) { _clips[n] = c = Resources.Load<AudioClip>("Audio/" + n); if (c != null && c.loadType != AudioClipLoadType.Streaming && c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData(); } return c; }   // without its data a sound would load when it is first heard, and that stops the picture
         /// <summary>Loads the short sounds one by one, so that none of them stops the picture when it is first heard.</summary>
         public System.Collections.IEnumerator Ready() { foreach (var n in new[] { "click", "coin", "hit", "bump", "land", "fall", "jump", "crack", "checkpoint", "power", "shield", "win", "lantern", "caught", "coins", "roll", "grow", "shrink", "smash", "fire", "zebra", "zebra2", "zebra3", "rhino", "elephant", "giraffe", "camel", "monkey", "gorilla", "flamingo" }) { Clip(n); yield return null; } }
         public void Play(string n, float vol = 1, float pitch = 1) { if (!Data.Sound) return; var c = Clip(n); if (c == null) return; var s = Free(); s.pitch = pitch; s.PlayOneShot(c, vol); }
