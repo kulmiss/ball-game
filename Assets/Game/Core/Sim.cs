@@ -489,7 +489,7 @@ namespace BallGame.Core
                 PowerGone[i] = true; PowersTaken++; Say(Ev.Power, c.P, (int)c.Kind);
                 if (c.Kind == PowerKind.Magnet) MagnetT = 8f; else if (c.Kind == PowerKind.Shield) Shield = true; else BoostT = 3f;
             }
-            if (Level.Lantern is Vector3 lp && !GotLantern && (lp - Ball.P).LengthSquared() < 1.6f) { GotLantern = true; Say(Ev.Lantern, lp); }
+            if (Level.Lantern is Vector3 lp && !GotLantern && (lp - Ball.P).Length() < 1.265f + Math.Max(0, Size - R)) { GotLantern = true; Say(Ev.Lantern, lp); }
         }
 
         void Timers()
