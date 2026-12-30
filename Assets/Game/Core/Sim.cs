@@ -60,7 +60,7 @@ namespace BallGame.Core
         /// <summary>Where the chasing boss is along the guide line.</summary>
         public float BossS; public bool BossOn;
         /// <summary>The middle of the boss on the track. BossS counts as if its nose were 1.6 before its middle; long ones stand further back, so that the ball is caught at the nose and not inside.</summary>
-        public float BossMid => BossS - (Level.Boss == BossKind.Rhino || Level.Boss == BossKind.Matatu ? 2.2f : .7f);
+        public float BossMid => BossS - (Level.Boss == BossKind.Matatu ? 2.2f : Level.Boss == BossKind.Rhino ? .95f : .7f);
         public readonly List<SimEvent> Events = new List<SimEvent>();
         public bool Quiet;              // no events, used when looking ahead
         public Lost Why;
@@ -489,7 +489,7 @@ namespace BallGame.Core
                 PowerGone[i] = true; PowersTaken++; Say(Ev.Power, c.P, (int)c.Kind);
                 if (c.Kind == PowerKind.Magnet) MagnetT = 8f; else if (c.Kind == PowerKind.Shield) Shield = true; else BoostT = 3f;
             }
-            if (Level.Lantern is Vector3 lp && !GotLantern && (lp - Ball.P).LengthSquared() < 1.6f) { GotLantern = true; Say(Ev.Lantern, lp); }
+            if (Level.Lantern is Vector3 lp && !GotLantern && (lp - Ball.P).Length() < 1.265f + Math.Max(0, Size - R)) { GotLantern = true; Say(Ev.Lantern, lp); }
         }
 
         void Timers()
