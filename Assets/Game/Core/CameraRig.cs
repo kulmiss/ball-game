@@ -7,17 +7,19 @@ namespace BallGame.Core
     public sealed class CameraRig
     {
         public Vector3 Pos, Look, UpDir = Vector3.UnitY; public float Fov = 58f, Shake;
-        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _far, _over, _above; bool _set;
+        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _far, _over, _above, _chase, _chase0, _jump, _jump0, _dipT; bool _set;
         public float Back = 6.1f, Up = 3.7f, Ahead = 6.2f;
 
         /// <summary>Starts again right behind the ball. With intro the camera first flies in from the front.</summary>
         /// <summary>True while the camera still flies in at the start.</summary>
         public bool Arriving => _intro < .93f;
-        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = _above = Shake = 0; }
+        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = _above = _chase = _chase0 = _jump = _jump0 = _dipT = Shake = 0; }
 
         /// <summary>How far to move towards something that itself went from a to b during this picture. Uneven pictures give the same path as even ones.</summary>
         static float Follow(float a, float b, float rate, float dt)
         { if (dt < 1e-5f) return 0; float lag = (b - a) / (rate * dt); return b - lag + (lag - a) * M.Exp(-rate * dt); }
+        /// <summary>Moves k to 1 or back to 0 with a soft start and a soft end.</summary>
+        static void Glide(ref float k, ref float first, bool on, float dt) { float e = 1 - M.Exp(-dt * 7f); first += ((on ? 1 : 0) - first) * e; k += (first - k) * e; }
         /// <summary>How steeply one must look down at the ball to see it over the boss behind it.</summary>
         static float BossAngle(LevelData level, float at, Vector3 ball)
         {
@@ -34,7 +36,7 @@ namespace BallGame.Core
             {
                 case Ev.Hit: Shake = M.Clamp(.5f + e.Amount * .06f, .6f, 1.5f); break;
                 case Ev.Bump: Shake = Math.Max(Shake, .4f); break;
-                case Ev.Land: if (e.Amount > 4) { _dip = Math.Min(1, e.Amount / 14); Shake = Math.Max(Shake, _dip * .5f); } break;
+                case Ev.Land: if (e.Amount > 4) { float hit = Math.Min(1, e.Amount / 14); Shake = Math.Max(Shake, hit * .5f); if (_dipT > .25f || hit > _dip * 1.5f) { _dip = hit; _dipT = 0; } } break;
                 case Ev.Crush: Shake = 1.1f; break;
                 case Ev.Fire: Shake = Math.Max(Shake, .6f); break;
                 case Ev.ShieldBreak: Shake = .8f; break;
@@ -56,12 +58,13 @@ namespace BallGame.Core
             _focus += ahead * Follow(Vector3.Dot(from, ahead), Vector3.Dot(to, ahead), 22f, dt) + right * Follow(Vector3.Dot(from, right), Vector3.Dot(to, right), s.State == SimState.Fell ? 24f : 10f, dt) + Vector3.UnitY * Follow(from.Y, to.Y, 7f + 5f * M.Smooth(M.Abs(to.Y) - 1.5f), dt);
             float speed = s.Ball.V.Length(), fast = M.Clamp01((speed - 8f) / 13f), fov = 55f + 15f * fast; if (s.BoostT > 0) fov += 7; if (s.State == SimState.Won) fov = 58;
             _far += (fast - _far) * (1 - M.Exp(-dt * 2.5f)); Fov += (fov - Fov) * (1 - M.Exp(-dt * 3.5f));
-            bool chase = s.BossOn, jump = s.State == SimState.Jumping; float back = Back + (chase ? 7.4f + (s.BossS - s.BossMid) : 0) + (jump ? 1.8f : 0) - fast * .5f, up = Up + (chase ? 4.8f + .5f * (s.BossS - s.BossMid) : 0) + (jump ? 1.6f : 0) - fast * .25f;
+            bool chase = s.BossOn; Glide(ref _chase, ref _chase0, chase, dt); Glide(ref _jump, ref _jump0, s.State == SimState.Jumping, dt);   // steps back smoothly for the boss and for the big jump
+            float back = Back + _chase * (7.4f + (s.BossS - s.BossMid)) + _jump * 1.8f - fast * .5f, up = Up + _chase * (4.8f + .5f * (s.BossS - s.BossMid)) + _jump * 1.6f - fast * .25f;
             float big = s.Size - Sim.R; back += big * (big > 0 ? 4.2f : 5.5f); up += big * (big > 0 ? 2.2f : 3.6f);   // steps back from a giant and close to a tiny ball
             var flat = M.Norm(new Vector3(_dir.X, 0, _dir.Z)); var side = Vector3.Cross(Vector3.UnitY, flat);
             // Lean into the turn and a little with the ball.
             float turn = dt > 1e-4f ? Vector3.Dot(_dir - before, side) / dt : 0, lean = s.State == SimState.Rolling ? M.Clamp(turn * .16f + Vector3.Dot(s.Ball.V, side) * .006f, -.10f, .10f) : 0; _lean += (lean - _lean) * (1 - M.Exp(-dt * 4f));
-            _dip *= M.Exp(-dt * 6f); float dip = _dip * M.Sin(Math.Min(1, (1 - _dip) * 2.2f) * M.PI) * .5f;
+            _dipT += dt; float dq = _dipT / .1f, dip = _dip * .42f * dq * dq * M.Exp(2 - 2 * dq);   // sinks and comes up again, without a sudden start
             Pos = _focus - _dir * back + Vector3.UnitY * (up - dip); Look = _focus + flat * (Ahead + 1.6f * _far) + Vector3.UnitY * (_dir.Y * Ahead + 0.7f - dip * .5f);
             // When the boss is close the view climbs, so that it never stands in front of the ball.
             float hidden = 0; if (chase) { float now = MathF.Atan2(Pos.Y - ball.Y, Math.Max(.1f, back)); hidden = Math.Max(0, Math.Min(BossAngle(s.Level, s.BossMid, ball) + .05f, 1.1f) - now); }

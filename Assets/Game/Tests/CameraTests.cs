@@ -9,6 +9,19 @@ namespace BallGame.Tests
         const float Frame = 1 / 60f;
 
         /// <summary>A late picture must not make the ball jump on the screen.</summary>
+        [Test] public void TheCameraNeverMakesASuddenStep()
+        {
+            foreach (int n in new[] { 1, 4, 14, 20, 45 })
+            {
+                var lv = LevelBuilder.Build(n); var s = new Sim(lv); var rig = new CameraRig(); var bot = new AutoPilot(s, LevelBuilder.Build(n)); Vector3 was = default, move = default; int won = 0;
+                for (int i = 0; i < 60 * 100 && won < 200 && s.State != SimState.Fell; i++)
+                {
+                    s.Events.Clear(); s.Step(bot.Next()); s.Step(bot.Next()); foreach (var e in s.Events) rig.On(e); rig.Shake = 0; rig.Update(s, s.Ball.P, 1 / 60f);
+                    var now = rig.Pos - was; if (i > 3) Assert.Less((now - move).Length(), .7f, "level " + n + " at " + s.Ball.S + " " + s.State); was = rig.Pos; move = now; if (s.State == SimState.Won) won++;
+                }
+                Assert.AreEqual(SimState.Won, s.State, "level " + n);
+            }
+        }
         [Test] public void AHiccupDoesNotMoveTheCameraOffItsPath()
         {
             var even = Run(false); var rough = Run(true); Assert.Less((even - rough).Length(), .02f);
