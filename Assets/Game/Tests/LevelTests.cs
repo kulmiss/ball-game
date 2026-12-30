@@ -68,6 +68,22 @@ namespace BallGame.Tests
         {
             for (int n = 1; n <= 100; n++) { var c = LevelBuilder.Build(n).Coins; for (int i = 0; i < c.Count; i++) for (int j = i + 1; j < c.Count; j++) Assert.Greater((c[i].P - c[j].P).Length(), .95f, "level " + n + " at " + c[i].S); }
         }
+        [Test] public void SmashedPiecesFlyTheSameWayWhateverElseIsDrawn()
+        {
+            var o = LevelBuilder.Build(3).Obstacles.Find(x => x.Kind == ObstacleKind.Hammer); o.Break(1, Vector3.UnitZ * 12); var alone = new List<Part>(); var after = new List<Part> { new Part(MeshId.Pot, Vector3.Zero, Quaternion.Identity, Vector3.One) };
+            o.Draw(1.5f, alone); o.Draw(1.5f, after); Assert.AreEqual(alone.Count + 1, after.Count); for (int i = 0; i < alone.Count; i++) Assert.Less((alone[i].P - after[i + 1].P).Length(), .001f);
+        }
+        [Test] public void WaitingAnimalsStartToJumpSoftly()
+        {
+            LoadModels(); var lv = LevelBuilder.Build(8); var w = new WorldMesh(lv); w.Animals.RemoveAll(c => c.Habit != Habit.Cheer || c.Started > 0); Assert.IsNotEmpty(w.Animals); var s = new Sim(lv); var bot = new AutoPilot(s, LevelBuilder.Build(8)); List<Part> a = new List<Part>(), b = new List<Part>(); float now = 0; int seen = 0, after = 0;
+            for (int i = 0; i < 6000 && after < 120; i++)
+            {
+                s.Step(bot.Next()); s.Step(bot.Next()); (a, b) = (b, a); b.Clear(); Critters.Scene(s, w, now += 1 / 60f, b); if (s.State == SimState.Jumping || s.State == SimState.Won) after++; else if (s.State != SimState.Rolling) continue;
+                if (after == 0) continue; var x = a.FindAll(p => p.Mesh == MeshId.Model); var y = b.FindAll(p => p.Mesh == MeshId.Model); if (x.Count != y.Count) continue;
+                for (int k = 0; k < x.Count; k++) if (x[k].Variant % 1000 == y[k].Variant % 1000) { seen++; Assert.Less((x[k].P - y[k].P).Length(), .8f, $"part {k} at picture {i}, {after} after: {x[k].Variant} {x[k].P} {y[k].P}"); }
+            }
+            Assert.Greater(seen, 100);
+        }
         [Test] public void AFallenBallBouncesOffACanyonWall()
         {
             LoadModels(); var lv = LevelBuilder.Build(9); var w = new WorldMesh(lv); var s = new Sim(lv) { Ground = w.LandAt, Water = w.WaterAt, PushOut = w.PushOut }; var r = new Rng(5); int falls = 0;

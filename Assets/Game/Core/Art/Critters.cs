@@ -13,6 +13,8 @@ namespace BallGame.Core
         public Beast Kind; public Habit Habit; public Vector3 Home; public float Yaw, Scale = 1, Phase, Side = 1;
         /// <summary>For a herd: when it started to run, or below zero while it waits.</summary>
         public float Started = -1;
+        /// <summary>When a waiting animal began to jump for joy.</summary>
+        public float JoyAt = -1;
     }
 
     /// <summary>Joints and movements of the animals.</summary>
@@ -69,7 +71,7 @@ namespace BallGame.Core
                     case 'k': x = -.10f + M.Sin(time * 1.4f) * .16f - eat * .35f; z = M.Sin(time * .9f + 1) * .14f; break;
                     case 'e': { float f = M.Sin(time * 2.2f) * .5f + .5f; y = b.Beat * (.15f + f * f * .55f); break; }
                     case 't': x = .12f + M.Clamp01(run - 1) * .9f; z = M.Sin(time * 3.1f) * .35f; break;
-                    case 'a': x = eat < 0 ? -2.5f + M.Sin(time * 5 + b.Beat) * .45f : M.Sin(time * 1.6f + b.Beat * 1.6f) * .18f - M.Sin(g) * b.Beat * stride; z = b.Beat * (eat < 0 ? .35f : .1f); break;
+                    case 'a': { float up = M.Smooth(-eat / .35f); x = M.Lerp(M.Sin(time * 1.6f + b.Beat * 1.6f) * .18f - M.Sin(g) * b.Beat * stride, -2.5f + M.Sin(time * 5 + b.Beat) * .45f, up); z = b.Beat * M.Lerp(.1f, .35f, up); break; }
                     case 'f': x = M.Sin(time * 9) * .35f; break;
                     case 'w': z = b.Beat * (.15f + M.Sin(g) * .75f); break;
                 }
@@ -116,7 +118,7 @@ namespace BallGame.Core
                 if (c.Habit == Habit.Drive)
                 {
                     // Cars on the streets below. They start again far ahead when they leave the picture.
-                    float z = ball.Z - 40 + M.Frac((c.Home.Z + c.Side * time * (7 + 5 * c.Phase) - ball.Z) / 170f) * 170f, x = w.TrackX(z) + c.Home.X; o.Add(new Part(MeshId.Matatu, new Vector3(x, w.GroundAt(x, z) + .15f, z), M.AxisAngle(Vector3.UnitY, c.Side > 0 ? 0 : M.PI), Vector3.One * c.Scale, (int)(c.Phase * 40) & 3)); continue;
+                    float z = ball.Z - 40 + M.Frac((c.Home.Z + c.Side * time * (7 + 5 * c.Phase) - ball.Z) / 170f) * 170f, edge = M.Smooth(Math.Min(z - ball.Z + 40, ball.Z + 130 - z) / 6), x = w.TrackX(z) + c.Home.X; o.Add(new Part(MeshId.Matatu, new Vector3(x, w.GroundAt(x, z) + .15f, z), M.AxisAngle(Vector3.UnitY, c.Side > 0 ? 0 : M.PI), Vector3.One * (c.Scale * edge), (int)(c.Phase * 40) & 3)); continue;
                 }
                 if (c.Habit == Habit.Leap)
                 {
@@ -134,8 +136,10 @@ namespace BallGame.Core
                 else if (c.Habit == Habit.Cheer)
                 {
                     // Waits and sways, then jumps for joy when the ball lands.
-                    bool hello = c.Started > 0, joy = hello || s.State == SimState.Won || s.State == SimState.Jumping; float beat = time * (joy ? 2.1f : .7f) + c.Phase; float hop = joy ? M.Abs(M.Sin(beat * M.PI)) * (hello ? .22f : .7f) * c.Scale : 0;
-                    Pose(c.Kind, c.Home + new Vector3(0, hop, 0), M.Then(M.AxisAngle(Vector3.UnitZ, M.Sin(beat * M.PI) * (joy ? .10f : .03f)), M.AxisAngle(Vector3.UnitY, c.Yaw)), c.Scale, t * (joy ? 2.4f : 1), beat, joy ? .55f : 0, joy ? -.35f : 0, M.Sin(t * .8f) * .35f, o);
+                    bool hello = c.Started > 0, joy = hello || s.State == SimState.Won || s.State == SimState.Jumping; if (!joy) c.JoyAt = -1; else if (c.JoyAt < 0 || c.JoyAt > time) c.JoyAt = time;
+                    // The first jump starts from the ground, and the arms go up smoothly.
+                    float since = joy && !hello ? time - c.JoyAt : 0, k = hello ? 1 : joy ? M.Smooth(since / .3f) : 0, beat = hello ? time * 2.1f + c.Phase : time * .7f + c.Phase, jump = hello ? beat : Math.Max(0, since - M.Frac(c.Phase) * .25f) * 2.1f; float hop = joy ? M.Abs(M.Sin(jump * M.PI)) * (hello ? .22f : .7f) * c.Scale : 0;
+                    Pose(c.Kind, c.Home + new Vector3(0, hop, 0), M.Then(M.AxisAngle(Vector3.UnitZ, M.Sin(beat * M.PI) * .03f * (1 - k) + M.Sin(jump * M.PI) * .10f * k), M.AxisAngle(Vector3.UnitY, c.Yaw)), c.Scale, hello ? t * 2.4f : t + since * 1.4f, hello ? beat : beat + since * 1.4f, .55f * k, -.35f * k, M.Sin(t * .8f) * .35f, o);
                 }
                 else if (c.Habit == Habit.Wander)
                 {
@@ -145,7 +149,7 @@ namespace BallGame.Core
                 else if (c.Habit == Habit.Herd)
                 {
                     if (c.Started < 0) { if (dz < 34 && s.State != SimState.Ready) c.Started = time + c.Phase * .5f; } if (c.Started > time + 5 || s.State == SimState.Ready) c.Started = -1;   // a new try: the herd waits again
-                    float run = c.Started >= 0 ? Math.Max(0, time - c.Started) : 0, z = c.Home.Z + run * 12.5f - 3 * (1 - M.Exp(-run)); if (z - ball.Z > 105 || z - ball.Z < -25) continue;
+                    float run = c.Started >= 0 ? Math.Max(0, time - c.Started) : 0, z = c.Home.Z + run * 12.5f - 3 * (1 - M.Exp(-run)); if (z - ball.Z > 105 || z - ball.Z < (s.State == SimState.Won ? -75 : -25)) continue;
                     float x0 = w.TrackX(z) + c.Home.X, x1 = w.TrackX(z + 1) + c.Home.X; var p = new Vector3(x0, w.GroundAt(x0, z), z); Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(x1 - x0, 1)), c.Scale, t, run * 2.3f + c.Phase, run > 0 ? 2 : 0, run > 0 ? 0 : .8f, 0, o);
                 }
                 else
