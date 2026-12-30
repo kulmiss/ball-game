@@ -89,5 +89,18 @@ namespace BallGame.Tests
                 if (i % 200 == 0) s.GhostT = 1.2f; var was = s.Ball.P; s.Step(bot.Next()); if (s.State == SimState.Rolling) Assert.Less((s.Ball.P - was - s.Ball.V * Sim.Dt).Length(), .45f, "at " + s.Ball.S);
             }
         }
+        /// <summary>A rolling log or a motorbike never becomes solid so close to the ball that there is no time to move aside.</summary>
+        [Test] public void NothingAppearsRightBeforeTheBall([Values(13, 68, 70, 71, 95)] int n, [Values(0, 1, 2, 3)] int seed)
+        {
+            var s = new Sim(LevelBuilder.Build(n)) { Time = seed * 1.3f }; var bot = new AutoPilot(s, LevelBuilder.Build(n)) { Noise = .2f * seed, React = seed * 6, Seed = (uint)(n * 9 + seed) }; var was = new System.Collections.Generic.HashSet<(int, int)>();
+            for (int i = 0; i < 120 * 60 && s.State != SimState.Won && s.State != SimState.Fell; i++)
+            {
+                s.Step(bot.Next()); for (int k = 0; k < s.Level.Obstacles.Count; k++)
+                {
+                    var o = s.Level.Obstacles[k]; if (o.Kind != ObstacleKind.Boda && o.Kind != ObstacleKind.Log) continue;
+                    for (int j = 0; j < o.Shapes.Length; j++) { if (!o.Shapes[j].On || !o.Shapes[j].HasPrev) was.Remove((k, j)); else if (was.Add((k, j))) Assert.Greater((o.Shapes[j].P - s.Ball.P).Length(), 8, o.Kind + " at " + s.Ball.S); }
+                }
+            }
+        }
     }
 }
