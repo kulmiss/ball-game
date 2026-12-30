@@ -92,13 +92,13 @@ namespace BallGame.Core
                 o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, time * .35f), q), size, f)); o.Add(new Part(MeshId.MagicGate, p + g.U * (.12f * M.Sin(time * 2.6f)), q, size, f + 4)); o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, -time * 1.7f), q), size * (1 + .05f * M.Sin(time * 4)), f + 8));
             }
             var v = s.Ball.V; int n = o.Count;
-            if (s.Form == Form.Balloon && s.State != SimState.Fell) { var r = s.Level.At(s.Ball.S); float lean = M.Clamp(Vector3.Dot(v, r.R) * .05f, -.4f, .4f), open = M.Clamp01((s.Size - Sim.R) / .3f); if (open > .02f) o.Add(new Part(MeshId.Basket, s.Ball.P, M.Then(M.AxisAngle(Vector3.UnitZ, lean), r.Rot), Vector3.One * (s.Size * open))); }
+            if ((s.Form == Form.Balloon || (s.Before == Form.Balloon && s.Form != Form.Giant)) && s.State != SimState.Fell) { var r = s.Level.At(s.Ball.S); float lean = M.Clamp(Vector3.Dot(v, r.R) * .05f, -.4f, .4f), open = M.Clamp01((s.Size - Sim.R) / .3f); if (open > .02f) o.Add(new Part(MeshId.Basket, s.Ball.P, M.Then(M.AxisAngle(Vector3.UnitZ, lean), r.Rot), Vector3.One * (s.Size * open))); }
             Keep(n, o);
         }
         /// <summary>Everything that moves in the scene: obstacles, boss and animals. time keeps going while the game waits.</summary>
         public static void Scene(Sim s, WorldMesh w, float time, List<Part> o)
         {
-            foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - 25 && b.S < s.Ball.S + 130) b.Draw(s.Time, o);
+            foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - (b.Kind == ObstacleKind.Pots ? 60 : 25) && b.S < s.Ball.S + 130) b.Draw(s.Time, o);
             Magic(s, time, o);
             int first = o.Count; s.BossParts(o); Keep(first, o); _eye = s.Ball.P;
             if (!ModelBank.Loaded) return;
@@ -127,7 +127,7 @@ namespace BallGame.Core
                     Pose(c.Kind, at, M.Then(M.AxisAngle(Vector3.UnitX, -(1 - 2 * u) * 1.0f), M.AxisAngle(Vector3.UnitY, dir > 0 ? 0 : M.PI)), c.Scale, time, 0, 0, 0, 0, o); continue;
                 }
                 if (c.Habit == Habit.Cheer && (dz > 72 * Reach || (HideGreeters && c.Started > 0))) continue;
-                if (c.Habit != Habit.Herd && (dz < -30 || dz > 105 * Reach)) continue; float t = time + c.Phase * 7;
+                if (c.Habit != Habit.Herd && (dz < (s.State == SimState.Won ? -75 : c.Habit == Habit.Fly ? -65 : -30) || dz > 105 * Reach)) continue; float t = time + c.Phase * 7;
                 if (c.Habit == Habit.Graze)
                 {
                     float cyc = M.Frac(t / 11f), eat = M.Smooth(cyc * 6) * (1 - M.Smooth((cyc - .55f) * 6)); var d = ball - c.Home; float want = (float)Math.Atan2(d.X, d.Z) - c.Yaw; want = (float)Math.Atan2(M.Sin(want), M.Cos(want));
