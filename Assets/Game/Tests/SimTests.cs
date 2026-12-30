@@ -81,6 +81,15 @@ namespace BallGame.Tests
             Assert.AreEqual(SimState.Won, s.State, $"stopped at {s.Ball.S:0} of {s.Level.FinishS}"); Assert.GreaterOrEqual(s.CoinsTaken, s.Level.Coins.Count * 0.5f);
         }
         /// <summary>The ball never jumps to another place in one moment, also not when its protection ends inside something.</summary>
+        [Test] public void AHiddenPathNeverThrowsTheBall()
+        {
+            var lv = LevelBuilder.Build(7); lv.Obstacles.Clear(); var path = lv.Ribbons.Find(b => b.Style == 3); Assert.IsNotNull(path); var mid = lv.At(lv.LanternS); float side = Vector3.Dot(lv.Lantern.Value - mid.P, mid.R) < 0 ? -1 : 1; var s = new Sim(lv);
+            foreach (float speed in new[] { 6f, 18f }) for (float off = -.4f; off < 1.5f; off += .05f) for (float at = path.S0 + 13; at < path.S1 - 4; at += 4)
+            {
+                s.Restart(); var f = lv.At(at); s.State = SimState.Rolling; s.Ball.P = f.At(side * (f.W - off), .5f); s.Ball.S = at; s.Ball.V = f.F * speed; var was = s.Ball.P;
+                for (int i = 0; i < 400 && s.Ball.S < path.S1 && s.State == SimState.Rolling; i++) { s.Step(Vector2.Zero); Assert.Less(s.Ball.P.Y - was.Y, .2f, "speed " + speed + " from the edge " + off + " at " + at); was = s.Ball.P; }
+            }
+        }
         [Test] public void TheBallNeverJumpsInOneMoment([Values(71, 77, 90, 94, 95)] int n, [Values(0, 1, 2)] int seed)
         {
             var s = new Sim(LevelBuilder.Build(n)); var bot = new AutoPilot(s, LevelBuilder.Build(n)) { Noise = .3f * seed, React = seed * 6, Seed = (uint)(n * 9 + seed) };

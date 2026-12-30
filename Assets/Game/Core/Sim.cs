@@ -330,7 +330,8 @@ namespace BallGame.Core
                 if (!past && ax <= f.W)
                 {
                     float gap = h - Size;
-                    if (gap <= 0) Resolve(f.U, -gap, Feel.Bounce, true);
+                    // A ball that gets in between two roads is lifted out softly, not in one moment. A ball that lands is never deeper in the road than it fell in this step.
+                    if (gap <= 0) Resolve(f.U, Math.Min(-gap, Math.Max(0, -Vector3.Dot(Ball.V, f.U)) * Dt + .05f), Feel.Bounce, true);
                     else if (was && gap < 0.14f && b.Style == 0 && Vector3.Dot(Ball.V, f.U) < 2.5f)
                     { Ball.P -= f.U * gap; Ball.V -= f.U * Vector3.Dot(Ball.V, f.U); Ball.Grounded = true; _ground = f.U; }   // hug the track over small crests
                 }
