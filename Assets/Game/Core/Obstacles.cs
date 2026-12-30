@@ -643,7 +643,7 @@ namespace BallGame.Core
                 if (j == i) continue; var o = Get(j, 1); var d = p - o; float l = d.LengthSquared(); if (l > 4 * Rad * Rad || l < 1e-6f) continue; l = M.Sqrt(l); d /= l; float over = (2 * Rad - l) * .5f; p += d * over; Put(j, 1, o - d * over);
                 var u = Get(j, 4); float w = Vector3.Dot(v - u, d); if (w < 0) { v -= d * (w * .65f); Put(j, 4, u + d * (w * .65f)); if (w < -.5f) St[j * K + 12] = 0; } if (over > .01f) St[j * K + 12] = System.Math.Min(St[j * K + 12], Still * .5f);
             }
-            var om = Vector3.Cross(on ? n : Vector3.UnitY, v) / Rad; float turn = om.Length(); if (turn > .01f) Turned(i, Quaternion.Normalize(M.AxisAngle(om / turn, turn * dt) * Turned(i)));
+            var om = Vector3.Cross(on ? n : Vector3.UnitY, v) / Rad; float turn = om.Length(); if (turn > .01f) Turned(i, Quaternion.Normalize(M.AxisAngle(om / turn, System.Math.Min(turn, 20) * dt) * Turned(i)));   // faster than this only flickers
             St[i * K + 12] = (on && v.LengthSquared() < .12f) || p.Y < F.P.Y - 60 ? St[i * K + 12] + dt : 0; Put(i, 1, p); Put(i, 4, v);
         }
         public override void Parts(float t, List<Part> o) { for (int i = 0; i < Shapes.Length; i++) { bool loose = St[i * K] > 0; o.Add(new Part(MeshId.Pot, loose ? Get(i, 1) : _home[i], loose ? Turned(i) : F.Rot, One, i % 3)); } }
