@@ -638,10 +638,11 @@ namespace BallGame.Core
         static MeshData PaintedSky(Theme t, int world)
         {
             var m = new MeshData(); var up = Vector3.UnitY; Vector3 Dir(float az, float el) => new Vector3(M.Cos(el) * M.Sin(az), M.Sin(el), M.Cos(el) * M.Cos(az)); var sun = world == 3 ? Dir(20 * M.Deg, 17 * M.Deg) : Dir(-21 * M.Deg, t.SkySun * M.Deg); int halo = world == 3 ? 0x8A5AD0 : t.Stars ? 0x6A7CD0 : (t.Cast != 0xFFFFFF) ? Col.Mix(t.Sun, t.SkyLow, .35f) : 0xFFF4D6; float shine = t.Rain ? .25f : 1; int Tn(int c) => Col.Mix(Col.Times(c, t.Cast), t.Fog, t.Haze);
+            // Under the horizon the sky has the colour in which the land ends, or a gap would show behind a high track.
             const int NA = 48, NE = 22; for (int i = 0; i <= NE; i++) for (int s = 0; s <= NA; s++)
             {
-                float k = i / (float)NE, el = M.Lerp(-14, 90, k * k * .7f + k * .3f) * M.Deg; var d = Dir(s * 2 * M.PI / NA, el); float h = M.Clamp01(el / (46 * M.Deg)); int c = h < .2f ? Col.Mix(t.SkyLow, t.SkyMid, M.Smooth(h / .2f)) : Col.Mix(t.SkyMid, t.SkyTop, M.Smooth((h - .2f) / .8f));
-                float g = Math.Max(0, Vector3.Dot(d, sun)); c = Col.Mix(c, halo, ((float)Math.Pow(g, 14) * .4f + (float)Math.Pow(g, 80) * .5f) * shine); int v = m.Raw(d * 420, -d, c, Vector2.Zero); if (i < NE && s < NA) m.T.AddRange(new[] { v, v + NA + 1, v + NA + 2, v, v + NA + 2, v + 1 });
+                float k = i / (float)NE, el = (i == 0 ? -65 : M.Lerp(-14, 90, k * k * .7f + k * .3f)) * M.Deg, under = M.Smooth(-el / (5 * M.Deg)); var d = Dir(s * 2 * M.PI / NA, el); float h = M.Clamp01(el / (46 * M.Deg)); int c = h < .2f ? Col.Mix(t.SkyLow, t.SkyMid, M.Smooth(h / .2f)) : Col.Mix(t.SkyMid, t.SkyTop, M.Smooth((h - .2f) / .8f));
+                float g = Math.Max(0, Vector3.Dot(d, sun)); c = Col.Mix(c, halo, ((float)Math.Pow(g, 14) * .4f + (float)Math.Pow(g, 80) * .5f) * shine); c = Col.Mix(c, t.Fog, under); int v = m.Raw(d * 420, -d, c, Vector2.Zero); if (i < NE && s < NA) m.T.AddRange(new[] { v, v + NA + 1, v + NA + 2, v, v + NA + 2, v + 1 });
             }
             if (!t.Rain) { var r = M.Norm(Vector3.Cross(up, sun)); var u = Vector3.Cross(sun, r); int o = m.Raw(sun * 400, -sun, 0xFFFFF2, Vector2.Zero); for (int i = 0; i <= 28; i++) { float a = i * 2 * M.PI / 28; m.Raw(sun * 400 + (r * M.Cos(a) + u * M.Sin(a)) * (world == 3 ? 24 : t.SkySun < 10 ? 30 : 19), -sun, t.SkySun < 10 ? 0xFFD98A : 0xFFF6C8, Vector2.Zero); if (i > 0) m.T.AddRange(new[] { o, o + i + 1, o + i }); } }
             // Rows of hills, each one paler than the row in front of it.
