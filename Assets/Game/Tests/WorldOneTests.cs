@@ -26,6 +26,15 @@ namespace BallGame.Tests
         [Test] public void AllGoalsAreUsed() { foreach (Goal g in System.Enum.GetValues(typeof(Goal))) { bool any = false; for (int n = 1; n <= 20; n++) any |= LevelBuilder.Build(n).Goal == g; Assert.IsTrue(any, g.ToString()); } }
         [Test] public void TheClockRunsOut() { var s = New(5); Assert.AreEqual(Goal.Clock, s.Level.Goal); Still(s, s.Level.TimeLimit + 1); Assert.AreEqual(SimState.TimeUp, s.State); Assert.AreEqual(Lost.Time, s.Why); Assert.AreEqual(0, s.Stars); }
         [Test] public void TheRivalWinsWhenTheBallStops() { var s = New(10); Assert.AreEqual(Goal.Rival, s.Level.Goal); Still(s, 60); Assert.AreEqual(Lost.Rival, s.Why); Assert.AreEqual(SimState.TimeUp, s.State); }
+        [Test] public void NobodyIsAskedToGoOnWithoutAChance()
+        {
+            int seen = 0; for (int n = 1; n <= LevelBuilder.LevelCount; n++)
+            {
+                var lv = LevelBuilder.Build(n); if (lv.Goal != Goal.Coins) continue; seen++; var s = new Sim(lv); Assert.That(s.CanContinue, "at the start of " + n);
+                s.LastCheckpoint = lv.Checkpoints.Count - 1; Assert.That(s.CanContinue, Is.False, "no coins at the last checkpoint of " + n); s.CoinsTaken = lv.Need; Assert.That(s.CanContinue, "enough coins in " + n);
+            }
+            Assert.That(seen, Is.GreaterThan(0));
+        }
         [Test] public void TooFewCoinsDoNotWin()
         {
             var s = New(6); Assert.AreEqual(Goal.Coins, s.Level.Goal); Assert.Less(s.Level.Need, s.Level.Coins.Count);
