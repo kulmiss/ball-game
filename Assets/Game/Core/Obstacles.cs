@@ -550,7 +550,7 @@ namespace BallGame.Core
         float C(float t, int i) => M.Frac(t / Period + Phase + (i & 1) * .5f);
         public override void Step(float t, float dt, in Ball b)
         {
-            for (int i = 0; i < Shapes.Length; i++) { float c = C(t, i); bool on = c > Up - .06f && c < Stay; Shapes[i].On = on; if (!on) Shapes[i].HasPrev = false; else Shapes[i].Set(F.At(_x[i], 1.2f, _z[i]), M.Then(Stand, F.Rot)); }
+            for (int i = 0; i < Shapes.Length; i++) { float c = C(t, i); bool on = c > Up - .06f && c < Stay; Shapes[i].On = on; Shapes[i].R = .62f * M.Clamp01((c - Up + .06f) / .06f);   /* it grows with the water, so a ball on top of it is pushed away and not moved at once */ if (!on) Shapes[i].HasPrev = false; else Shapes[i].Set(F.At(_x[i], 1.2f, _z[i]), M.Then(Stand, F.Rot)); }
         }
         public override void Parts(float t, List<Part> o)
         {

@@ -308,6 +308,11 @@ namespace BallGame.Core
             if (ground && n.Y > 0.6f) { Ball.Grounded = true; _ground = n; }
         }
 
+        /// <summary>
+        /// A ball is never deeper in the track than it moved in this step. If it is, it got squeezed in between two roads or came at the end of a rail:
+        /// then it is moved out softly, not in one moment.
+        /// </summary>
+        float Soft(Vector3 n, float depth) => Math.Min(depth, Math.Max(0, -Vector3.Dot(Ball.V, n)) * Dt + .05f);
         void TrackContacts(bool was)
         {
             var rb = Level.Ribbons;
@@ -330,8 +335,7 @@ namespace BallGame.Core
                 if (!past && ax <= f.W)
                 {
                     float gap = h - Size;
-                    // A ball that gets in between two roads is lifted out softly, not in one moment. A ball that lands is never deeper in the road than it fell in this step.
-                    if (gap <= 0) Resolve(f.U, Math.Min(-gap, Math.Max(0, -Vector3.Dot(Ball.V, f.U)) * Dt + .05f), Feel.Bounce, true);
+                    if (gap <= 0) Resolve(f.U, Soft(f.U, -gap), Feel.Bounce, true);
                     else if (was && gap < 0.14f && b.Style == 0 && Vector3.Dot(Ball.V, f.U) < 2.5f)
                     { Ball.P -= f.U * gap; Ball.V -= f.U * Vector3.Dot(Ball.V, f.U); Ball.Grounded = true; _ground = f.U; }   // hug the track over small crests
                 }
@@ -339,13 +343,13 @@ namespace BallGame.Core
                 {
                     // Rolling over an edge or an end of the track. The side of the track is solid too.
                     var q = f.P + f.R * M.Clamp(x, -f.W, f.W) + f.U * M.Clamp(h, -.7f, 0); var e = Ball.P - q; float dist = e.Length();
-                    if (dist < Size && dist > 1e-4f) Resolve(e / dist, Size - dist, 0, true);
+                    if (dist < Size && dist > 1e-4f) Resolve(e / dist, Soft(e / dist, Size - dist), 0, true);
                 }
                 if (!past && rail > 0.05f)
                 {
                     const float thick = 0.35f; float qx = M.Clamp(ax, f.W, f.W + thick), qy = M.Clamp(h, 0, rail);
                     float dx = ax - qx, dy = h - qy, d2 = dx * dx + dy * dy;
-                    if (d2 < Size * Size && d2 > 1e-6f) { float dd = M.Sqrt(d2); var nn = f.R * (sx * dx / dd) + f.U * (dy / dd); Resolve(nn, Size - dd, 0.15f, dy > 0.3f); }
+                    if (d2 < Size * Size && d2 > 1e-6f) { float dd = M.Sqrt(d2); var nn = f.R * (sx * dx / dd) + f.U * (dy / dd); Resolve(nn, Soft(nn, Size - dd), 0.15f, dy > 0.3f); }
                 }
             }
         }
