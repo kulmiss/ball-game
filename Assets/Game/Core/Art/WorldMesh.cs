@@ -354,6 +354,11 @@ namespace BallGame.Core
                 for (int i = 0; i < 5; i++) { var g = lv.Pads[i].F; Chunk(g.P.Z).Add(flags[(i * 2 + (q > 0 ? 1 : 0)) % 6], g.At(q * 5.2f, 0, 0), M.AxisAngle(Vector3.UnitY, q > 0 ? .5f : M.PI - .5f), .5f); } // low, so that they never hide the ball from the winning camera
             }
         }
+        /// <summary>How high birds circle: far above the land, and also above every hill of the track nearby.</summary>
+        float SkyAt(float z) { float y = GroundAt(TrackX(z), z) + 21; foreach (var g in lv.Guide) if (M.Abs(g.P.Z - z) < 34) y = Math.Max(y, g.P.Y + 10); return y; }
+        /// <summary>The places of the animals: x, how much room they need, z.</summary>
+        readonly List<Vector3> _pens = new List<Vector3>();
+        bool NoBeast(float x, float z, float room) { foreach (var u in _pens) { float dx = u.X - x, dz = u.Z - z, need = u.Y + room; if (dx * dx + dz * dz < need * need) return false; } return true; }
         /// <summary>The same for something tall that stands far below the track.</summary>
         bool Apart(Vector3 p, float room) { foreach (var b in lv.Ribbons) foreach (var g in b.Pts) { float x = g.P.X - p.X, z = g.P.Z - p.Z, need = g.W + room; if (M.Abs(z) < need && x * x + z * z < need * need) return false; } return true; }
         /// <summary>True if this place keeps a distance from every road. Where the track splits, the place beside one road can be in the middle of the other.</summary>
@@ -441,12 +446,16 @@ namespace BallGame.Core
             float Reach(MeshData m) { if (reach.TryGetValue(m, out var a)) return a; foreach (var v in m.V) a = Math.Max(a, v.X * v.X + v.Z * v.Z); return reach[m] = M.Sqrt(a); }
             void Place(MeshData m, float rad, float dx, float z, float sc, bool faceTrack = false, float sink = .15f)
             {
-                Along(z, out var y, out var x); float px = x + dx; if (Rich && HasRiver && M.Abs(dx - River(z)) < rad + Wide + 2.3f) return; if (M.Abs(dx) < rad + 13 && InCave(z)) return; if (Rocky && M.Abs(dx) > 17 && M.Abs(dx) < 29) return;
+                Along(z, out var y, out var x);
+                // Animals are placed first and need their room. Nobody walks through a house: it stands further out then.
+                bool beast = m.V.Count == 0; float wide = beast ? rad : Math.Max(rad, Reach(m) * sc * .8f); for (int i = 0; i < 4 && !beast && !NoBeast(x + dx, z, wide); i++) dx += dx > 0 ? 3 : -3;
+                float px = x + dx; if (Rich && HasRiver && M.Abs(dx - River(z)) < rad + Wide + 2.3f) return; if (M.Abs(dx) < rad + 13 && InCave(z)) return; if (Rocky && M.Abs(dx) > 17 && M.Abs(dx) < 29) return;
                 for (int i = Math.Max(0, used.Count - 14); i < used.Count; i++) { var u = used[i]; float ddx = u.X - px, ddz = u.Z - z; if (ddx * ddx + ddz * ddz < (u.Y + rad) * (u.Y + rad) * .7f) return; }
+                if (!NoBeast(px, z, wide)) return;
                 foreach (var g in lv.Guide) { if (M.Abs(g.P.Z - z) > rad + 14) continue; float ax = g.P.X - px, az = g.P.Z - z, need = rad + 8.2f; if (ax * ax + az * az < need * need) return; }
                 if (lv.Forks.Count > 0 && !Apart(new Vector3(px, 0, z), Math.Max(rad * 1.2f + 1.5f, Reach(m) * sc + .3f))) return;
                 foreach (var o in lv.Obstacles) if (M.Abs(o.F.P.Z - z) < 30 && o.Blocks(new Vector3(px, o.F.P.Y, z), rad)) return;
-                float yaw = faceTrack ? (dx > 0 ? -110 : 110) * M.Deg + r.Range(-.4f, .4f) : r.Range(0, 6.28f); used.Add(new Vector3(px, rad, z)); _placed++;
+                float yaw = faceTrack ? (dx > 0 ? -110 : 110) * M.Deg + r.Range(-.4f, .4f) : r.Range(0, 6.28f); (beast ? _pens : used).Add(new Vector3(px, rad, z)); _placed++;
                 if (M.Abs(dx) < 34) { if (!bodies.TryGetValue(m, out var b)) bodies[m] = b = Body(m, sc); if (b.X * sc > .35f) _solids.Add(new Solid { P = new Vector3(px, Height(dx, z, y) - sink, z), R = b.X * sc, H = b.Y * sc }); }
                 Chunk(z).Add(M.Abs(dx) > 30 ? ModelBank.Far(m) : m, new Vector3(px, Height(dx, z, y) - sink, z), M.AxisAngle(Vector3.UnitY, yaw), sc);
             }
@@ -518,7 +527,7 @@ namespace BallGame.Core
             }
             // One herd that runs beside the ball, and a few birds in the sky.
             { float z = lv.Guide[lv.Guide.Count / 4].P.Z; int q = r.Range(0, 2) * 2 - 1; for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Zebra, Habit = Habit.Herd, Home = new Vector3(q * (6.1f + (i & 1) * 1.7f), 0, z + 22 + i * 2.3f), Phase = i * .23f, Scale = 1.1f - i * .04f }); }
-            for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 21, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
+            for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, SkyAt(z), z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
             for (float z = z0; z < zEnd; z += 3.1f, step++)
             {
                 side = -side; int v = r.Range(0, 100); float near = side * r.Range(9.5f, 17f), mid = side * r.Range(15f, 30f), far = side * r.Range(30f, 62f);
@@ -535,17 +544,17 @@ namespace BallGame.Core
             int side = 1, step = 0; float z0 = lv.Guide[0].P.Z - 10; MeshData B(string n) => ModelBank.Get(n); bool calm = !th.Rain && !th.Stars; var hut = get("hut", Props.Hut);
             void Animal(Beast k, Habit h, float rad, float dx, float z, float sc)
             { int before = _placed; place(new MeshData(), rad, dx, z, sc); if (_placed == before) return; float x = TrackX(z) + dx; Animals.Add(new Critter { Kind = k, Habit = h, Home = new Vector3(x, GroundAt(x, z), z), Yaw = (dx > 0 ? -1 : 1) * r.Range(.6f, 2.3f), Scale = sc, Phase = r.Range(0f, 1f), Side = r.Range(0, 2) * 2 - 1 }); }
-            if (calm && !Is(Place.Cave)) for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 21, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
+            if (calm && !Is(Place.Cave)) for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, SkyAt(z), z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
             switch (lv.Place)
             {
                 case Place.River:
                     // Birds that stand in the shallow water, islands with palms, stones and lily pads.
-                    for (float z = z0 + 20; z < zEnd - 40; z += 13, side = -side) { float x = TrackX(z) + side * r.Range(9f, 14f); for (int i = 0; i < 3; i++) Animals.Add(new Critter { Kind = Beast.Flamingo, Habit = Habit.Graze, Home = new Vector3(x + i * 1.3f * side, GroundAt(TrackX(z), z) + 1.0f, z + i * 1.1f), Yaw = r.Range(0f, 6f), Scale = 1.5f, Phase = r.Range(0f, 1f), Side = 1 }); }
+                    for (float z = z0 + 20; z < zEnd - 40; z += 13, side = -side) { float x = TrackX(z) + side * r.Range(9f, 14f); for (int i = 0; i < 3; i++) Animals.Add(new Critter { Kind = Beast.Flamingo, Habit = Habit.Graze, Home = new Vector3(x + i * 1.3f * side, GroundAt(TrackX(z), z) + 1.0f, z + i * 1.1f), Yaw = r.Range(0f, 6f), Scale = 1.5f, Phase = r.Range(0f, 1f), Side = 1 }); _pens.Add(new Vector3(x + 1.3f * side, 1.9f, z + 1.1f)); }
                     var lily = get("lily", () => { var m = new MeshData(); for (int i = 0; i < 5; i++) { m.Push().Move(M.Cos(i * 1.3f) * 1.3f, 0, M.Sin(i * 1.3f) * 1.3f).Cyl(.75f - i * .08f, .7f - i * .08f, .06f, i % 2 == 0 ? 0x4FA84A : 0x3C8F4E, 9); if (i % 2 == 0) m.Move(0, .08f, 0).Cyl(.08f, .3f, .22f, 0xFF8AC0, 7).Move(0, .1f, 0).Ball(.12f, 0xFFE27A, 6); m.Pop(); } return m; });
                     for (float z = z0; z < zEnd; z += 5.5f, side = -side, step++)
                     {
                         float x = TrackX(z) + side * r.Range(7f, 17f), y = GroundAt(TrackX(z), z); Along(z, out var gy, out _); if (step % 2 == 0) Chunk(z).Add(lily, new Vector3(x, gy + Water + .03f, z), M.AxisAngle(Vector3.UnitY, r.Range(0f, 6f)), r.Range(.8f, 1.3f));
-                        if (step % 5 == 1) { var at = new Vector3(TrackX(z) + side * r.Range(15f, 20f), gy + Water - .25f, z); var turn = M.AxisAngle(Vector3.UnitY, r.Range(0f, 6f)); if (Apart(at, 5)) Chunk(z).Add(get("isl" + step % 3, () => Props.IslandOf(step % 3)), at, turn, .75f); } if (step % 5 == 3) Chunk(z).Add(B("rock" + step % 3), new Vector3(x, gy + Water - .5f, z + 2), M.AxisAngle(Vector3.UnitY, step), r.Range(1.2f, 2.2f));
+                        if (step % 5 == 1) { var at = new Vector3(TrackX(z) + side * r.Range(15f, 20f), gy + Water - .25f, z); var turn = M.AxisAngle(Vector3.UnitY, r.Range(0f, 6f)); if (Apart(at, 5) && NoBeast(at.X, z, 3.8f)) Chunk(z).Add(get("isl" + step % 3, () => Props.IslandOf(step % 3)), at, turn, .75f); } if (step % 5 == 3) { float big = r.Range(1.2f, 2.2f); if (NoBeast(x, z + 2, big)) Chunk(z).Add(B("rock" + step % 3), new Vector3(x, gy + Water - .5f, z + 2), M.AxisAngle(Vector3.UnitY, step), big); }
                         place(B("palm" + step % 2), 1.6f, side * r.Range(27f, 40f), z, r.Range(1.3f, 1.8f)); place(B("bush" + step % 2), 1.2f, -side * r.Range(26f, 32f), z, r.Range(1.2f, 2f)); if (step % 3 == 0) place(B("acacia" + step % 3), 3f, -side * r.Range(32f, 56f), z, r.Range(1.4f, 2f));
                     }
                     break;
@@ -602,7 +611,7 @@ namespace BallGame.Core
             if (w == 1) for (float z = z0 + 30; z < zEnd - 60; z += 21, side = -side) { int v = r.Range(0, 3); if (v < 2) for (int i = 0; i < 2; i++) Animals.Add(new Critter { Kind = Beast.Dolphin, Habit = Habit.Leap, Home = new Vector3(TrackX(z) + side * (9.5f + i * 2.6f), GroundAt(TrackX(z), z), z + i * 2), Phase = z * .017f + i * .09f, Scale = 1.25f, Side = 1 }); else for (int i = 0; i < 3; i++) Animal(Beast.Flamingo, Habit.Graze, .5f, side * (9.4f + i * 1.7f), z + i * 1.9f, 1.25f, -.3f); }
             if (w == 2) for (float z = z0 + 24; z < zEnd - 60; z += 17, side = -side) { int v = r.Range(0, 10); if (v < 3) Animal(Beast.Camel, Habit.Graze, 2f, side * r.Range(9.6f, 13f), z, 1.2f); else if (v < 6) Animal(Beast.Camel, Habit.Wander, 4.8f, side * r.Range(13f, 16f), z, 1.15f); else for (int i = 0; i < 2; i++) Animal(Beast.Monkey, i == 0 ? Habit.Graze : Habit.Wander, i == 0 ? .8f : 4.2f, side * (9.2f + i * 5), z + i * 3, 1.35f); }
             if (w == 4) for (float z = z0 + 24; z < zEnd - 60; z += 19, side = -side) { int v = r.Range(0, 10); if (v < 4) { Animal(Beast.Gorilla, Habit.Graze, 1.2f, side * r.Range(9f, 12f), z, 1.6f); Animal(Beast.Gorilla, Habit.Wander, 4.6f, side * r.Range(14f, 17f), z + 5, 1.35f); } else if (v < 7) Animal(Beast.Gorilla, Habit.Wander, 4.6f, side * r.Range(12f, 16f), z, 1.7f); else Animal(Beast.Elephant, Habit.Graze, 3f, side * r.Range(10f, 14f), z, 1.15f); }
-            if (w != 3) for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, GroundAt(TrackX(z), z) + 21, z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
+            if (w != 3) for (float z = z0 + 45; z < zEnd; z += 75) for (int i = 0; i < 4; i++) Animals.Add(new Critter { Kind = Beast.Bird, Habit = Habit.Fly, Home = new Vector3(TrackX(z) + 6, SkyAt(z), z), Phase = i * .21f, Scale = 2.0f, Side = 1 });
             float gap = w == 3 ? 6f : w == 1 ? 6.4f : w == 2 ? 5f : 3.6f;
             for (float z = z0; z < zEnd; z += gap, step++)
             {
