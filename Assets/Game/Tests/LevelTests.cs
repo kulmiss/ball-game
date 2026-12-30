@@ -64,6 +64,10 @@ namespace BallGame.Tests
             }
             Assert.Greater(seen, 100);
         }
+        [Test] public void CoinsNeverStandInEachOther()
+        {
+            for (int n = 1; n <= 100; n++) { var c = LevelBuilder.Build(n).Coins; for (int i = 0; i < c.Count; i++) for (int j = i + 1; j < c.Count; j++) Assert.Greater((c[i].P - c[j].P).Length(), .95f, "level " + n + " at " + c[i].S); }
+        }
         [Test] public void ASpringThrowsTheBallThroughItsCoins()
         {
             foreach (int n in new[] { 4, 17 })

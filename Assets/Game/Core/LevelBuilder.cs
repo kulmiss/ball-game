@@ -212,8 +212,9 @@ namespace BallGame.Core
             lv.Sections.Add("Ramp"); int s = S;
             Go(12, 0, -5 * M.Deg, width, true); Go(6, 0, 13 * M.Deg, width, true, Curb, Curb, 1);
             int gap = 3 + (int)(D * 2.4f + r.Value()); int s1 = S;
-            Hop(gap, M.Lerp(1.4f, 1.0f, D)); CoinRow(s1 - 1, S + 3, 0, 0, 5, 0.9f, 0);
+            int land = S + gap; Hop(gap, M.Lerp(1.4f, 1.0f, D));
             width = Math.Min(width + 0.4f, 3.6f); float w = width; Go(16, 0, Flat, w - 0.4f, true);
+            CoinRow(s1 - 1, land + 3, 0, 0, 5, 0.9f, 0);   // only now, because the row ends on the piece after the gap
         }
         void Narrow()
         {
