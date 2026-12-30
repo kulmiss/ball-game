@@ -71,10 +71,10 @@ namespace BallGame.Core
             _above += (hidden - _above) * (1 - M.Exp(-dt * (hidden > _above ? 9f : 3f)));
             if (_above > .001f) { var arm = Pos - ball; Pos = ball + Vector3.Transform(arm, Quaternion.CreateFromAxisAngle(side, _above)); }
             // After a fall the view rises over a house that stands in the way.
-            float block = 0; if (s.State == SimState.Fell && s.PushOut != null) for (int i = 0; i < 3; i++) { var o = s.PushOut(Vector3.Lerp(Pos, ball, i * .3f), 1.6f); block = Math.Max(block, M.Clamp01(o.Length() / 1.6f)); }
+            bool below = s.State == SimState.Fell || (s.State == SimState.Rolling && ball.Y < s.Level.At(a).P.Y - 2); float block = 0; if (below && s.PushOut != null) for (int i = 0; i < 3; i++) { var o = s.PushOut(Vector3.Lerp(Pos, ball, i * .3f), 1.6f); block = Math.Max(block, M.Clamp01(o.Length() / 1.6f)); }
             _over += (block - _over) * (1 - M.Exp(-dt * 5f)); Pos += Vector3.UnitY * (_over * 5f) + flat * (_over * 2.4f);
             // And it never dips into a hill.
-            float low = 0; if (s.State == SimState.Fell && s.Ground != null) low = Math.Max(0, Math.Max(s.Ground(Pos.X, Pos.Z), s.Water != null ? s.Water(Pos.X, Pos.Z) : -1e9f) + 1.3f - Pos.Y); _lift += (low - _lift) * (1 - M.Exp(-dt * (low > _lift ? 14f : 3f))); Pos += Vector3.UnitY * _lift;
+            float low = 0; if (below && s.Ground != null) low = Math.Max(0, Math.Max(s.Ground(Pos.X, Pos.Z), s.Water != null ? s.Water(Pos.X, Pos.Z) : -1e9f) + 1.3f - Pos.Y); _lift += (low - _lift) * (1 - M.Exp(-dt * (low > _lift ? 14f : 3f))); Pos += Vector3.UnitY * _lift;
             if (s.State == SimState.Won)
             {
                 // Goes round to the front, so that the ball is seen with the cheering animals on both sides behind it.

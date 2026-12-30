@@ -215,7 +215,7 @@ namespace BallGame.Core
         static void Cart(MeshData m)
         {
             m.Push().Move(0, .72f, 0).Box(1.3f, .5f, 2.2f, Wood, .05f, 0x8A5426).Pop(); m.Push().Move(0, .92f, 0).Box(1.42f, .12f, 2.32f, Gold, .03f).Pop();
-            for (int s = -1; s <= 1; s += 2) { Wheel(m, s * .76f, .42f, 0, .42f, .14f, Red); m.Push().Move(s * .42f, .62f, 1.5f).Turn(90, 0, 0).Cyl(.05f, .05f, .7f, 0x8A5426, 6).Move(0, -.4f, 0).Pop(); }
+            for (int s = -1; s <= 1; s += 2) { Wheel(m, s * .76f, .42f, 0, .42f, .14f, Red); m.Push().Move(s * .42f, .62f, 1f).Turn(90, 0, 0).Cyl(.05f, .05f, .5f, 0x8A5426, 6).Move(0, -.4f, 0).Pop(); }
             var r = new Rng(3); int[] f = { 0xF07A2B, 0xE23B3B, 0x7CC043, Gold, 0xF07A2B };
             for (int i = 0; i < 18; i++) m.Push().Move(r.Range(-.45f, .45f), 1.08f + (i > 11 ? .24f : 0), r.Range(-.85f, .85f)).Ball(.21f, f[i % 5], 7).Pop();
         }
@@ -394,7 +394,8 @@ namespace BallGame.Core
             else { int[] cl = { Red, Cream, 0x1766C2, Gold }; for (int s = -1; s <= 1; s += 2) m.Skin(Surf.Planks).Push().Move(s * 1.4f, h + .2f, 0).Cyl(.05f, .05f, 1.5f, Wood, 5).Pop(); m.Skin(Surf.Cloth, 14); for (int k = 0; k < 4; k++) m.Push().Move(-1f + k * .68f, h + 1.25f, 0).Box(.55f, .75f, .04f, cl[k], 0).Pop(); }
             m.Skin(Surf.Paint); return m;
         }
-        public static MeshData Bunting(int v) { var m = New(); int[] f = { Red, Gold, 0x1F9A50, 0x1766C2, 0xF07A2B, 0x7A3CC8 }; for (int s = -1; s <= 1; s += 2) m.Push().Move(s * 7f, -7, 0).Cyl(.12f, .1f, 13.6f, Wood, 7).Move(0, 13.6f, 0).Ball(.22f, Gold, 8).Pop(); for (int i = 0; i < 24; i++) { float x = -6.9f + i * .6f, k = x / 7f, y = 6.4f - 1.4f * (1 - k * k); int c = f[(i + v) % 6]; Vector3 a = new Vector3(x - .26f, y, 0), b = new Vector3(x + .26f, y, 0), d = new Vector3(x, y - .62f, 0); m.Face(a, b, d, c); m.Face(b, a, d, c); m.Push().Move(x, y, 0).Box(.62f, .04f, .04f, Cream, 0).Pop(); } return m; }
+        /// <summary>A rope with little flags over the track. It hangs higher than the camera ever flies.</summary>
+        public static MeshData Bunting(int v) { var m = New(); int[] f = { Red, Gold, 0x1F9A50, 0x1766C2, 0xF07A2B, 0x7A3CC8 }; for (int s = -1; s <= 1; s += 2) m.Push().Move(s * 7f, -7, 0).Cyl(.12f, .1f, 16.8f, Wood, 7).Move(0, 16.8f, 0).Ball(.22f, Gold, 8).Pop(); for (int i = 0; i < 24; i++) { float x = -6.9f + i * .6f, k = x / 7f, y = 9.6f - 1.4f * (1 - k * k); int c = f[(i + v) % 6]; Vector3 a = new Vector3(x - .26f, y, 0), b = new Vector3(x + .26f, y, 0), d = new Vector3(x, y - .62f, 0); m.Face(a, b, d, c); m.Face(b, a, d, c); m.Push().Move(x, y, 0).Box(.62f, .04f, .04f, Cream, 0).Pop(); } return m; }
         /// <summary>A city tower in steps, with lit windows, light bands and something bright on the roof.</summary>
         public static MeshData Tower(int v, bool far = false)
         {
