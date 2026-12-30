@@ -447,7 +447,7 @@ namespace BallGame.Core
         void BuildProps()
         {
             var cache = new Dictionary<string, MeshData>(); MeshData Get(string k, Func<MeshData> f) { if (!cache.TryGetValue(k, out var v)) cache[k] = v = f(); return v; }
-            float zEnd = lv.Guide[lv.Guide.Count - 1].P.Z + 90; int side = 1, step = 0; var used = new List<Vector3>(); var bodies = new Dictionary<MeshData, Vector2>(); var reach = new Dictionary<MeshData, float>();
+            float zEnd = lv.Guide[lv.Guide.Count - 1].P.Z + 90; int side = 1, step = 0; var used = new List<Vector3>(); var bodies = new Dictionary<MeshData, Vector2>(); var reach = new Dictionary<MeshData, float>(); var bulks = new List<Vector3>();
             float Reach(MeshData m) { if (reach.TryGetValue(m, out var a)) return a; foreach (var v in m.V) a = Math.Max(a, v.X * v.X + v.Z * v.Z); return reach[m] = M.Sqrt(a); }
             void Place(MeshData m, float rad, float dx, float z, float sc, bool faceTrack = false, float sink = .15f)
             {
@@ -462,8 +462,10 @@ namespace BallGame.Core
                 foreach (var g in lv.Guide) { if (M.Abs(g.P.Z - z) > rad + 14) continue; float ax = g.P.X - px, az = g.P.Z - z, need = rad + 8.2f; if (ax * ax + az * az < need * need) return; }
                 if (lv.Forks.Count > 0 && !Apart(new Vector3(px, 0, z), Math.Max(rad * 1.2f + 1.5f, Reach(m) * sc + .3f))) return;
                 foreach (var o in lv.Obstacles) if (M.Abs(o.F.P.Z - z) < 30 && o.Blocks(new Vector3(px, o.F.P.Y, z), rad)) return;
+                // No house stands inside another, and no island inside a lighthouse.
+                float body = 0; if (!beast) { if (!bodies.TryGetValue(m, out var own)) bodies[m] = own = Body(m, sc); body = own.X * sc; foreach (var o in bulks) { float ddx = o.X - px, ddz = o.Z - z, need = o.Y + body - .2f * Math.Min(o.Y, body); if (ddx * ddx + ddz * ddz < need * need) return; } bulks.Add(new Vector3(px, body, z)); }
                 float yaw = faceTrack ? (dx > 0 ? -110 : 110) * M.Deg + r.Range(-.4f, .4f) : r.Range(0, 6.28f); (beast ? _pens : used).Add(new Vector3(px, rad, z)); _placed++;
-                if (M.Abs(dx) < 34) { if (!bodies.TryGetValue(m, out var b)) bodies[m] = b = Body(m, sc); if (b.X * sc > .35f) _solids.Add(new Solid { P = new Vector3(px, Height(dx, z, y) - sink, z), R = b.X * sc, H = b.Y * sc }); }
+                if (!beast && M.Abs(dx) < 34) { var b = bodies[m]; if (b.X * sc > .35f) _solids.Add(new Solid { P = new Vector3(px, Height(dx, z, y) - sink, z), R = b.X * sc, H = b.Y * sc }); }
                 Chunk(z).Add(M.Abs(dx) > 30 ? ModelBank.Far(m) : m, new Vector3(px, Height(dx, z, y) - sink, z), M.AxisAngle(Vector3.UnitY, yaw), sc);
             }
             if (Rich) { RichProps(Get, Place, zEnd); return; }
