@@ -26,6 +26,8 @@ namespace BallGame
         }
         void Update() { if (_size.x == Screen.width && _size.y == Screen.height && _safe == Screen.safeArea) return; Fit(); _again?.Invoke(); }
         public void Back() => _back?.Invoke();
+        /// <summary>Draws the open screen again with what is true now.</summary>
+        public void Again() => _again?.Invoke();
         VisualElement _block;
         /// <summary>Lies over everything and swallows taps while an ad opens.</summary>
         public void Block(bool on) { _block?.RemoveFromHierarchy(); _block = null; if (on) (_root.parent ?? _root).Add(_block = new VisualElement().Fill()); }

@@ -60,7 +60,10 @@ namespace BallGame
         /// <summary>Hands out a purchase once and saves. True also if this order was handled before, so that the store can close it.</summary>
         bool GiveOrder(string product, string order) => ((order != null && Data.Orders.Contains(order)) || Rules.Deliver(product, order)) && Save();   // not stored on the phone: the store keeps it open and tries again
         public bool Save() => SaveStore.Write(Data);
-        void OnApplicationPause(bool away) { if (Data == null) return; Remind(away); if (!away) return; Save(); if (Now == Mode.Playing && !_ending) Pause(); }
+        void OnApplicationPause(bool away) { if (Data == null) return; Remind(away); if (!away) { NewDay(); return; } Save(); if (Now == Mode.Playing && !_ending) Pause(); }
+        int _day;
+        /// <summary>The app was kept open since yesterday: the menu shows today's reward and goals.</summary>
+        void NewDay() { if (Now != Mode.Menu || _day == Today) return; _day = Today; Rules.Missions.Refresh(Today); _ui.Again(); }
         /// <summary>Something lies over the game, such as the privacy form or the phone's own menu.</summary>
         void OnApplicationFocus(bool here) { if (!here && !Application.isEditor && Now == Mode.Playing && !_ending) Pause(); }
         void OnApplicationQuit() { if (Data != null) Save(); }
@@ -114,18 +117,18 @@ namespace BallGame
         public void ShowMenu()
         {
             if (_loading) return; if (_loadedFor != Data.Unlocked) { _ui.Loading(); StartCoroutine(LoadThenMenu()); return; }
-            Now = Mode.Menu; Rules.Missions.Refresh(Today); View.Race(null); View.Sim.Restart(); View.Rig.Snap(true); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
+            Now = Mode.Menu; _day = Today; Rules.Missions.Refresh(Today); View.Race(null); View.Sim.Restart(); View.Rig.Snap(true); _shopShown = -1; View.SetBall(Balls.IndexOf(Data.Ball)); _ui.Menu(); Sound.Tune("menu");
         }
         IEnumerator LoadThenMenu() { yield return Prepare(Data.Unlocked, _ui.Loaded); ShowMenu(); }
         /// <summary>Gets a level ready. Nothing is drawn or steered meanwhile.</summary>
         IEnumerator Prepare(int level, Action<float> done)
         {
-            Now = Mode.Over; _ending = false; if (_loadedFor == level) { View.Sim.Restart(); View.Rig.Snap(true); yield break; }
+            Now = Mode.Over; _ending = false; if (_loadedFor == level) { View.Sim.Restart(); View.Rig.Snap(true); _loading = false; yield break; }
             _loading = true; _loadedFor = -1; yield return null; yield return View.Load(level, done); _loadedFor = level; _loading = false;
         }
         public void Play(int level)
         {
-            if (_loading || !Rules.CanPlay(level)) return; Level = level; if (_loadedFor != level) _ui.Loading(); StartCoroutine(LoadThenPlay());
+            if (_loading || !Rules.CanPlay(level)) return; Level = level; if (_loadedFor != level) _ui.Loading(); _loading = true; StartCoroutine(LoadThenPlay());   // from here on a second tap does nothing
         }
         IEnumerator LoadThenPlay()
         {
