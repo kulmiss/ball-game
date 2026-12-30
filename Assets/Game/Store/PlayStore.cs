@@ -13,7 +13,7 @@ namespace BallGame
     /// </summary>
     public sealed class PlayStore : IStore
     {
-        readonly Func<string, string, bool> _give; StoreController _shop; bool _ready, _trying; float _tried; string _asked; Action<bool> _done, _restored;
+        readonly Func<string, string, bool> _give; StoreController _shop; bool _ready, _trying; float _tried; float _askedAt; string _asked; Action<bool> _done, _restored;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register() => Services.MakeStore = give => new PlayStore(give);
@@ -55,7 +55,8 @@ namespace BallGame
         public string Price(string id) => _ready ? _shop.GetProductById(id)?.metadata.localizedPriceString : null;
         public void Buy(string id, Action<bool> done)
         {
-            var p = _ready ? _shop.GetProductById(id) : null; if (p == null || !p.availableToPurchase || _trying) { done(false); return; } Finish(false); _asked = id; _done = done; _shop.PurchaseProduct(p);
+            if (_asked != null && Time.realtimeSinceStartup - _askedAt < 3) return;   // a second tap while Google's own window is still opening
+            var p = _ready ? _shop.GetProductById(id) : null; if (p == null || !p.availableToPurchase || _trying) { done(false); return; } Finish(false); _asked = id; _askedAt = Time.realtimeSinceStartup; _done = done; _shop.PurchaseProduct(p);
         }
         public void Restore(Action<bool> done) { if (!_ready) { done(false); return; } _restored = done; _shop.RestoreTransactions((ok, error) => { if (ok) _shop.FetchPurchases(); else Restored(false); }); }
     }
