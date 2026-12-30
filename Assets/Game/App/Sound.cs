@@ -21,7 +21,7 @@ namespace BallGame
         /// <summary>A source that is silent, or the one used longest ago. A new pitch would bend a sound that still plays, such as the lantern under a row of coins.</summary>
         AudioSource Free() { for (int i = 0; i < _fx.Length; i++) { var s = _fx[_next++ % _fx.Length]; if (!s.isPlaying) return s; } return _fx[_next++ % _fx.Length]; }
         /// <summary>An animal says what it thinks of the ball. It never sounds quite the same twice.</summary>
-        public void Cry(Beast b) { string n = b.ToString().ToLowerInvariant(); if (b == Beast.Zebra) { int k = Random.Range(1, 4); if (k > 1) n += k; } Play(n, 1, Random.Range(.92f, 1.12f)); }
+        public void Cry(Beast b) { string n = b.ToString().ToLowerInvariant(); if (b == Beast.Zebra) { int k = Random.Range(1, 4); if (k > 1) n += k; } Play(n, .6f, Random.Range(.92f, 1.12f)); }   // the voices are fuller than the other sounds
         /// <summary>Coins picked up quickly climb in pitch.</summary>
         public void Coin() { _coinN = Time.time - _coinT < 0.6f ? Mathf.Min(_coinN + 1, 12) : 0; _coinT = Time.time; Play("coin", 0.55f, Mathf.Pow(2, _coinN / 12f)); }
         public void Tune(string n) { if (_tune == n) return; _tune = n; var c = Clip(n); _music.clip = c; _musicVol = 0; if (c != null) _music.Play(); }
