@@ -35,7 +35,7 @@ namespace BallGame
         {
             // Numbers look the same everywhere. Some countries part thousands with a sign that the game's font does not have.
             System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
-            Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0;
             Data = SaveStore.Load(); Rules = new Progress(Data); Rules.Award(null); Remind(false);
             Now = Mode.Over; Ads = new NoAds();
             var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane = 0.2f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color32(243, 112, 58, 255);
@@ -182,9 +182,12 @@ namespace BallGame
         /// <summary>Finger movement in screen widths, right and up are positive.</summary>
         public void Swipe(Vector2 v) => _swipe += v;
 
+        int _stay = int.MinValue;
         void Update()
         {
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_adOpen) _ui.Back(); WatchAd();
+            // The screen stays on while a ball rolls. A game that was left in a menu lets the phone sleep.
+            int stay = Now == Mode.Menu || Now == Mode.Paused || (Now == Mode.Over && !_ending && !_loading) ? SleepTimeout.SystemSetting : SleepTimeout.NeverSleep; if (stay != _stay) Screen.sleepTimeout = _stay = stay;
             var sim = View.Sim; if (_loading || sim == null) return; float dt = Application.isEditor ? Time.deltaTime : _clock.Next(Time.deltaTime, _guard.Target);
             if (Now == Mode.Menu) { View.Draw(1, dt, false); _menuT += dt; View.MenuCamera(_menuT); Sound.Roll(0, false); return; }
             if (Now == Mode.Paused || (Now == Mode.Over && !_ending)) { Sound.Roll(0, false); return; }
