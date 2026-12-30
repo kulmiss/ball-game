@@ -337,7 +337,8 @@ namespace BallGame.Core
             for (float z = zs + (night ? 20 : 55); z < ze + 120; z += step, c++)
             {
                 float q = (c & 1) == 0 ? 1 : -1, d = night ? r.Range(9f, 30f) : r.Range(19f, 46f), y = lv.At(M.Clamp(z - zs, 0, lv.FinishS)).P.Y;
-                Animals.Add(new Critter { Kind = night ? Beast.Dolphin : Beast.Bird, Habit = Habit.Float, Started = night ? 3 : -1, Home = new Vector3(TrackX(z) + q * d, night ? y + r.Range(5f, 16f) : GroundAt(TrackX(z), z) + r.Range(15f, 25f), z), Phase = M.Frac(c * .29f + lv.Number * .13f), Scale = night ? r.Range(.7f, 1.3f) : r.Range(.9f, 1.5f) });
+                if (night) _pens.Add(new Vector3(TrackX(z) + q * d, 3, z));
+                Animals.Add(new Critter { Kind = night ? Beast.Dolphin : Beast.Bird, Habit = Habit.Float, Started = night ? 3 : -1, Home = new Vector3(TrackX(z) + q * d, night ? y + r.Range(5f, 16f) : Math.Max(GroundAt(TrackX(z), z) + r.Range(19f, 27f), GroundAt(TrackX(z) + q * d, z) + 13), z), Phase = M.Frac(c * .29f + lv.Number * .13f), Scale = night ? r.Range(.7f, 1.3f) : r.Range(.9f, 1.5f) });
             }
             if (night) for (int i = 0; i < 12; i++) { float lane = i % 4 < 2 ? 26 : -26; float way = (i & 1) == 0 ? 1 : -1; Animals.Add(new Critter { Habit = Habit.Drive, Home = new Vector3(lane + way * 2.1f, 0, i * 29), Side = way, Phase = M.Frac(i * .37f), Scale = 1.15f }); }
             Beast[] crowd = lv.World == 0 ? new[] { Beast.Elephant, Beast.Zebra, Beast.Giraffe, Beast.Zebra, Beast.Elephant } : lv.World == 1 ? new[] { Beast.Monkey, Beast.Flamingo, Beast.Monkey, Beast.Flamingo, Beast.Elephant } : lv.World == 2 ? new[] { Beast.Camel, Beast.Monkey, Beast.Camel, Beast.Monkey, Beast.Elephant } : lv.World == 3 ? new[] { Beast.Giraffe, Beast.Monkey, Beast.Elephant, Beast.Monkey, Beast.Camel } : new[] { Beast.Gorilla, Beast.Zebra, Beast.Gorilla, Beast.Monkey, Beast.Elephant };
@@ -355,7 +356,7 @@ namespace BallGame.Core
             }
         }
         /// <summary>How high birds circle: far above the land, and also above every hill of the track nearby.</summary>
-        float SkyAt(float z) { float y = GroundAt(TrackX(z), z) + 21; foreach (var g in lv.Guide) if (M.Abs(g.P.Z - z) < 34) y = Math.Max(y, g.P.Y + 10); return y; }
+        float SkyAt(float z) { float y = GroundAt(TrackX(z), z) + 24; foreach (var g in lv.Guide) if (M.Abs(g.P.Z - z) < 34) y = Math.Max(y, g.P.Y + 14); if (Rocky) for (int i = -1; i <= 1; i++) y = Math.Max(y, Math.Max(GroundAt(TrackX(z) - 34, z + i * 26), GroundAt(TrackX(z) + 34, z + i * 26)) + 13); return y; }
         /// <summary>Where arches stand over the track. A running herd goes around them.</summary>
         public readonly List<float> Arches = new List<float>();
         public float HerdX(float z, float side) { float x = TrackX(z) + side; foreach (var a in Arches) x += (side < 0 ? -1 : 1) * 4.4f * M.Smooth(1.6f - M.Abs(z - a) / 9); return x; }
