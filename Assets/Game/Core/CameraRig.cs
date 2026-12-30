@@ -7,13 +7,13 @@ namespace BallGame.Core
     public sealed class CameraRig
     {
         public Vector3 Pos, Look, UpDir = Vector3.UnitY; public float Fov = 58f, Shake;
-        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _far, _over, _above, _chase, _chase0, _jump, _jump0, _dipT; bool _set;
+        Vector3 _dir = Vector3.UnitZ, _focus, _was; float _t, _lean, _dip, _orbit, _intro = 1, _far, _over, _above, _chase, _chase0, _jump, _jump0, _dipT, _lift, _fell; bool _set;
         public float Back = 6.1f, Up = 3.7f, Ahead = 6.2f;
 
         /// <summary>Starts again right behind the ball. With intro the camera first flies in from the front.</summary>
         /// <summary>True while the camera still flies in at the start.</summary>
         public bool Arriving => _intro < .93f;
-        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = _above = _chase = _chase0 = _jump = _jump0 = _dipT = Shake = 0; }
+        public void Snap(bool intro = false) { _set = false; _intro = intro ? 0 : 1; _lean = _dip = _orbit = _over = _above = _chase = _chase0 = _jump = _jump0 = _dipT = _lift = _fell = Shake = 0; }
 
         /// <summary>How far to move towards something that itself went from a to b during this picture. Uneven pictures give the same path as even ones.</summary>
         static float Follow(float a, float b, float rate, float dt)
@@ -51,11 +51,11 @@ namespace BallGame.Core
             var focus = ball; _t += dt;
             // Small hops should not shake the view, and a falling ball leaves the view.
             if (!_set) { _dir = want; _focus = _was = focus; _set = true; }
-            if (s.State == SimState.Fell) { focus = _focus + (ball - _focus) * new Vector3(1f, 0.45f, 1f); }
+            _fell += ((s.State == SimState.Fell ? 1 : 0) - _fell) * (1 - M.Exp(-dt * 6f)); if (s.State == SimState.Fell) focus = _focus + (ball - _focus) * new Vector3(1f, 1 - .55f * _fell, 1f);
             var before = _dir; _dir = M.Norm(Vector3.Lerp(_dir, want, 1 - M.Exp(-dt * 3.6f)));
             // Along the track the camera stays close, to the side it follows a little later.
             var ahead = M.Norm(new Vector3(_dir.X, 0, _dir.Z)); var right = Vector3.Cross(Vector3.UnitY, ahead); Vector3 from = _was - _focus, to = focus - _focus; _was = focus;
-            _focus += ahead * Follow(Vector3.Dot(from, ahead), Vector3.Dot(to, ahead), 22f, dt) + right * Follow(Vector3.Dot(from, right), Vector3.Dot(to, right), s.State == SimState.Fell ? 24f : 10f, dt) + Vector3.UnitY * Follow(from.Y, to.Y, 7f + 5f * M.Smooth(M.Abs(to.Y) - 1.5f), dt);
+            _focus += ahead * Follow(Vector3.Dot(from, ahead), Vector3.Dot(to, ahead), 22f, dt) + right * Follow(Vector3.Dot(from, right), Vector3.Dot(to, right), 10f + 14f * _fell, dt) + Vector3.UnitY * Follow(from.Y, to.Y, 7f + 5f * M.Smooth(M.Abs(to.Y) - 1.5f), dt);
             float speed = s.Ball.V.Length(), fast = M.Clamp01((speed - 8f) / 13f), fov = 55f + 15f * fast; if (s.BoostT > 0) fov += 7; if (s.State == SimState.Won) fov = 58;
             _far += (fast - _far) * (1 - M.Exp(-dt * 2.5f)); Fov += (fov - Fov) * (1 - M.Exp(-dt * 3.5f));
             bool chase = s.BossOn; Glide(ref _chase, ref _chase0, chase, dt); Glide(ref _jump, ref _jump0, s.State == SimState.Jumping, dt);   // steps back smoothly for the boss and for the big jump
@@ -73,6 +73,8 @@ namespace BallGame.Core
             // After a fall the view rises over a house that stands in the way.
             float block = 0; if (s.State == SimState.Fell && s.PushOut != null) for (int i = 0; i < 3; i++) { var o = s.PushOut(Vector3.Lerp(Pos, ball, i * .3f), 1.6f); block = Math.Max(block, M.Clamp01(o.Length() / 1.6f)); }
             _over += (block - _over) * (1 - M.Exp(-dt * 5f)); Pos += Vector3.UnitY * (_over * 5f) + flat * (_over * 2.4f);
+            // And it never dips into a hill.
+            float low = 0; if (s.State == SimState.Fell && s.Ground != null) low = Math.Max(0, Math.Max(s.Ground(Pos.X, Pos.Z), s.Water != null ? s.Water(Pos.X, Pos.Z) : -1e9f) + 1.3f - Pos.Y); _lift += (low - _lift) * (1 - M.Exp(-dt * (low > _lift ? 14f : 3f))); Pos += Vector3.UnitY * _lift;
             if (s.State == SimState.Won)
             {
                 // Goes round to the front, so that the ball is seen with the cheering animals on both sides behind it.
