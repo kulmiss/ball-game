@@ -12,7 +12,7 @@ namespace BallGame
     public sealed class GoogleAds : MonoBehaviour, IAds
     {
         const string TestReward = "ca-app-pub-3940256099942544/5224354917", TestBetween = "ca-app-pub-3940256099942544/1033173712";
-        RewardedAd _reward; InterstitialAd _between; bool _started, _asking; int _rewardFails, _betweenFails;
+        RewardedAd _reward; InterstitialAd _between; bool _started, _asking; int _rewardFails, _betweenFails; float _rewardAt, _betweenAt;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register() => Services.MakeAds = () =>
@@ -52,17 +52,19 @@ namespace BallGame
         void LoadReward()
         {
             _reward?.Destroy(); _reward = null; if (RewardId == "") return;
-            RewardedAd.Load(RewardId, new AdRequest(), (ad, error) => { if (error != null || ad == null) { _rewardFails++; Invoke(nameof(LoadReward), Wait(_rewardFails)); return; } _rewardFails = 0; _reward = ad; });
+            RewardedAd.Load(RewardId, new AdRequest(), (ad, error) => { if (error != null || ad == null) { _rewardFails++; Invoke(nameof(LoadReward), Wait(_rewardFails)); return; } _rewardFails = 0; _reward = ad; _rewardAt = Time.realtimeSinceStartup; });
         }
         void LoadBetween()
         {
             _between?.Destroy(); _between = null; if (BetweenId == "") return;
-            InterstitialAd.Load(BetweenId, new AdRequest(), (ad, error) => { if (error != null || ad == null) { _betweenFails++; Invoke(nameof(LoadBetween), Wait(_betweenFails)); return; } _betweenFails = 0; _between = ad; });
+            InterstitialAd.Load(BetweenId, new AdRequest(), (ad, error) => { if (error != null || ad == null) { _betweenFails++; Invoke(nameof(LoadBetween), Wait(_betweenFails)); return; } _betweenFails = 0; _between = ad; _betweenAt = Time.realtimeSinceStartup; });
         }
 
         // ---------- showing ----------
         static void Quiet(bool on) { AudioListener.pause = on; }
-        public bool RewardReady => _reward != null && _reward.CanShowAd();
+        /// <summary>Google takes back an ad that was loaded more than an hour ago. Then a fresh one is loaded, so that the button never leads to nothing.</summary>
+        static bool Old(float at) => Time.realtimeSinceStartup - at > 55 * 60;
+        public bool RewardReady { get { if (_reward != null && Old(_rewardAt)) LoadReward(); return _reward != null && _reward.CanShowAd(); } }
         public void ShowReward(Action<bool> done)
         {
             if (!RewardReady) { done(false); return; } bool earned = false, over = false; var ad = _reward;
@@ -73,7 +75,7 @@ namespace BallGame
         }
         public void ShowBetweenLevels(Action<bool> done)
         {
-            if (_between == null || !_between.CanShowAd()) { done(false); return; } bool over = false; var ad = _between;
+            if (_between != null && Old(_betweenAt)) LoadBetween(); if (_between == null || !_between.CanShowAd()) { done(false); return; } bool over = false; var ad = _between;
             void End(bool shown) { if (over) return; over = true; Quiet(false); LoadBetween(); done(shown); }
             ad.OnAdFullScreenContentClosed += () => End(true); ad.OnAdFullScreenContentFailed += e => End(false); Quiet(true); ad.Show();
         }

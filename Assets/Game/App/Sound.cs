@@ -30,6 +30,13 @@ namespace BallGame
             if (_roll.clip == null) { _roll.clip = Clip("roll"); if (_roll.clip != null) _roll.Play(); }
             float want = Data.Sound && ground ? Mathf.Clamp01(speed / 20f) * 0.35f : 0; _roll.volume = Mathf.MoveTowards(_roll.volume, want, Time.unscaledDeltaTime * 3); _roll.pitch = 0.6f + speed * 0.04f;
         }
-        void Update() { _musicVol = Mathf.MoveTowards(_musicVol, Data != null && Data.Music ? 0.5f : 0, Time.unscaledDeltaTime * 0.8f); _music.volume = _musicVol; }
+        void Update() { _musicVol = Mathf.MoveTowards(_musicVol, Data != null && Data.Music ? 0.5f : 0, Time.unscaledDeltaTime * 0.8f); _music.volume = _musicVol; Care(); }
+        float _careT;
+        /// <summary>When headphones come or go, or a call ends, the phone can stop the sounds that should never end. Then they start again.</summary>
+        void Care()
+        {
+            if ((_careT += Time.unscaledDeltaTime) < 1) return; _careT = 0; if (AudioListener.pause) return;
+            for (int i = 0; i < 2; i++) { var s = i == 0 ? _music : _roll; if (s.clip != null && !s.isPlaying && s.clip.loadState != AudioDataLoadState.Loading) s.Play(); }
+        }
     }
 }
