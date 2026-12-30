@@ -152,7 +152,7 @@ namespace BallGame.Core
                 {
                     if (c.Started < 0) { if (dz < 34 && s.State != SimState.Ready) c.Started = time + c.Phase * .5f; } if (c.Started > time + 5 || s.State == SimState.Ready) c.Started = -1;   // a new try: the herd waits again
                     float run = c.Started >= 0 ? Math.Max(0, time - c.Started) : 0, z = c.Home.Z + run * 12.5f - 3 * (1 - M.Exp(-run)); if (z - ball.Z > 105 || z - ball.Z < (s.State == SimState.Won ? -75 : -25)) continue;
-                    float x0 = w.TrackX(z) + c.Home.X, x1 = w.TrackX(z + 1) + c.Home.X; var p = new Vector3(x0, w.GroundAt(x0, z), z); Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(x1 - x0, 1)), c.Scale * Grown(105 - (z - ball.Z)), t, run * 2.3f + c.Phase, run > 0 ? 2 : 0, run > 0 ? 0 : .8f, 0, o);
+                    float x0 = w.HerdX(z, c.Home.X), x1 = w.HerdX(z + 1, c.Home.X); var p = new Vector3(x0, Math.Max(w.GroundAt(x0, z), w.WaterAt(x0, z) - .75f), z); Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(x1 - x0, 1)), c.Scale * Grown(105 - (z - ball.Z)), t, run * 2.3f + c.Phase, run > 0 ? 2 : 0, run > 0 ? 0 : .8f, 0, o);
                 }
                 else
                 {
