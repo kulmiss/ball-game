@@ -42,6 +42,8 @@ namespace BallGame.Tests
         [TestCase("Adreno (TM) 840", 11200, 5)] [TestCase("Adreno (TM) 750", 7400, 5)] [TestCase("Adreno (TM) 619", 5600, 2)] [TestCase("Adreno (TM) 610", 3700, 1)] [TestCase("Adreno (TM) 505", 2800, 1)]
         [TestCase("Mali-G57 MC2", 3800, 1)] [TestCase("Mali-G68", 5600, 2)] [TestCase("Mali-G78", 7500, 3)] [TestCase("Mali-G715", 11500, 4)] [TestCase("Immortalis-G925", 11500, 5)] [TestCase("Samsung Xclipse 940", 7500, 5)] [TestCase("PowerVR Rogue GE8320", 2800, 1)] [TestCase("Something new", 11500, 4)] [TestCase(null, 0, 1)]
         public void PhonesStartWithWhatTheyCanShow(string gpu, int memory, int detail) => Assert.AreEqual(detail, PhoneClass.Detail(gpu, memory));
+        [TestCase(60, 60)] [TestCase(72, 144)] [TestCase(90, 90)] [TestCase(120, 120)] [TestCase(83, 165)] [TestCase(75, 75)]
+        public void ThePhoneIsAskedForASpeedItHas(int target, float ask) => Assert.AreEqual(ask, SpeedGuard.RateToAsk(target, new[] { 144f, 60.000004f, 90, 120, 30, 165 }), .01f);
         /// <summary>Some screens run a little slower or faster than they say. The game must neither jerk nor run at another speed.</summary>
         [Test] public void AScreenThatIsALittleOffIsEvenToo([Values(60, 90, 120)] int screen, [Values(.95f, .98f, 1.03f)] float off)
         {

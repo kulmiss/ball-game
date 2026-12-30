@@ -1,3 +1,4 @@
+using BallGame.Core;
 using UnityEngine;
 
 namespace BallGame
@@ -14,15 +15,15 @@ namespace BallGame
         /// <summary>The most pictures a second the screen can show. Many phones report only 60 while nothing moves, so the list of the screen's speeds is asked too.</summary>
         public static float BestRate => _best > 0 ? _best : _best = Mathf.Max(ScreenRate, ListedRate());
 #if UNITY_ANDROID && !UNITY_EDITOR
-        static AndroidJavaObject _vib; static int _sdk;
+        static readonly System.Collections.Generic.List<float> _rates = new System.Collections.Generic.List<float>(); static AndroidJavaObject _vib; static int _sdk;
         static AndroidJavaObject Activity => UnityEngine.Android.AndroidApplication.currentActivity;
         static float ListedRate()
         {
-            float best = 0; try
+            float best = 0; _rates.Clear(); try
             {
                 using (var w = Activity.Call<AndroidJavaObject>("getWindowManager")) using (var d = w.Call<AndroidJavaObject>("getDefaultDisplay")) using (var now = d.Call<AndroidJavaObject>("getMode"))
                 {
-                    int width = now.Call<int>("getPhysicalWidth"); foreach (var m in d.Call<AndroidJavaObject[]>("getSupportedModes")) using (m) if (m.Call<int>("getPhysicalWidth") == width) best = Mathf.Max(best, m.Call<float>("getRefreshRate"));
+                    int width = now.Call<int>("getPhysicalWidth"); foreach (var m in d.Call<AndroidJavaObject[]>("getSupportedModes")) using (m) if (m.Call<int>("getPhysicalWidth") == width) { float r = m.Call<float>("getRefreshRate"); _rates.Add(r); best = Mathf.Max(best, r); }
                 }
             }
             catch (System.Exception e) { Debug.LogWarning("Screen speeds: " + e.Message); } return best;
@@ -30,11 +31,11 @@ namespace BallGame
         /// <summary>Asks the phone to run its screen at this speed while the game is open.</summary>
         public static void WantRate(int rate)
         {
-            try
+            float ask = SpeedGuard.RateToAsk(rate, _rates); try
             {
                 var a = Activity; a.Call("runOnUiThread", new AndroidJavaRunnable(() =>
                 {
-                    try { using (var w = a.Call<AndroidJavaObject>("getWindow")) using (var p = w.Call<AndroidJavaObject>("getAttributes")) { p.Set("preferredRefreshRate", (float)rate); w.Call("setAttributes", p); } }
+                    try { using (var w = a.Call<AndroidJavaObject>("getWindow")) using (var p = w.Call<AndroidJavaObject>("getAttributes")) { p.Set("preferredRefreshRate", ask); w.Call("setAttributes", p); } }
                     catch (System.Exception e) { Debug.LogWarning("Screen speed: " + e.Message); }
                 }));
             }
