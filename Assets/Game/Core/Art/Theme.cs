@@ -21,7 +21,8 @@ namespace BallGame.Core
 
         static readonly Dictionary<string, Theme> Made = new Dictionary<string, Theme>();
         /// <summary>The colours of a level: its world, at its time of day and in its weather.</summary>
-        public static Theme For(LevelData lv)
+        public static Theme For(LevelData lv) { lock (Made) return Make(lv); }   // levels are made on another thread
+        static Theme Make(LevelData lv)
         {
             string key = lv.World + "-" + lv.Look + "-" + lv.Place; if (Made.TryGetValue(key, out var t)) return t; t = (Theme)All[lv.World].MemberwiseClone(); t.Key = lv.World + "-" + lv.Look; if (lv.World == 3) t.Lines = t.Stars = true;
             if (lv.World == 0) switch (lv.Place)
