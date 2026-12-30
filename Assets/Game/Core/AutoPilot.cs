@@ -65,7 +65,7 @@ namespace BallGame.Core
                             if (sc > best) { best = sc; bx = x; bv = v; }
                         }
                     float px = bx + (Noise > 0 ? _r.Range(-Noise, Noise) : 0); float pv = bv + (Noise > 0 ? _r.Range(-Noise, Noise) * 2 : 0);
-                    if (React <= 0) { _bestX = px; _bestV = pv; } else { _nextX = px; _nextV = pv; _wait = React; }
+                    if (React <= 0) { _bestX = px; _bestV = pv; } else if (_wait <= 0) { _nextX = px; _nextV = pv; _wait = React; }   // a slow person finishes one move before the next
                 }
             }
             if (_wait > 0 && --_wait == 0) { _bestX = _nextX; _bestV = _nextV; }
