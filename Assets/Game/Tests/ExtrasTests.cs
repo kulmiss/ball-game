@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using BallGame.Core;
@@ -10,6 +11,21 @@ namespace BallGame.Tests
     {
         static Sim Play(int n, float noise = 0, uint seed = 5) { var s = new Sim(LevelBuilder.Build(n)); var bot = new AutoPilot(s, LevelBuilder.Build(n)) { Noise = noise, Seed = seed }; while (s.State is SimState.Ready || s.State is SimState.Rolling || s.State is SimState.Jumping) s.Step(bot.Next()); return s; }
 
+        [Test] public void NothingStandsWhereObstaclesMove()
+        {
+            foreach (int n in new[] { 55, 60, 62, 64, 68, 72, 76, 77 })
+            {
+                var lv = LevelBuilder.Build(n); var pts = new List<Vector3>(); foreach (var m in new WorldMesh(lv).Scenery) for (int i = 0; i + 2 < m.T.Count; i += 3) pts.Add((m.V[m.T[i]] + m.V[m.T[i + 1]] + m.V[m.T[i + 2]]) / 3);
+                foreach (var o in lv.Obstacles)
+                {
+                    if (!(o is Crossing) && o.Kind != ObstacleKind.Pusher && o.Kind != ObstacleKind.Hammer) continue; var near = pts.FindAll(p => (p - o.F.P).Length() < 18 && Vector3.Dot(p - o.F.P, o.F.U) > 0); var ball = new Ball { P = o.F.P - o.F.F * 30 };
+                    for (float t = 0; t < 6; t += .1f)
+                    {
+                        o.Step(t, .1f, ball); foreach (var q in o.Shapes) if (q.On && q.Touch != Touch.Floor) foreach (var p in near) Assert.That(q.Hit(p, .02f, out _, out var deep, out _) && deep > .12f, Is.False, $"{o.Kind} at {o.S:0} of level {n}");
+                    }
+                }
+            }
+        }
         [Test] public void GhostFollowsTheRunAndSurvivesTheFile()
         {
             foreach (int n in new[] { 1, 47, 80 })
