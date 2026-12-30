@@ -264,7 +264,9 @@ namespace BallGame.Core
                 }
                 if (Ball.P.Y < g + Size)
                 {
-                    n = M.Norm(new Vector3(Ground(Ball.P.X - .5f, Ball.P.Z) - Ground(Ball.P.X + .5f, Ball.P.Z), 1, Ground(Ball.P.X, Ball.P.Z - .5f) - Ground(Ball.P.X, Ball.P.Z + .5f))); Ball.P.Y = g + Size; on = true;
+                    n = M.Norm(new Vector3(Ground(Ball.P.X - .5f, Ball.P.Z) - Ground(Ball.P.X + .5f, Ball.P.Z), 1, Ground(Ball.P.X, Ball.P.Z - .5f) - Ground(Ball.P.X, Ball.P.Z + .5f))); on = true;
+                    // Out of the ground the short way: up from flat land, and sideways from the wall of a canyon.
+                    Ball.P += n * Soft(n, (g + Size - Ball.P.Y) * n.Y);
                     float vn = Vector3.Dot(Ball.V, n); if (vn < 0) { if (vn < -2.5f) { Say(Ev.Land, Ball.P, -vn); Ball.V -= n * (vn * 1.42f); Ball.V *= .86f; } else Ball.V -= n * vn; }
                     Ball.V *= M.Exp(-Dt * 1.5f);
                 }

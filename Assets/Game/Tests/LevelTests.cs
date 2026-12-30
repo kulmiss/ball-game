@@ -68,6 +68,21 @@ namespace BallGame.Tests
         {
             for (int n = 1; n <= 100; n++) { var c = LevelBuilder.Build(n).Coins; for (int i = 0; i < c.Count; i++) for (int j = i + 1; j < c.Count; j++) Assert.Greater((c[i].P - c[j].P).Length(), .95f, "level " + n + " at " + c[i].S); }
         }
+        [Test] public void AFallenBallBouncesOffACanyonWall()
+        {
+            LoadModels(); var lv = LevelBuilder.Build(9); var w = new WorldMesh(lv); var s = new Sim(lv) { Ground = w.LandAt, Water = w.WaterAt, PushOut = w.PushOut }; var r = new Rng(5); int falls = 0;
+            for (int go = 0; go < 300; go++)
+            {
+                s.Restart(); float at = r.Range(10f, lv.FinishS - 20); var f = lv.At(at); float side = r.Sign(); s.State = SimState.Rolling; s.Ball.P = f.At(side * (f.W + .9f), 1); s.Ball.S = at; s.Ball.V = f.F * r.Range(5f, 24f) + f.R * (side * r.Range(3f, 12f)); var was = s.Ball.P; int fell = 0;
+                for (int i = 0; i < 900 && fell < 360; i++)
+                {
+                    s.Step(Vector2.Zero); if (s.State == SimState.Fell) { fell++; Assert.Less((s.Ball.P - was).Length(), .6f, "try " + go + " at " + s.Ball.S); if (fell > 12) Assert.Less(w.LandAt(s.Ball.P.X, s.Ball.P.Z) - s.Ball.P.Y, .5f, "inside the ground, try " + go + " after " + fell); }
+                    was = s.Ball.P;
+                }
+                if (fell > 300) falls++;
+            }
+            Assert.Greater(falls, 100);
+        }
         [Test] public void ASpringThrowsTheBallThroughItsCoins()
         {
             foreach (int n in new[] { 4, 17 })
