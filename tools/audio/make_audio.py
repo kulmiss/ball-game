@@ -195,5 +195,8 @@ def save(name, x, q):
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or [*FX, *TUNES]:
-        if n in FX: x = FX[n](); save(n, x / np.abs(x).max() * .85, 0)
+        if n in FX:
+            x = FX[n]()
+            if n != "roll": x = x.copy(); x[-SR//25:] *= np.linspace(1, 0, SR//25)   # ends in silence, or it would click
+            save(n, x / np.abs(x).max() * .85, 0)
         else: save(n, TUNES[n](), 4)
