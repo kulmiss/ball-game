@@ -92,7 +92,7 @@ namespace BallGame.Core
                 bool post = q.Mesh == MeshId.Post, beam = q.Mesh == MeshId.Beam || q.Mesh == MeshId.HoleWall; int cuts = post || beam ? 3 : 1; var axis = M.Rot(q.Q, post ? Vector3.UnitY : Vector3.UnitX) * ((post ? q.Scale.Y : q.Scale.X) / 3);
                 for (int c = 0; c < cuts; c++)
                 {
-                    int id = i * 3 + c; var p = q; if (cuts == 3) { p.P += axis * (c - 1); if (post) p.Scale.Y /= 3; else p.Scale.X /= 3; }
+                    int id = (i - n) * 3 + c; var p = q; if (cuts == 3) { p.P += axis * (c - 1); if (post) p.Scale.Y /= 3; else p.Scale.X /= 3; }
                     float a = id * 2.4f, h = Vector3.Dot(p.P - F.P, F.U); var way = Push * (.55f + .13f * (id % 4)) + F.R * ((M.Cos(a) < 0 ? -1 : 1) * (4 + id % 3 * 1.5f)) + F.F * (M.Sin(a) * 2.5f); way.Y = 0;
                     p.P += way * (k < 1 ? k : 1 + (k - 1) * .4f) + F.U * (Height(h - .4f, 3 + id % 3 * 2, k) - (h - .4f)); p.Q = Quaternion.Normalize(M.AxisAngle(M.Norm(new Vector3(M.Cos(a), .4f, M.Sin(a))), System.Math.Min(k, 1.2f) * (5 + id % 3 * 2)) * p.Q); p.Scale *= size; o.Add(p);
                 }
