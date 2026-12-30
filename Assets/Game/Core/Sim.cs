@@ -76,6 +76,11 @@ namespace BallGame.Core
         float _jumpTime, _hitCool, _fallTime, _potCool, _landed; Vector3 _ground = Vector3.UnitY;
         Vector2 _swipe, _owed; float _acc;
         public Vector3 PrevP;
+        /// <summary>A picture mostly falls between two steps. This says how far, from 0 to 1. Everything is drawn at that moment, or it would tremble next to the ball on fast screens.</summary>
+        public float Between { get; private set; } = 1; Quaternion _spinWas = Quaternion.Identity; float _sizeWas = R, _bossWas, _rivalWas, _sideWas;
+        float Seen(float was, float now) => M.Abs(now - was) > 1 ? now : M.Lerp(was, now, Between);
+        public float SeenTime => Time - (1 - Between) * Dt; public Vector3 SeenP => Vector3.Lerp(PrevP, Ball.P, Between); public Quaternion SeenSpin => Quaternion.Slerp(_spinWas, Spin, Between); public float SeenSize => Seen(_sizeWas, Size);
+        void Remember() { PrevP = Ball.P; _spinWas = Spin; _sizeWas = Size; _bossWas = BossS; _rivalWas = RivalS; _sideWas = RivalX; Between = 1; }
 
         public Sim(LevelData lv)
         { Level = lv; CoinGone = new bool[lv.Coins.Count]; PowerGone = new bool[lv.Powers.Count]; _near = new float[lv.Obstacles.Count]; _nearDone = new bool[lv.Obstacles.Count]; Restart(); }
@@ -109,7 +114,7 @@ namespace BallGame.Core
         }
         void PutAt(float s)
         {
-            var f = Level.At(s); Form = Before = Level.FormAt(s); Size = SizeOf(Form); Heat = FireT = _comboT = _airT = 0; Combo = 0; Ball.P = f.At(0, Size); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity;
+            var f = Level.At(s); Form = Before = Level.FormAt(s); Size = SizeOf(Form); Heat = FireT = _comboT = _airT = 0; Combo = 0; Ball.P = f.At(0, Size); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity; Remember();
             State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = _potCool = _landed = _cryCool = 0; Array.Clear(_near, 0, _near.Length); _swipe = _owed = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = _om = Vector3.Zero; _wet = false; RivalX = RivalLane; _rivalV = 0;
         }
         float RivalLane => Level.At(RivalS).W * .5f;
@@ -134,15 +139,15 @@ namespace BallGame.Core
         public float Advance(float dt, Vector2 swipe)
         {
             _swipe += swipe; _acc += Math.Min(dt, 0.1f);
-            int n = (int)(_acc / Dt); if (n == 0) return _acc / Dt;
+            int n = (int)(_acc / Dt); if (n == 0) return Between = _acc / Dt;
             var each = _swipe / n; _swipe = Vector2.Zero; _acc -= n * Dt; float part = 1 - M.Exp(-Dt / Feel.SwipeEase);
             for (int i = 0; i < n; i++) { _owed += each; var now = _owed.LengthSquared() < 1e-7f ? _owed : _owed * part; _owed -= now; Step(now); }
-            return _acc / Dt;
+            return Between = _acc / Dt;
         }
 
         public void Step(Vector2 swipe)
         {
-            PrevP = Ball.P; Time += Dt;
+            Remember(); Time += Dt;
             StepObstacles();
             if (State == SimState.Ready)
             {
@@ -505,11 +510,12 @@ namespace BallGame.Core
             var p = RivalAt(); var d = Ball.P - p; float l = d.Length(); if (l < 2 * R && l > 1e-3f) { var f = Level.At(RivalS); float s = Vector3.Dot(d, f.R) < 0 ? -1 : 1; Ball.V += f.R * (s * 3.2f - Vector3.Dot(Ball.V, f.R)); Ball.P += f.R * (s * (2 * R - l) * .5f); _rivalV = -s * 3.2f; if (_hitCool <= 0) { Say(Ev.Bump, (Ball.P + p) * .5f); _hitCool = .25f; } }
         }
         /// <summary>The middle of the rival ball. It hops over obstacles and gaps.</summary>
-        public Vector3 RivalAt()
+        public Vector3 RivalAt() => RivalAt(RivalS, RivalX);
+        Vector3 RivalAt(float s, float x)
         {
-            float s = RivalS, h = 0; foreach (var o in Level.Obstacles) { if (o.Kind == ObstacleKind.Dash) continue; float k = M.Clamp01(1 - M.Abs(o.S - s) / 5f); h = Math.Max(h, 2.9f * k * (2 - k)); }
+            float h = 0; foreach (var o in Level.Obstacles) { if (o.Kind == ObstacleKind.Dash) continue; float k = M.Clamp01(1 - M.Abs(o.S - s) / 5f); h = Math.Max(h, 2.9f * k * (2 - k)); }
             foreach (var (a, b) in Level.Gaps) if (s > a - 1 && s < b + 1) { float k = (s - a + 1) / (b - a + 2); h = Math.Max(h, Math.Min(5, (b - a) * .22f + .6f) * 4 * k * (1 - k)); }
-            return Level.At(s).At(RivalX, R + h);
+            return Level.At(s).At(x, R + h);
         }
 
         void Rules()
@@ -539,13 +545,13 @@ namespace BallGame.Core
 
         public void BossParts(List<Part> o)
         {
-            if (Racing && State != SimState.Won) { float a = RivalS / R; o.Add(new Part(MeshId.Rival, RivalAt(), M.Then(M.AxisAngle(Vector3.UnitX, a), Level.At(RivalS).Rot), Vector3.One)); }
+            if (Racing && State != SimState.Won) { float r = Seen(_rivalWas, RivalS); o.Add(new Part(MeshId.Rival, RivalAt(r, Seen(_sideWas, RivalX)), M.Then(M.AxisAngle(Vector3.UnitX, r / R), Level.At(r).Rot), Vector3.One)); }
             if (!Chase) return;
-            float at = BossMid, s = Math.Max(0, at); var f = Level.At(s); float back = Math.Min(0, at), hop = M.Abs(M.Sin(Time * 9f));
+            float time = SeenTime, boss = Seen(_bossWas, BossS), at = boss + BossMid - BossS, s = Math.Max(0, at); var f = Level.At(s); float back = Math.Min(0, at), hop = M.Abs(M.Sin(time * 9f));
             var p = f.At(0, 0, back);
-            if (Level.Boss == BossKind.Rhino) o.Add(new Part(MeshId.Rhino, p + f.U * (BossOn ? hop * 0.35f : 0), M.Then(M.AxisAngle(Vector3.UnitX, BossOn ? 0.08f * M.Sin(Time * 9f) : 0), f.Rot), Vector3.One));
-            else if (Level.Boss == BossKind.Matatu) o.Add(new Part(MeshId.BossMatatu, p, M.Then(M.AxisAngle(Vector3.UnitY, BossOn ? 0.09f * M.Sin(Time * 5f) : 0), f.Rot), Vector3.One));
-            else o.Add(new Part(Level.Boss == BossKind.Boulder ? MeshId.Boulder : MeshId.BossSnowball, f.At(0, 2.4f, back), M.Then(M.AxisAngle(Vector3.UnitX, BossS / 2.4f), f.Rot), Vector3.One * 2.4f));
+            if (Level.Boss == BossKind.Rhino) o.Add(new Part(MeshId.Rhino, p + f.U * (BossOn ? hop * 0.35f : 0), M.Then(M.AxisAngle(Vector3.UnitX, BossOn ? 0.08f * M.Sin(time * 9f) : 0), f.Rot), Vector3.One));
+            else if (Level.Boss == BossKind.Matatu) o.Add(new Part(MeshId.BossMatatu, p, M.Then(M.AxisAngle(Vector3.UnitY, BossOn ? 0.09f * M.Sin(time * 5f) : 0), f.Rot), Vector3.One));
+            else o.Add(new Part(Level.Boss == BossKind.Boulder ? MeshId.Boulder : MeshId.BossSnowball, f.At(0, 2.4f, back), M.Then(M.AxisAngle(Vector3.UnitX, boss / 2.4f), f.Rot), Vector3.One * 2.4f));
         }
     }
 }

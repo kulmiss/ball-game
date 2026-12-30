@@ -84,7 +84,7 @@ namespace BallGame.Core
         public void Draw(float t, List<Part> o)
         {
             int n = o.Count; if (Broke <= 0) { Parts(t, o); return; }
-            Parts(Broke, o); int end = o.Count; float k = t - Broke, size = 1 - M.Smooth((k - .8f) / .7f);
+            Parts(Broke, o); int end = o.Count; float k = System.Math.Max(0, t - Broke), size = 1 - M.Smooth((k - .8f) / .7f);
             for (int i = n; i < end; i++)
             {
                 var q = o[i]; if (q.Mesh == MeshId.Deck) { o.Add(q); continue; } if (size <= .01f) continue;
@@ -599,7 +599,7 @@ namespace BallGame.Core
     public sealed class Pots : Obstacle
     {
         // What St holds for each pot: 0 loose or not, 1 place, 4 speed, 7 turn, 11 place along the track, 12 how long it lies still.
-        const int K = 13; const float Rad = .42f, Still = .4f; readonly Vector3[] _home; readonly LevelData _lv;
+        const int K = 13; const float Rad = .42f, Still = .4f; float _now; readonly Vector3[] _home; readonly LevelData _lv;
         /// <summary>How heavy a pot is next to the ball.</summary>
         const float Weight = .05f;
         public Pots(float s, LevelData lv, in Frame f, int wide) : base(ObstacleKind.Pots, s, f, wide * (wide + 1) / 2)
@@ -621,7 +621,7 @@ namespace BallGame.Core
         }
         public override void Step(float t, float dt, in Ball b)
         {
-            for (int i = 0; i < Shapes.Length; i++)
+            _now = t; for (int i = 0; i < Shapes.Length; i++)
             {
                 if (St[i * K] == 0) { Shapes[i].On = true; Shapes[i].Set(_home[i], F.Rot); continue; }
                 if (_lv.Thinking) { Shapes[i].On = false; continue; }
@@ -646,7 +646,7 @@ namespace BallGame.Core
             var om = Vector3.Cross(on ? n : Vector3.UnitY, v) / Rad; float turn = om.Length(); if (turn > .01f) Turned(i, Quaternion.Normalize(M.AxisAngle(om / turn, System.Math.Min(turn, 20) * dt) * Turned(i)));   // faster than this only flickers
             St[i * K + 12] = (on && v.LengthSquared() < .12f) || p.Y < F.P.Y - 60 ? St[i * K + 12] + dt : 0; Put(i, 1, p); Put(i, 4, v);
         }
-        public override void Parts(float t, List<Part> o) { for (int i = 0; i < Shapes.Length; i++) { bool loose = St[i * K] > 0; o.Add(new Part(MeshId.Pot, loose ? Get(i, 1) : _home[i], loose ? Turned(i) : F.Rot, One, i % 3)); } }
+        public override void Parts(float t, List<Part> o) { float back = M.Clamp(t - _now, -Sim.Dt, 0); for (int i = 0; i < Shapes.Length; i++) { bool loose = St[i * K] > 0; o.Add(new Part(MeshId.Pot, loose ? Get(i, 1) + (St[i * K + 12] < Still ? Get(i, 4) * back : Vector3.Zero) : _home[i], loose ? Turned(i) : F.Rot, One, i % 3)); } }
     }
 
     /// <summary>A wall with small holes in it. Only the tiny ball fits through.</summary>
