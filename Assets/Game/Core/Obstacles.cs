@@ -605,7 +605,7 @@ namespace BallGame.Core
         public Pots(float s, LevelData lv, in Frame f, int wide) : base(ObstacleKind.Pots, s, f, wide * (wide + 1) / 2)
         {
             _lv = lv; _home = new Vector3[Shapes.Length]; int n = 0; for (int row = 0; row < wide; row++) for (int i = 0; i < wide - row; i++) _home[n++] = f.At((i - (wide - row - 1) * .5f) * .92f, Rad + row * .8f);
-            St = new float[Shapes.Length * K]; for (int i = 0; i < Shapes.Length; i++) { Shapes[i].Kind = ShapeKind.Sphere; Shapes[i].R = Rad; Shapes[i].Touch = Touch.Loose; } Reach = 26;
+            St = new float[Shapes.Length * K]; for (int i = 0; i < Shapes.Length; i++) { Shapes[i].Kind = ShapeKind.Sphere; Shapes[i].R = Rad; Shapes[i].Touch = Touch.Loose; } Reach = 60;   // pots can roll far ahead of the ball
         }
         Vector3 Get(int i, int k) => new Vector3(St[i * K + k], St[i * K + k + 1], St[i * K + k + 2]);
         void Put(int i, int k, Vector3 v) { St[i * K + k] = v.X; St[i * K + k + 1] = v.Y; St[i * K + k + 2] = v.Z; }

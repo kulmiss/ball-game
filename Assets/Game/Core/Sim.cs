@@ -43,7 +43,7 @@ namespace BallGame.Core
         public int NearMisses; public const int CoinsPerNear = 5; const float NearGap = 0.6f;
         readonly float[] _near; readonly bool[] _nearDone;
         /// <summary>What the last magic gate made of the ball, and how big the ball is right now.</summary>
-        public Form Form; public float Size = R;
+        public Form Form, Before; public float Size = R;
         public static float SizeOf(Form f) => f == Form.Giant ? 1.15f : f == Form.Tiny ? .22f : f == Form.Balloon ? .8f : R;
         /// <summary>The fire meter from 0 to 1. Near misses, jumps and smashed things fill it. When it is full the ball burns, and coins count double for a while.</summary>
         public float Heat, FireT; public const float FireTime = 8;
@@ -109,7 +109,7 @@ namespace BallGame.Core
         }
         void PutAt(float s)
         {
-            var f = Level.At(s); Form = Level.FormAt(s); Size = SizeOf(Form); Heat = FireT = _comboT = _airT = 0; Combo = 0; Ball.P = f.At(0, Size); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity;
+            var f = Level.At(s); Form = Before = Level.FormAt(s); Size = SizeOf(Form); Heat = FireT = _comboT = _airT = 0; Combo = 0; Ball.P = f.At(0, Size); PrevP = Ball.P; Ball.V = Vector3.Zero; Ball.S = s; Ball.Grounded = true; Spin = Quaternion.Identity;
             State = SimState.Ready; MagnetT = BoostT = GhostT = 0; _jumpTime = _hitCool = _fallTime = _potCool = _landed = _cryCool = 0; Array.Clear(_near, 0, _near.Length); _swipe = _owed = Vector2.Zero; _acc = 0; _ground = f.U; _groundV = _om = Vector3.Zero; _wet = false; RivalX = RivalLane; _rivalV = 0;
         }
         float RivalLane => Level.At(RivalS).W * .5f;
@@ -119,7 +119,7 @@ namespace BallGame.Core
             Feel = o.Feel; Ball = o.Ball; State = o.State; Time = o.Time; PlayTime = o.PlayTime; CoinsTaken = o.CoinsTaken; Falls = o.Falls; Mult = o.Mult;
             MagnetT = o.MagnetT; BoostT = o.BoostT; GhostT = o.GhostT; Shield = o.Shield; BossS = o.BossS; BossOn = o.BossOn; LastCheckpoint = o.LastCheckpoint;
             _hitCool = o._hitCool; RivalS = o.RivalS; RivalX = o.RivalX; _rivalV = o._rivalV; _om = o._om; _ground = o._ground; _groundV = o._groundV; _jumpTime = o._jumpTime; _landed = o._landed; _potCool = o._potCool; _fallTime = o._fallTime; GotLantern = o.GotLantern;
-            Form = o.Form; Size = o.Size; Heat = o.Heat; FireT = o.FireT; Combo = o.Combo; FireCoins = o.FireCoins; _comboT = o._comboT; _airT = o._airT;
+            Form = o.Form; Before = o.Before; Size = o.Size; Heat = o.Heat; FireT = o.FireT; Combo = o.Combo; FireCoins = o.FireCoins; _comboT = o._comboT; _airT = o._airT;
             Array.Copy(o.CoinGone, CoinGone, CoinGone.Length); Array.Copy(o.PowerGone, PowerGone, PowerGone.Length);
             for (int i = 0; i < Level.Obstacles.Count; i++)
             {
@@ -169,7 +169,7 @@ namespace BallGame.Core
         /// <summary>The magic gates. The ball grows and shrinks quickly, but not in one step.</summary>
         void Change()
         {
-            var f = Level.FormAt(Ball.S); if (f != Form) { Form = f; if (f == Form.Balloon) BoostT = 0; Say(Ev.Form, Ball.P, (int)f); }
+            var f = Level.FormAt(Ball.S); if (f != Form) { Before = Form; Form = f; if (f == Form.Balloon) BoostT = 0; Say(Ev.Form, Ball.P, (int)f); }
             Size += M.Clamp(SizeOf(Form) - Size, -2.4f * Dt, 2.4f * Dt);
         }
         /// <summary>A balloon floats over the track and over gaps, always a little forward. The finger moves it as usual.</summary>
