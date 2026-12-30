@@ -58,11 +58,18 @@ namespace BallGame.Core
     /// </summary>
     public sealed class EvenClock
     {
-        float _owed;
+        float _owed, _beat, _screen;
         public float Next(float dt, float screen)
         {
-            if (dt <= 0 || screen < 20) return dt; float beat = 1 / screen, all = dt + _owed; int n = (int)Math.Round(all / beat); if (n < 1 || n > 4 || Math.Abs(all - n * beat) > beat * .35f) { if (all <= 0) { _owed = all; return 0; } _owed = 0; return all; }
-            float even = n * beat; _owed = all - even; float pay = M.Clamp(_owed * .06f, -beat * .04f, beat * .04f); _owed -= pay; return even + pay;
+            if (dt <= 0 || screen < 20) return dt; if (screen != _screen) { _screen = screen; _beat = 1 / screen; _owed = 0; }
+            // The real beat of a screen is often a little off, so it is measured slowly.
+            int own = (int)Math.Round(dt / _beat); bool fits = own >= 1 && own <= 4 && Math.Abs(dt - own * _beat) < _beat * .35f; if (fits) _beat = M.Clamp(_beat + (dt / own - _beat) * .003f, .88f / screen, 1.14f / screen);
+            float all = dt + _owed; int n = (int)Math.Round(all / _beat);
+            if (n < 1 || n > 4 || Math.Abs(all - n * _beat) > _beat * .35f)
+            {
+                if (all <= 0) { _owed = all; return 0; } _owed = 0; return fits ? own * _beat : all;   // too much is owed: a few thousandths of a second are dropped, because paying them at once would be seen
+            }
+            float even = n * _beat; _owed = all - even; float pay = M.Clamp(_owed * .06f, -_beat * .04f, _beat * .04f); _owed -= pay; return even + pay;
         }
     }
 
