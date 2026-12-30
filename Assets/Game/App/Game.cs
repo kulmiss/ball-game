@@ -92,7 +92,7 @@ namespace BallGame
             if (Data.AutoQuality) Data.Detail = _guard.Detail; if (_guard.GaveUpSpeed && !_slowNoted) { _slowNoted = true; Data.SlowStarts++; } ApplyQuality(); Debug.Log($"[Speed] detail {_guard.Detail}, {_guard.Target} pictures a second");
         }
         /// <summary>A folding phone was opened or closed, so another number of points is right.</summary>
-        public void ScreenChanged() { if (_guard != null) { ApplyQuality(); _guard.Rest(); } }
+        public void ScreenChanged() { _edges = false; if (_guard != null) { ApplyQuality(); _guard.Rest(); } }
         void ApplyQuality()
         {
             int d = _guard.Detail; Critters.Reach = d == 0 ? .6f : d == 1 ? .75f : 1; View.Far = d == 0 ? .75f : 1; View.Sun.shadows = d <= 1 ? LightShadows.None : LightShadows.Soft; View.Fine(d >= 4);
@@ -182,12 +182,13 @@ namespace BallGame
         /// <summary>Finger movement in screen widths, right and up are positive.</summary>
         public void Swipe(Vector2 v) => _swipe += v;
 
-        int _stay = int.MinValue;
+        int _stay = int.MinValue; bool _edges;
         void Update()
         {
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_adOpen) _ui.Back(); WatchAd();
             // The screen stays on while a ball rolls. A game that was left in a menu lets the phone sleep.
             int stay = Now == Mode.Menu || Now == Mode.Paused || (Now == Mode.Over && !_ending && !_loading) ? SleepTimeout.SystemSetting : SleepTimeout.NeverSleep; if (stay != _stay) Screen.sleepTimeout = _stay = stay;
+            bool edges = Now == Mode.Playing; if (edges != _edges) Device.KeepEdges(_edges = edges);
             var sim = View.Sim; if (_loading || sim == null) return; float dt = Application.isEditor ? Time.deltaTime : _clock.Next(Time.deltaTime, _guard.Target);
             if (Now == Mode.Menu) { View.Draw(1, dt, false); _menuT += dt; View.MenuCamera(_menuT); Sound.Roll(0, false); return; }
             if (Now == Mode.Paused || (Now == Mode.Over && !_ending)) { Sound.Roll(0, false); return; }

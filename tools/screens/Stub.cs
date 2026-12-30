@@ -1,7 +1,7 @@
 using System; using System.Collections; using System.Collections.Generic; using BallGame.Core; using UnityEngine;
 namespace BallGame {
  public static class UnityBridge{ public static Color Rgb(int c)=>new((c>>16&255)/255f,(c>>8&255)/255f,(c&255)/255f); public static Vector3 U(this System.Numerics.Vector3 v)=>new(v.X,v.Y,v.Z); }
- public static class Device{ public static float BestRate=120; public static void WantRate(int r){} public static void Buzz(int ms){} public static void Share(string s){} }
+ public static class Device{ public static float BestRate=120; public static void WantRate(int r){} public static void Buzz(int ms){} public static void KeepEdges(bool on){} public static void Share(string s){} }
  public static class Reminder{ public static bool Possible=>true; public static void Ask(Action<bool> d)=>d(true); public static void Plan(DateTime a,string b,string c){} public static void Cancel(){} }
  public static class SaveStore{ public static SaveData D=new(); public static SaveData Load()=>D; public static bool Write(SaveData d)=>true; static readonly Dictionary<int,Ghost> G=new(); public static Ghost ReadGhost(LevelData l)=>G.GetValueOrDefault(l.Number); public static void WriteGhost(int n,Ghost g)=>G[n]=g; }
  public class Sound:MonoBehaviour{ public SaveData Data; public void Play(string n,float v=1,float p=1){} public void Coin(){} public void Cry(Beast b){} public void Tune(string n){} public void Roll(float a,bool b){} public IEnumerator Ready(){ yield return null; } }

@@ -40,6 +40,27 @@ namespace BallGame
             }
             catch (System.Exception e) { Debug.LogWarning("Screen speed: " + e.Message); }
         }
+        /// <summary>While a ball rolls, a swipe that starts at the left or right edge belongs to the game. Otherwise Android takes it for its "back" and the game pauses.</summary>
+        public static void KeepEdges(bool on)
+        {
+            try
+            {
+                using (var v = new AndroidJavaClass("android.os.Build$VERSION")) if (v.GetStatic<int>("SDK_INT") < 29) return; var a = Activity;
+                a.Call("runOnUiThread", new AndroidJavaRunnable(() =>
+                {
+                    try
+                    {
+                        using (var w = a.Call<AndroidJavaObject>("getWindow")) using (var view = w.Call<AndroidJavaObject>("getDecorView")) using (var list = new AndroidJavaObject("java.util.ArrayList"))
+                        {
+                            if (on) using (var all = new AndroidJavaObject("android.graphics.Rect", 0, 0, view.Call<int>("getWidth"), view.Call<int>("getHeight"))) list.Call<bool>("add", all);
+                            w.Call("setSystemGestureExclusionRects", list);
+                        }
+                    }
+                    catch (System.Exception e) { Debug.LogWarning("Screen edges: " + e.Message); }
+                }));
+            }
+            catch (System.Exception e) { Debug.LogWarning("Screen edges: " + e.Message); }
+        }
         public static void Buzz(int ms)
         {
             try
@@ -62,6 +83,7 @@ namespace BallGame
 #else
         static float ListedRate() => 0;
         public static void WantRate(int rate) { }
+        public static void KeepEdges(bool on) { }
         public static void Buzz(int ms) { }
         public static void Share(string text) { GUIUtility.systemCopyBuffer = text; Debug.Log("Share: " + text); }
 #endif
