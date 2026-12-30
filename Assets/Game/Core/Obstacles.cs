@@ -432,7 +432,8 @@ namespace BallGame.Core
             for (int i = 0; i < _n; i++)
             {
                 Pose(t, i, out var p, out var q, out var sc);
-                Shapes[i].On = sc > 0.6f;
+                // One that appears right where the ball is stays soft until it is gone.
+                Shapes[i].On = sc > 0.6f && (Shapes[i].On || (p - b.P).LengthSquared() > 6.25f);
                 if (!Shapes[i].On) Shapes[i].HasPrev = false; else Shapes[i].Set(p + F.U * 0.65f, M.Then(Turn, q));
             }
         }

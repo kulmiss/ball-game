@@ -359,7 +359,12 @@ namespace BallGame.Core
                 {
                     if (!o.Shapes[k].On || !o.Shapes[k].HasPrev) continue;
                     var kind = o.Shapes[k].Touch;
-                    if (kind < Touch.Launch && kind != Touch.Floor && GhostT > 0) continue; if (o.Broke > 0 && kind != Touch.Floor) continue;
+                    if (kind < Touch.Launch && kind != Touch.Floor && GhostT > 0)
+                    {
+                        // The protection does not end inside something, or the ball would be thrown out of it in one moment.
+                        if (GhostT <= 2 * Dt && o.Broke <= 0 && o.Shapes[k].Hit(Ball.P, Size, out _, out _, out _)) GhostT = 3 * Dt; continue;
+                    }
+                    if (o.Broke > 0 && kind != Touch.Floor) continue;
                     if (!o.Shapes[k].Hit(Ball.P, Size, out var n, out var depth, out var at)) continue;
                     var sv = o.Shapes[k].VelocityAt(at, Dt);
                     if (kind == Touch.Floor)
