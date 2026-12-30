@@ -80,5 +80,14 @@ namespace BallGame.Tests
             var s = New(n); var bot = new AutoPilot(s, LevelBuilder.Build(n)); while (s.Time < 90 && s.State != SimState.Won && s.State != SimState.Fell && s.State != SimState.TimeUp) { s.Step(bot.Next()); s.Events.Clear(); }
             Assert.AreEqual(SimState.Won, s.State, $"stopped at {s.Ball.S:0} of {s.Level.FinishS}"); Assert.GreaterOrEqual(s.CoinsTaken, s.Level.Coins.Count * 0.5f);
         }
+        /// <summary>The ball never jumps to another place in one moment, also not when its protection ends inside something.</summary>
+        [Test] public void TheBallNeverJumpsInOneMoment([Values(71, 77, 90, 94, 95)] int n, [Values(0, 1, 2)] int seed)
+        {
+            var s = new Sim(LevelBuilder.Build(n)); var bot = new AutoPilot(s, LevelBuilder.Build(n)) { Noise = .3f * seed, React = seed * 6, Seed = (uint)(n * 9 + seed) };
+            for (int i = 0; i < 120 * 60 && s.State != SimState.Won && s.State != SimState.Fell; i++)
+            {
+                if (i % 200 == 0) s.GhostT = 1.2f; var was = s.Ball.P; s.Step(bot.Next()); if (s.State == SimState.Rolling) Assert.Less((s.Ball.P - was - s.Ball.V * Sim.Dt).Length(), .45f, "at " + s.Ball.S);
+            }
+        }
     }
 }

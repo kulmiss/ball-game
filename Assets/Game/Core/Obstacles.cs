@@ -67,6 +67,8 @@ namespace BallGame.Core
         protected float Cycle(float t) => M.Frac(t / Period + Phase);
         public abstract void Step(float t, float dt, in Ball b);
         public virtual void OnTouch(int shape, in Ball b) { }
+        /// <summary>Nothing may appear so close before the ball that there is no time to move aside. It then comes with the next round.</summary>
+        protected static bool TooNear(Vector3 p, in Ball b) => (p - b.P).LengthSquared() < 15 * 15;
         public abstract void Parts(float t, List<Part> o);
         public virtual void Reset() { for (int i = 0; i < St.Length; i++) St[i] = 0; Broke = 0; ClearMotion(); }
         /// <summary>When a giant ball smashed it, or 0, and how fast that ball was.</summary>
@@ -408,7 +410,7 @@ namespace BallGame.Core
         readonly Frame[] _path; readonly int _n; const float Range = 30f;
         public Boda(float s, LevelData lv, int n) : base(ObstacleKind.Boda, s, lv.At(s), n)
         {
-            _n = n; Period = 5f; Reach = Range * 0.5f + 8f; _path = new Frame[(int)Range + 2];
+            _n = n; St = new float[n]; Period = 5f; Reach = Range * 0.5f + 8f; _path = new Frame[(int)Range + 2];
             for (int i = 0; i < _path.Length; i++) _path[i] = lv.At(s - Range * 0.5f + i);
             for (int i = 0; i < n; i++) { Shapes[i].Kind = ShapeKind.Capsule; Shapes[i].R = 0.45f; Shapes[i].Half = new Vector3(0.65f, 0, 0); }
         }
@@ -432,12 +434,13 @@ namespace BallGame.Core
             for (int i = 0; i < _n; i++)
             {
                 Pose(t, i, out var p, out var q, out var sc);
-                Shapes[i].On = sc > 0.6f;
+                if (Along(t, i) > Range - 1 && !Shapes[i].On && TooNear(p, b)) St[i] = 1; else if (sc < .5f) St[i] = 0;
+                Shapes[i].On = sc > 0.6f && St[i] == 0;
                 if (!Shapes[i].On) Shapes[i].HasPrev = false; else Shapes[i].Set(p + F.U * 0.65f, M.Then(Turn, q));
             }
         }
         public override void Parts(float t, List<Part> o)
-        { for (int i = 0; i < _n; i++) { Pose(t, i, out var p, out var q, out var sc); if (sc > 0.02f) o.Add(new Part(MeshId.Boda, p, q, One * sc, i)); } }
+        { for (int i = 0; i < _n; i++) { if (St[i] > 0) continue; Pose(t, i, out var p, out var q, out var sc); if (sc > 0.02f) o.Add(new Part(MeshId.Boda, p, q, One * sc, i)); } }
     }
 
     /// <summary>A rope bridge that leans towards the ball.</summary>
@@ -565,7 +568,7 @@ namespace BallGame.Core
         readonly Frame[] _path; readonly int _n; const float Range = 36f, Rad = .55f;
         public Logs(float s, LevelData lv, int n) : base(ObstacleKind.Log, s, lv.At(s), n)
         {
-            _n = n; Reach = Range * .5f + 8; _path = new Frame[(int)Range + 2]; for (int i = 0; i < _path.Length; i++) _path[i] = lv.At(s - Range * .5f + i);
+            _n = n; St = new float[n]; Reach = Range * .5f + 8; _path = new Frame[(int)Range + 2]; for (int i = 0; i < _path.Length; i++) _path[i] = lv.At(s - Range * .5f + i);
             for (int i = 0; i < n; i++) { Shapes[i].Kind = ShapeKind.Capsule; Shapes[i].R = Rad; Shapes[i].Half = new Vector3(W * .42f, 0, 0); }
         }
         float Along(float t, int i) => (1 - M.Frac(t / Period + Phase + i / (float)_n)) * Range;
@@ -575,9 +578,9 @@ namespace BallGame.Core
             p = f.At(side * f.W * .46f, Rad + .1f * M.Abs(M.Sin(a * 1.3f + i))); q = M.Then(M.AxisAngle(Vector3.UnitX, a / Rad), f.Rot); sc = M.Clamp01(System.Math.Min(a, Range - a) / 2);
         }
         public override void Step(float t, float dt, in Ball b)
-        { for (int i = 0; i < _n; i++) { Pose(t, i, out var p, out var q, out var sc); Shapes[i].On = sc > .6f; if (!Shapes[i].On) Shapes[i].HasPrev = false; else Shapes[i].Set(p, q); } }
+        { for (int i = 0; i < _n; i++) { Pose(t, i, out var p, out var q, out var sc); if (Along(t, i) > Range - 1 && !Shapes[i].On && TooNear(p, b)) St[i] = 1; else if (sc < .5f) St[i] = 0; Shapes[i].On = sc > .6f && St[i] == 0; if (!Shapes[i].On) Shapes[i].HasPrev = false; else Shapes[i].Set(p, q); } }
         public override void Parts(float t, List<Part> o)
-        { for (int i = 0; i < _n; i++) { Pose(t, i, out var p, out var q, out var sc); if (sc > .02f) o.Add(new Part(MeshId.Log, p, q, new Vector3(W * .92f, 1, 1) * sc)); } }
+        { for (int i = 0; i < _n; i++) { if (St[i] > 0) continue; Pose(t, i, out var p, out var q, out var sc); if (sc > .02f) o.Add(new Part(MeshId.Log, p, q, new Vector3(W * .92f, 1, 1) * sc)); } }
     }
 
     /// <summary>Two big shields side by side. While one is down, the other is up, so one way is always open.</summary>
