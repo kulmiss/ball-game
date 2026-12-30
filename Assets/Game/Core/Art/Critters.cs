@@ -88,17 +88,19 @@ namespace BallGame.Core
         {
             foreach (var z in s.Level.Zones) for (int e = 0; e < 2; e++)
             {
-                float at = e == 0 ? z.A : z.B; if (at < s.Ball.S - 12 || at > s.Ball.S + 130) continue; int f = e == 0 ? (int)z.Form : 0; var g = s.Level.At(at); float k = (g.W + .95f) / 3.88f; var p = g.At(0, Props.GateUp * k); var q = g.Rot; var size = Vector3.One * k;
+                float at = e == 0 ? z.A : z.B; if (at < s.Ball.S - 12 || at > s.Ball.S + (Reach < 1 ? 130 : 170)) continue; int f = e == 0 ? (int)z.Form : 0; var g = s.Level.At(at); float k = (g.W + .95f) / 3.88f; var p = g.At(0, Props.GateUp * k); var q = g.Rot; var size = Vector3.One * k;
                 o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, time * .35f), q), size, f)); o.Add(new Part(MeshId.MagicGate, p + g.U * (.12f * M.Sin(time * 2.6f)), q, size, f + 4)); o.Add(new Part(MeshId.MagicGate, p, M.Then(M.AxisAngle(Vector3.UnitZ, -time * 1.7f), q), size * (1 + .05f * M.Sin(time * 4)), f + 8));
             }
             var v = s.Ball.V; int n = o.Count;
             if ((s.Form == Form.Balloon || (s.Before == Form.Balloon && s.Form != Form.Giant)) && s.State != SimState.Fell) { var r = s.Level.At(s.Ball.S); float lean = M.Clamp(Vector3.Dot(v, r.R) * .05f, -.4f, .4f), open = M.Clamp01((s.SeenSize - Sim.R) / .3f); if (open > .02f) o.Add(new Part(MeshId.Basket, s.SeenP, M.Then(M.AxisAngle(Vector3.UnitZ, lean), r.Rot), Vector3.One * (s.SeenSize * open))); }
             Keep(n, o);
         }
+        /// <summary>Far animals grow over the last metres before they are seen in full, so that none of them pops up.</summary>
+        static float Grown(float left) => .02f + .98f * M.Smooth(left / 12);
         /// <summary>Everything that moves in the scene: obstacles, boss and animals. time keeps going while the game waits.</summary>
         public static void Scene(Sim s, WorldMesh w, float time, List<Part> o)
         {
-            foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - (b.Kind == ObstacleKind.Pots ? 60 : 25) && b.S < s.Ball.S + 130) b.Draw(s.SeenTime, o);
+            foreach (var b in s.Level.Obstacles) if (b.S > s.Ball.S - (b.Kind == ObstacleKind.Pots ? 60 : 25) && b.S < s.Ball.S + (Reach < 1 ? 130 : 170)) b.Draw(s.SeenTime, o);
             Magic(s, time, o);
             int first = o.Count; s.BossParts(o); Keep(first, o); _eye = s.Ball.P;
             if (!ModelBank.Loaded) return;
@@ -113,7 +115,7 @@ namespace BallGame.Core
             {
                 float dz = c.Home.Z - ball.Z; if (c.Habit == Habit.Float)
                 {
-                    if (dz > -40 && dz < (c.Kind == Beast.Bird ? 210 : 120)) o.Add(new Part(MeshId.Balloon, c.Home + new Vector3(M.Sin(time * .13f + c.Phase * 9) * 3, M.Sin(time * .4f + c.Phase * 7) * 1.2f, 0), M.Then(M.AxisAngle(Vector3.UnitZ, .04f * M.Sin(time * .5f + c.Phase * 5)), M.AxisAngle(Vector3.UnitY, time * .1f + c.Phase * 6)), Vector3.One * c.Scale, ((int)(c.Phase * 40) & 3) + (int)c.Started + 1)); continue;
+                    float end = c.Kind == Beast.Bird ? 210 : 120; if (dz > -40 && dz < end) o.Add(new Part(MeshId.Balloon, c.Home + new Vector3(M.Sin(time * .13f + c.Phase * 9) * 3, M.Sin(time * .4f + c.Phase * 7) * 1.2f, 0), M.Then(M.AxisAngle(Vector3.UnitZ, .04f * M.Sin(time * .5f + c.Phase * 5)), M.AxisAngle(Vector3.UnitY, time * .1f + c.Phase * 6)), Vector3.One * (c.Scale * Grown(end - dz)), ((int)(c.Phase * 40) & 3) + (int)c.Started + 1)); continue;
                 }
                 if (c.Habit == Habit.Drive)
                 {
@@ -124,14 +126,14 @@ namespace BallGame.Core
                 {
                     // A dolphin: mostly under water, then one long jump beside the track.
                     if (dz < -20 || dz > 110) continue; float q = M.Frac(time / 3.4f + c.Phase); if (q > .55f) continue; float u = q / .55f, dir = c.Side; var at = c.Home + new Vector3(0, -1.6f + 5.4f * 4 * u * (1 - u) * .8f, (u - .5f) * 11 * dir);
-                    Pose(c.Kind, at, M.Then(M.AxisAngle(Vector3.UnitX, -(1 - 2 * u) * 1.0f), M.AxisAngle(Vector3.UnitY, dir > 0 ? 0 : M.PI)), c.Scale, time, 0, 0, 0, 0, o); continue;
+                    Pose(c.Kind, at, M.Then(M.AxisAngle(Vector3.UnitX, -(1 - 2 * u) * 1.0f), M.AxisAngle(Vector3.UnitY, dir > 0 ? 0 : M.PI)), c.Scale * Grown(110 - dz), time, 0, 0, 0, 0, o); continue;
                 }
                 if (c.Habit == Habit.Cheer && (dz > 72 * Reach || (HideGreeters && c.Started > 0))) continue;
-                if (c.Habit != Habit.Herd && (dz < (s.State == SimState.Won ? -75 : c.Habit == Habit.Fly ? -65 : -30) || dz > 105 * Reach)) continue; float t = time + c.Phase * 7;
+                if (c.Habit != Habit.Herd && (dz < (s.State == SimState.Won ? -75 : c.Habit == Habit.Fly ? -65 : -30) || dz > 105 * Reach)) continue; float t = time + c.Phase * 7, size = c.Scale * Grown((c.Habit == Habit.Cheer ? 72 : 105) * Reach - dz);
                 if (c.Habit == Habit.Graze)
                 {
                     float cyc = M.Frac(t / 11f), eat = M.Smooth(cyc * 6) * (1 - M.Smooth((cyc - .55f) * 6)); var d = ball - c.Home; float want = (float)Math.Atan2(d.X, d.Z) - c.Yaw; want = (float)Math.Atan2(M.Sin(want), M.Cos(want));
-                    float see = M.Clamp01(1.4f - d.Length() / 32f) * (1 - eat); Pose(c.Kind, c.Home, M.AxisAngle(Vector3.UnitY, c.Yaw), c.Scale, t, 0, 0, eat, M.Clamp(want, -1.1f, 1.1f) * see, o);
+                    float see = M.Clamp01(1.4f - d.Length() / 32f) * (1 - eat); Pose(c.Kind, c.Home, M.AxisAngle(Vector3.UnitY, c.Yaw), size, t, 0, 0, eat, M.Clamp(want, -1.1f, 1.1f) * see, o);
                 }
                 else if (c.Habit == Habit.Cheer)
                 {
@@ -139,23 +141,23 @@ namespace BallGame.Core
                     bool hello = c.Started > 0, joy = hello || s.State == SimState.Won || s.State == SimState.Jumping; if (!joy) c.JoyAt = -1; else if (c.JoyAt < 0 || c.JoyAt > time) c.JoyAt = time;
                     // The first jump starts from the ground, and the arms go up smoothly.
                     float since = joy && !hello ? time - c.JoyAt : 0, k = hello ? 1 : joy ? M.Smooth(since / .3f) : 0, beat = hello ? time * 2.1f + c.Phase : time * .7f + c.Phase, jump = hello ? beat : Math.Max(0, since - M.Frac(c.Phase) * .25f) * 2.1f; float hop = joy ? M.Abs(M.Sin(jump * M.PI)) * (hello ? .22f : .7f) * c.Scale : 0;
-                    Pose(c.Kind, c.Home + new Vector3(0, hop, 0), M.Then(M.AxisAngle(Vector3.UnitZ, M.Sin(beat * M.PI) * .03f * (1 - k) + M.Sin(jump * M.PI) * .10f * k), M.AxisAngle(Vector3.UnitY, c.Yaw)), c.Scale, hello ? t * 2.4f : t + since * 1.4f, hello ? beat : beat + since * 1.4f, .55f * k, -.35f * k, M.Sin(t * .8f) * .35f, o);
+                    Pose(c.Kind, c.Home + new Vector3(0, hop, 0), M.Then(M.AxisAngle(Vector3.UnitZ, M.Sin(beat * M.PI) * .03f * (1 - k) + M.Sin(jump * M.PI) * .10f * k), M.AxisAngle(Vector3.UnitY, c.Yaw)), size, hello ? t * 2.4f : t + since * 1.4f, hello ? beat : beat + since * 1.4f, .55f * k, -.35f * k, M.Sin(t * .8f) * .35f, o);
                 }
                 else if (c.Habit == Habit.Wander)
                 {
                     const float R = 3.4f; float speed = .85f * c.Scale, a = c.Side * t * speed / R; float x = c.Home.X + M.Cos(a) * R, z = c.Home.Z + M.Sin(a) * R; var p = new Vector3(x, w.GroundAt(x, z), z);
-                    Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(-M.Sin(a) * c.Side, M.Cos(a) * c.Side)), c.Scale, t, t * speed / (2.1f * c.Scale), 1, 0, M.Sin(t * .6f) * .5f, o);
+                    Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(-M.Sin(a) * c.Side, M.Cos(a) * c.Side)), size, t, t * speed / (2.1f * c.Scale), 1, 0, M.Sin(t * .6f) * .5f, o);
                 }
                 else if (c.Habit == Habit.Herd)
                 {
                     if (c.Started < 0) { if (dz < 34 && s.State != SimState.Ready) c.Started = time + c.Phase * .5f; } if (c.Started > time + 5 || s.State == SimState.Ready) c.Started = -1;   // a new try: the herd waits again
                     float run = c.Started >= 0 ? Math.Max(0, time - c.Started) : 0, z = c.Home.Z + run * 12.5f - 3 * (1 - M.Exp(-run)); if (z - ball.Z > 105 || z - ball.Z < (s.State == SimState.Won ? -75 : -25)) continue;
-                    float x0 = w.TrackX(z) + c.Home.X, x1 = w.TrackX(z + 1) + c.Home.X; var p = new Vector3(x0, w.GroundAt(x0, z), z); Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(x1 - x0, 1)), c.Scale, t, run * 2.3f + c.Phase, run > 0 ? 2 : 0, run > 0 ? 0 : .8f, 0, o);
+                    float x0 = w.TrackX(z) + c.Home.X, x1 = w.TrackX(z + 1) + c.Home.X; var p = new Vector3(x0, w.GroundAt(x0, z), z); Pose(c.Kind, p, M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(x1 - x0, 1)), c.Scale * Grown(105 - (z - ball.Z)), t, run * 2.3f + c.Phase, run > 0 ? 2 : 0, run > 0 ? 0 : .8f, 0, o);
                 }
                 else
                 {
                     float a = c.Side * time * .16f + c.Phase, R = 26 + c.Phase * 5; var p = c.Home + new Vector3(M.Cos(a) * R, M.Sin(time * .7f + c.Phase * 9) * 1.2f, M.Sin(a) * R); bool glide = M.Frac(t / 5) > .7f;
-                    Pose(c.Kind, p, M.Then(M.AxisAngle(Vector3.UnitZ, .25f * c.Side), M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(-M.Sin(a) * c.Side, M.Cos(a) * c.Side))), c.Scale, t, glide ? .02f : t * 2.4f, 1, 0, 0, o);
+                    Pose(c.Kind, p, M.Then(M.AxisAngle(Vector3.UnitZ, .25f * c.Side), M.AxisAngle(Vector3.UnitY, (float)Math.Atan2(-M.Sin(a) * c.Side, M.Cos(a) * c.Side))), size, t, glide ? .02f : t * 2.4f, 1, 0, 0, o);
                 }
             }
         }

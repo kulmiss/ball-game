@@ -91,7 +91,7 @@ namespace BallGame
             foreach (var c in lv.Powers) { var t = Make("Power", _power[(int)c.Kind], _glow, _level, false).transform; t.position = c.P.U(); t.localScale = Vector3.one * 1.25f; _powers.Add(t); }
             if (lv.Lantern is System.Numerics.Vector3 l) { _lantern = Make("Lantern", _lanternM, _glow, _level, false).transform; _lantern.position = l.U(); }
             yield return null; if (!_backs.TryGetValue(th.Key, out var back)) _backs[th.Key] = back = made.Back.Make("Backdrop"); _skyT.GetComponent<MeshFilter>().sharedMesh = back; _rain.Clear(); yield return null;
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = UnityBridge.Rgb(th.Fog); RenderSettings.fogStartDistance = th.FogStart; RenderSettings.fogEndDistance = th.FogEnd; RenderSettings.skybox = null;
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = UnityBridge.Rgb(th.Fog); Haze(); RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight; Color amb = UnityBridge.Rgb(th.Ambient); RenderSettings.ambientSkyColor = Color.Lerp(Color.white, amb, .45f) * .62f; RenderSettings.ambientEquatorColor = Color.Lerp(Color.white, amb, .75f) * .52f; RenderSettings.ambientGroundColor = amb * .42f;
             Sun.color = UnityBridge.Rgb(th.SunLight); Sun.intensity = 0.64f; Look(th); _haze = th.FogEnd + 5; _dustC = UnityBridge.Rgb(new[] { 0xE8C48A, 0xF4E3BE, 0xD9C2A8, 0xC9B8E0, 0xFFFFFF }[lv.World], 110); Sun.transform.rotation = Quaternion.Euler(th.SunPitch, 180 - th.SunYaw, 0); Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = UnityBridge.Rgb(th.Fog); Cam.farClipPlane = 520; Rig.Snap(true); var all = Prepare(); while (all.MoveNext()) yield return null;
         }
@@ -212,8 +212,10 @@ namespace BallGame
         /// <summary>True while the ball shop is open: the camera comes close and shows the ball above the list.</summary>
         public bool ShopLook;
         /// <summary>How far the world is drawn. 1 is up to where the haze hides it.</summary>
-        public float Far = 1;
-        float _shopK;
+        public float Far { get => _far; set { _far = value; if (_theme != null) Haze(); } }
+        float _far = 1, _shopK;
+        /// <summary>On a weak phone the haze comes closer too. Otherwise the world would appear in pieces in front of it.</summary>
+        void Haze() { RenderSettings.fogStartDistance = _theme.FogStart * _far; RenderSettings.fogEndDistance = _theme.FogEnd * _far; }
         public void MenuCamera(float t)
         {
             _shopK = Mathf.MoveTowards(_shopK, ShopLook ? 1 : 0, Time.deltaTime * 3.5f); float z = Mathf.SmoothStep(0, 1, _shopK);
