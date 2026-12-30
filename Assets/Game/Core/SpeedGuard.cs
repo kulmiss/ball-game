@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace BallGame.Core
 {
@@ -22,6 +23,12 @@ namespace BallGame.Core
         public SpeedGuard(int detail, float screen = 60, bool keep = false) { Detail = _from = _first = Math.Min(Most, Math.Max(0, detail)); _fast = RateFor(screen); Target = _fast; _fixed = keep; Rest(); }
         /// <summary>The best even speed for a screen. A 144 screen shows 72, because 144 is too much and 120 would be uneven.</summary>
         public static int RateFor(float screen) => screen < 80 ? 60 : screen <= 121 ? (int)(screen + .5f) : screen % 60 < 1 ? 120 : screen / 2 >= 60 ? (int)(screen / 2 + .5f) : 60;
+
+        /// <summary>The screen speed to ask the phone for. Many phones ignore a speed that is not on their list, so a 144 screen that shows 72 pictures must be asked for 144.</summary>
+        public static float RateToAsk(int target, IEnumerable<float> listed)
+        {
+            float best = 0; foreach (float r in listed) { float times = r / target; int n = (int)Math.Round(times); if (n >= 1 && Math.Abs(times - n) < .02f && (best == 0 || r < best)) best = r; } return best > 0 ? best : target;
+        }
 
         /// <summary>The first moments after a change are always a little slow and do not count.</summary>
         public void Rest() { _rest = 1.5f; _sum = 0; _n = 0; _bad = 0; }
@@ -63,7 +70,7 @@ namespace BallGame.Core
         {
             if (dt <= 0 || screen < 20) return dt; if (screen != _screen) { _screen = screen; _beat = 1 / screen; _owed = 0; }
             // The real beat of a screen is often a little off, so it is measured slowly.
-            int own = (int)Math.Round(dt / _beat); bool fits = own >= 1 && own <= 4 && Math.Abs(dt - own * _beat) < _beat * .35f; if (fits) _beat = M.Clamp(_beat + (dt / own - _beat) * .003f, .88f / screen, 1.14f / screen);
+            int own = (int)Math.Round(dt / _beat); bool fits = own >= 1 && own <= 4 && Math.Abs(dt - own * _beat) < _beat * .35f; if (fits) _beat = M.Clamp(_beat + (dt / own - _beat) * .003f, .8f / screen, 1.25f / screen);
             float all = dt + _owed; int n = (int)Math.Round(all / _beat);
             if (n < 1 || n > 4 || Math.Abs(all - n * _beat) > _beat * .35f)
             {
