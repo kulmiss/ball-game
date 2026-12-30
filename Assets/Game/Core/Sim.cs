@@ -176,8 +176,8 @@ namespace BallGame.Core
         void Fly(Vector2 sw)
         {
             var f = Level.At(Ball.S); var side = f.R; var fwd = M.Norm(new Vector3(f.F.X, 0, f.F.Z)); const float high = 2.6f, slow = 7, fast = 13;
-            float vs = Vector3.Dot(Ball.V, side), vf = Vector3.Dot(Ball.V, fwd); Ball.V += side * (sw.X * Feel.PushSide * .8f * M.Clamp01((11 - vs * (sw.X < 0 ? -1f : 1f)) / 5f));
-            Ball.V += fwd * (sw.Y >= 0 ? sw.Y * Feel.PushForward * M.Clamp01((fast - vf) / 4f) : sw.Y * Feel.PushBack * M.Clamp01((vf - 3) / 4f));
+            float vs = Vector3.Dot(Ball.V, side), vf = Vector3.Dot(Ball.V, fwd); Ball.V += side * Push(sw.X * Feel.PushSide * .8f, 11 - vs * (sw.X < 0 ? -1f : 1f), 5);
+            Ball.V += fwd * (sw.Y >= 0 ? Push(sw.Y * Feel.PushForward, fast - vf, 4) : Push(sw.Y * Feel.PushBack, vf - 3, 4));
             if (vf < slow) Ball.V += fwd * (Math.Min(slow - vf, 1) * 10 * Dt); else if (vf > fast) Ball.V -= fwd * ((vf - fast) * (1 - M.Exp(-Dt / .5f)));
             Ball.V -= side * (vs * (1 - M.Exp(-Dt / .5f))); if (Level.Wind > 0) Ball.V += side * (Gust * Level.Wind * .5f * Dt);
             float want = f.P.Y + high + .22f * M.Sin(Time * 2.4f); Ball.V.Y += ((want - Ball.P.Y) * 10 - Ball.V.Y * 4.5f) * Dt;
@@ -185,6 +185,8 @@ namespace BallGame.Core
             float x = Vector3.Dot(Ball.P - f.P, side), over = M.Abs(x) - Math.Max(.3f, f.W - .5f); if (over > 0) { float to = x < 0 ? -1 : 1; Ball.V -= side * (to * (over * 45 + Math.Max(0, Vector3.Dot(Ball.V, side) * to) * 9) * Dt); }
         }
 
+        /// <summary>A push gets weaker when only little speed is left to gain, and even the wildest swipe never gives more than that.</summary>
+        static float Push(float want, float room, float soft) { room = Math.Max(0, room); return M.Clamp(want * M.Clamp01(room / soft), -room, room); }
         void Drive(Vector2 sw)
         {
             var f = Level.At(Ball.S); var n = Ball.Grounded ? _ground : Vector3.UnitY;
@@ -192,10 +194,10 @@ namespace BallGame.Core
             float air = Ball.Grounded ? 1f : Feel.AirControl;
             bool jump = State == SimState.Jumping;
             // A wild swipe cannot fling the ball away: the push gets weaker the faster it already goes that way.
-            float vs = Vector3.Dot(Ball.V, side); Ball.V += side * (sw.X * Feel.PushSide * (Form == Form.Tiny ? .75f : 1) * air * M.Clamp01((Feel.SideSpeed - vs * (sw.X < 0 ? -1f : 1f)) / 5f));
+            float vs = Vector3.Dot(Ball.V, side); Ball.V += side * Push(sw.X * Feel.PushSide * (Form == Form.Tiny ? .75f : 1) * air, Feel.SideSpeed - vs * (sw.X < 0 ? -1f : 1f), 5);
             float vf = Vector3.Dot(Ball.V, fwd);
             float max = jump ? Feel.JumpSpeed : BoostT > 0 ? Feel.BoostSpeed : Form == Form.Tiny ? 14 : Feel.MaxSpeed;
-            float push = sw.Y >= 0 ? sw.Y * Feel.PushForward * (jump ? 1.6f : 1f) * M.Clamp01((max - vf) / 4f) : sw.Y * Feel.PushBack * M.Clamp01((vf + 5f) / 3f);
+            float push = sw.Y >= 0 ? Push(sw.Y * Feel.PushForward * (jump ? 1.6f : 1f), max - vf, 4) : Push(sw.Y * Feel.PushBack, vf + 5f, 3);
             // A slow ball still rolls down the ramp and makes the jump. Once it has landed it rolls out by itself.
             if (jump && _landed > 0) push = 0; else if (jump && Ball.Grounded && vf < 7) Ball.V += fwd * (14 * Dt);
             Ball.V += fwd * (push * air);
